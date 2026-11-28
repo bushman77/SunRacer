@@ -129,6 +129,21 @@ export function splitAnimationClips(clips = []) {
   return {idle, gestures: usable.filter(clip => clip !== idle)}
 }
 
+// True when a clip actually drives bones this model has. A clip authored for
+// another skeleton still has tracks and a duration, so it plays happily and
+// moves nothing, leaving the attendant frozen in its bind pose for the length
+// of the clip. ai3d used to leak the raw Mixamo actions into the GLB that
+// way; this keeps any such clip out of the rotation whatever its origin.
+export function clipDrivesModel(clip, bones, boneName = boneKey) {
+  const tracks = clip?.tracks || []
+  if (!tracks.length || !bones?.size) return false
+  return tracks.some(track => {
+    const name = track?.name || ""
+    const dot = name.lastIndexOf(".")
+    return dot > 0 && bones.has(boneName(name.slice(0, dot)))
+  })
+}
+
 // Small deterministic generator, so an attendant's gesture timing is its own
 // but repeats exactly on the next visit and in tests.
 export function seededRandom(seed) {
@@ -206,7 +221,8 @@ export function createCharacterAnimator(THREE, gltf, {
   const rng = random || seededRandom(Math.round((phase || 0) * 1e6))
   const [gapMin, gapMax] = gestureGap
   const nextGap = () => gapMin + rng() * Math.max(0, gapMax - gapMin)
-  const gestureActions = gestures.map(gestureClip => {
+  const playable = gestures.filter(gestureClip => clipDrivesModel(gestureClip, bones))
+  const gestureActions = playable.map(gestureClip => {
     const gestureAction = mixer.clipAction(gestureClip)
     gestureAction.setLoop(THREE.LoopOnce, 1)
     gestureAction.clampWhenFinished = true
@@ -232,6 +248,7 @@ export function createCharacterAnimator(THREE, gltf, {
     mixer,
     arms: arms.length,
     gestures: gestureActions.length,
+    skipped: gestures.length - playable.length,
     get playing() {
       return current ? current.clip.name : clip.name
     },

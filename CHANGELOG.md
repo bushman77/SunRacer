@@ -1,3 +1,8 @@
+## 2026-11-28 — Ignore gesture clips that drive no bone
+
+- A clip authored for another skeleton still has tracks and a duration, so it schedules and plays normally while moving nothing, leaving the attendant frozen in its bind pose for the clip's length. ai3d was leaking the raw imported Mixamo actions into the GLB (`Armature.001|mixamo.com|Layer0`), which is fixed at source in `bushman77/ai3d@1ec1e42`, but the client no longer depends on that: a gesture clip is only scheduled if at least one of its tracks targets a bone this model has. The count set aside is exposed as `skipped` for diagnosis.
+- `node --test js/game/*_test.mjs`: 614 pass, 0 fail (3 added, covering foreign-clip detection, foreign clips never being scheduled, and an attendant whose only extra clips are foreign still running its idle). Not run: Mix/precommit, no Elixir runtime in this environment. Not performed: in-cockpit confirmation, which needs a regenerated GLB.
+
 ## 2026-11-28 — SBS token comparison maintenance
 
 - Replaced the deprecated ring comparison API in both invitation and session token verification with subtle::ConstantTimeEq; retained ring secure randomness and the existing token lifetime, single-use and TLS checks. Promoted the already locked subtle 2.6.1 to a direct dependency, without updating other Cargo packages.

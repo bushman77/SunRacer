@@ -5,7 +5,7 @@ import {GreenStarbaseInterior} from "./green_starbase_interior.js"
 import {
   STATION_CHARACTER_ASSETS, positionStationCharacter, disposeStationCharacter,
   pickIdleClip, createCharacterAnimator, characterPhase, armSwingAxis, trackMoves,
-  splitAnimationClips, seededRandom, gestureWeight,
+  splitAnimationClips, seededRandom, gestureWeight, clipDrivesModel,
 } from "./station_character_models.mjs"
 
 const mara = {
@@ -453,4 +453,57 @@ test("two attendants with the same clips do not gesture in unison", () => {
   }
   assert.ok(apart > together, `gestures looked synchronized: ${together} together, ${apart} apart`)
   a.dispose(); b.dispose()
+})
+
+// A clip authored for a different skeleton: real tracks, real duration, but
+// none of the bones exist here. ai3d leaked exactly these into the GLB as
+// "Armature.001|mixamo.com|Layer0".
+const foreignClip = (name = "Armature.001|mixamo.com|Layer0") =>
+  new THREE.AnimationClip(name, 3, [
+    new THREE.QuaternionKeyframeTrack("mixamorigRightHandPinky1.quaternion",
+      [0, 3], [0, 0, 0, 1, 0, 0, 0, 1]),
+  ])
+
+test("a clip for another skeleton is recognised as driving nothing", () => {
+  const bones = new Map([["mixamorigleftarm", {}], ["mixamorighips", {}]])
+  const mine = new THREE.AnimationClip("wave", 1, [
+    new THREE.QuaternionKeyframeTrack("mixamorigLeftArm.quaternion",
+      [0, 1], [0, 0, 0, 1, 0, 0, 0, 1])])
+  assert.equal(clipDrivesModel(mine, bones), true)
+  assert.equal(clipDrivesModel(foreignClip(), bones), false)
+  assert.equal(clipDrivesModel(new THREE.AnimationClip("empty", 1, []), bones), false)
+  assert.equal(clipDrivesModel(null, bones), false)
+  assert.equal(clipDrivesModel(mine, new Map()), false)
+})
+
+test("a leaked foreign clip is never scheduled as a gesture", () => {
+  const rig = gestureRig()
+  rig.animations.push(foreignClip(), foreignClip("Armature.001|mixamo.com|Layer0.001"))
+  const animator = createCharacterAnimator(THREE, rig, {gestureGap: [1, 1]})
+  assert.equal(animator.gestures, 2, "only the two real gestures are playable")
+  assert.equal(animator.skipped, 2, "both foreign clips are set aside")
+  // Run long enough that a foreign clip would certainly have been chosen.
+  const seen = new Set()
+  for (let i = 0; i < 2000; i++) {
+    animator.update(0.05)
+    seen.add(animator.playing)
+  }
+  for (const name of seen) {
+    assert.ok(!name.includes("mixamo.com"), `scheduled a foreign clip: ${name}`)
+  }
+  assert.ok(seen.size > 1, "gestures should still be running")
+  animator.dispose()
+})
+
+test("an attendant whose only extra clips are foreign still plays its idle", () => {
+  const rig = armRig()
+  rig.animations.push(foreignClip())
+  const animator = createCharacterAnimator(THREE, rig, {gestureGap: [1, 1]})
+  assert.equal(animator.gestures, 0)
+  assert.equal(animator.skipped, 1)
+  const before = rig.Left.quaternion.clone()
+  for (let i = 0; i < 40; i++) animator.update(0.1)
+  assert.equal(animator.playing, "idle", "must not freeze on an unplayable clip")
+  assert.ok(before.angleTo(rig.Left.quaternion) > 1e-6, "the idle must keep running")
+  animator.dispose()
 })
