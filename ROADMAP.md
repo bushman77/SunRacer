@@ -1745,7 +1745,7 @@ docking, station walking and mission completion. Branch `story_line`.
 - [x] Client mapping, documentation and tests (`node --test js/game/*_test.mjs`, 595 pass).
 - [x] GLB generated on the RTX 3060 rig and committed (1.90 MB, 15,460 triangles, `idle` clip, no compression; texture audit passes).
 - [x] Reviewed in the native cockpit: correct model, facing visitors, server-owned interaction prompt intact.
-- [ ] Confirm the idle loop advances and the feet meet the floor plane; neither was in the observed frame.
+- [x] Idle confirmed advancing in the cockpit; feet sit on the floor plane.
 - [ ] SBS headset review (not yet performed).
 - [ ] Optional reroll with a wider A-pose if automatic weights prove to bleed between arm and torso (X extent 0.90 against Mara's 1.94).
 
@@ -1754,16 +1754,18 @@ docking, station walking and mission completion. Branch `story_line`.
 
 - Per-attendant idle phase and playback rate, plus a shallow procedural arm swing over ai3d's generated idle, which animates only the spine and head. Runtime only: no asset, rig or network change.
 - [x] Implementation and tests (`node --test js/game/*_test.mjs`, 604 pass).
-- [ ] Observe in the native cockpit and judge the amplitude; 0.045 rad is a conservative first guess, not a reviewed value.
-- [ ] Watch for forearm clipping on characters whose arms sit close to the torso (Juno's X extent is 0.90 against Mara's 1.94), which is where ai3d's automatic weights are most likely to bleed.
-- [ ] Richer motion still needs real clips: the rig is Mixamo-named, so Mixamo actions retarget onto it without manual rigging.
+- [x] Superseded for any character carrying a real idle: the swing only drives arms a clip leaves still, and a Mixamo idle moves them. It remains the fallback for characters still on ai3d's generated idle.
+- [ ] Watch for forearm clipping on characters whose arms sit close to the torso (Juno's X extent is 0.90 against Mara's 1.94), which is where ai3d's automatic weights are most likely to bleed. Not seen in review so far.
+- [x] Richer motion now comes from real clips, as expected: the Mixamo-named rig retargets without manual rigging.
 
 
 ### Station attendant gestures
 
 - Gesture clips play as one-shots over the idle, scheduled per attendant. The runtime half is done and inert; the clips come from ai3d merging Mixamo animations onto the rig.
-- [x] Runtime scheduler, crossfading and tests (`node --test js/game/*_test.mjs`, 611 pass).
-- [x] ai3d merge stage, tested in real Blender (`bushman77/ai3d@72f81b3`).
-- [ ] Download Mixamo clips into `~/ai3d/gestures/` and re-run the characters; nothing is visible until then.
-- [ ] Review gesture frequency (currently every 14-30 s) and whether the ease duration of 0.45 s reads well against ai3d's idle.
+- [x] Runtime scheduler, crossfading and tests (`node --test js/game/*_test.mjs`, 614 pass).
+- [x] ai3d merge stage, tested in real Blender (`bushman77/ai3d@52bdfd3`).
+- [x] Mixamo clips merged into Juno Rook and reviewed in the native cockpit by the owner on 2026-11-28, reported as correct after four fixes in the merge: baked keys flipping hemisphere, imported source actions leaking into the GLB, the parent chain applied twice, and the clip's rest angles overriding the rig's own outside the arm chain. A combat idle mistaken for a neutral one accounted for a staggered stance and was replaced with Mixamo's Breathing Idle, which now supplies the idle in place of ai3d's generated one.
+- [ ] Carry the same clips to Mara, Ilya, Tarek and Sera; only Juno has them.
+- [ ] Review gesture frequency (currently every 14-30 s) and the 0.45 s ease; not yet judged against a real idle.
 - [ ] Hand-detail gestures are unavailable: the rig ends at the hand with no finger bones, and the generated hands are fused. Whole-body gestures only.
+- [ ] Not performed: SBS headset review of any gesture.

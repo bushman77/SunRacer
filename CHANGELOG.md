@@ -1,3 +1,10 @@
+## 2026-11-29 — Juno Rook gestures confirmed in the cockpit
+
+- Owner reviewed Juno in the native cockpit and reported the animation correct. No client change: this entry records the verification and the ai3d fixes it took, so the roadmap no longer claims the review is outstanding.
+- Four defects in ai3d's gesture merge were found through cockpit review rather than by its tests, each one masking the next: baked quaternion keys flipping hemisphere (one frame spun the bone 359.9 degrees and tore the mesh), the FBX importer's own actions leaking into the GLB as clips driving a skeleton the rig does not have (which froze the attendant in its bind pose), the parent chain applied a second time to every child (35 degrees of error at the upper arm, 79 at the forearm), and the clip's rest angles overriding the rig's own outside the arm chain (shoulders slung low). All four now have regression tests that fail without their fix.
+- A clip chosen by name turned out to be a combat idle from a weapons pack, which accounted for a staggered, weight-forward stance read as "funny looking". Replaced with Mixamo's Breathing Idle, which ai3d now uses in place of its generated idle when supplied as `gestures/idle.fbx`.
+- Still outstanding: the other four attendants have no gesture clips, the 14-30 s interval and 0.45 s ease have not been judged against a real idle, and no gesture has been reviewed in the SBS headset.
+
 ## 2026-11-28 — Ignore gesture clips that drive no bone
 
 - A clip authored for another skeleton still has tracks and a duration, so it schedules and plays normally while moving nothing, leaving the attendant frozen in its bind pose for the clip's length. ai3d was leaking the raw imported Mixamo actions into the GLB (`Armature.001|mixamo.com|Layer0`), which is fixed at source in `bushman77/ai3d@1ec1e42`, but the client no longer depends on that: a gesture clip is only scheduled if at least one of its tracks targets a bone this model has. The count set aside is exposed as `skipped` for diagnosis.
