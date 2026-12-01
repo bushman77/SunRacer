@@ -532,3 +532,11 @@ Not run as a unit: `mix precommit`, whose `format --check-formatted` step cannot
 The interior is drawn client-side and its visibility is keyed on the berth's station, never on the map identifier's shape. `stationInteriorVisible/1` drives the shared desktop/SBS viewport and `pilotBerthedInWorld/2` drives the headset client's docked state; both require a server-confirmed berth, and both accept it on the strength of the station the server reports for that berth. Neither holds a list of dockable stations: that policy lives in `Core.Universe.Stations` and reaches the client only as a station identifier on the pilot's own parked avatar. A snapshot that reports no station predates station identity and can only be Green Starbase, so the private free-flight region remains an accepted fallback.
 
 This replaced a gate that matched the map name against the private deep-space region, which no shared planetary region can satisfy, so a correct Mercury berth rendered no interior at all until it was fixed.
+
+### Station-scoped attendant rosters (2026-12-01)
+
+`Core.World.StationAttendants` keys its rosters by canonical station identifier. A contact id is local to its station and is not a global character registry, so every lookup is scoped: `public/1` replicates one station's roster with the world snapshot, and `talk/5` resolves a post only within the roster of the station the pilot is actually berthed at. A station with no roster yields an empty list rather than falling back to another station's staff.
+
+Appearing in a roster grants no service authority. Dialogue is read-only and scripted — an unlisted topic is refused — while kiosk purchases, refits and the scripted hull patch remain gated on `Stations.attendant_services?/1`, which is Green Starbase alone. A forward base can therefore hold conversational posts without any ability to move credits or ship condition.
+
+Character models follow the same rule on the client: `stationCharacterAsset/1` resolves a model by station identifier plus contact key, taken from the server's own roster entry. A flat contact-id lookup would eventually dress one station's staff in another's model, and a post with no entry keeps the procedural figure, which is the default appearance.

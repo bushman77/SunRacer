@@ -4,7 +4,7 @@ defmodule Core.World.MercuryForwardBaseDockingIntegrationTest do
   alias Core.Ships.Stats
   alias Core.Universe.{FreeFlightRegion, GreenStarbase, Navigation, OrbitalEntry, Stations}
   alias Core.World
-  alias Core.World.{ForwardBaseDocking, Position, Supervisor}
+  alias Core.World.{ForwardBaseDocking, Position, StationAttendants, Supervisor}
 
   @registry __MODULE__.Registry
   @sessions __MODULE__.Sessions
@@ -430,15 +430,19 @@ defmodule Core.World.MercuryForwardBaseDockingIntegrationTest do
              avatar.player_id == @pilot and avatar.station_id == @station
            end)
 
-    # Interior geometry is shared for this milestone; the NPC roster is not.
-    assert walked.station_attendants == []
+    # Interior geometry is shared for this milestone; the roster is this
+    # station's own and holds none of Green Starbase's six.
+    assert [%{id: "operations", name: "Orin Dask", station_id: @station}] =
+             walked.station_attendants
 
-    assert {:error, :station_services_unavailable} =
-             World.station_talk(session.id, "outfitting", "greeting", ctx.opts)
+    for green_post <- ~w(repair trade outfitting resupply missions comms) do
+      refute Enum.any?(walked.station_attendants, &(&1.id == green_post))
 
-    assert {:error, :station_services_unavailable} =
-             World.station_talk(session.id, "repair", "condition", ctx.opts)
+      assert {:error, :unknown_station_attendant} =
+               World.station_talk(session.id, green_post, "greeting", ctx.opts)
+    end
 
+    # A conversational post grants no authority over credits or condition.
     assert {:error, :station_services_unavailable} =
              World.station_purchase(session.id, fn _ship -> {:ok, :bought} end, ctx.opts)
 
@@ -457,6 +461,78 @@ defmodule Core.World.MercuryForwardBaseDockingIntegrationTest do
              World.station_patch_hull(session.id, ctx.opts)
 
     assert :ok = World.disconnect(session.id, ctx.opts)
+  end
+
+  test "the operations supervisor is reachable on foot and answers in range", ctx do
+    in_mercury_orbit!()
+    session = connect!(ctx, outside(10.0))
+    assert {:ok, %{docked: true}} = World.dock(session.id, ctx.opts)
+
+    # The berth puts the pilot at the hangar entry, out of conversation range,
+    # so the first interaction has to be walked to like any other.
+    assert {:error, :station_attendant_out_of_range} =
+             World.station_talk(session.id, "operations", "greeting", ctx.opts)
+
+    assert {:ok, _} =
+             World.station_walk(
+               session.id,
+               %{"forward" => 1, "strafe" => -1, "turn" => 0},
+               ctx.opts
+             )
+
+    arrived =
+      Enum.reduce_while(1..200, nil, fn _i, _acc ->
+        assert {:ok, state} = World.tick(@map, ctx.opts)
+
+        case World.station_talk(session.id, "operations", "greeting", ctx.opts) do
+          {:ok, greeting} -> {:halt, greeting}
+          _ -> {:cont, state}
+        end
+      end)
+
+    assert %{
+             name: "Orin Dask",
+             role: "Operations Supervisor",
+             room_id: "main_hangar",
+             message: greeting,
+             topics: topics
+           } = arrived
+
+    assert greeting =~ "Mercurial Forward Base"
+    assert Enum.map(topics, & &1.id) == ~w(base berth refinery services)
+
+    for %{id: topic} <- topics do
+      assert {:ok, %{name: "Orin Dask", message: message}} =
+               World.station_talk(session.id, "operations", topic, ctx.opts)
+
+      assert is_binary(message) and message != ""
+    end
+
+    # Dialogue is read-only and scripted: no invented topic is answered.
+    assert {:error, :invalid_station_topic} =
+             World.station_talk(session.id, "operations", "grant_credits", ctx.opts)
+
+    assert {:error, :invalid_station_topic} =
+             World.station_talk(session.id, "operations", "repair", ctx.opts)
+
+    # Still no service authority, standing right at the post.
+    assert {:error, :station_services_unavailable} =
+             World.station_patch_hull(session.id, ctx.opts)
+
+    assert :ok = World.disconnect(session.id, ctx.opts)
+  end
+
+  test "Green Starbase keeps its own six posts and none of Mercury's", ctx do
+    assert Enum.map(StationAttendants.public("sol:starbase:green"), & &1.id) ==
+             ~w(repair trade outfitting resupply missions comms)
+
+    assert Enum.map(StationAttendants.public(@station), & &1.id) == ~w(operations)
+
+    # A roster is local to its station; an unknown or undockable station has none.
+    assert StationAttendants.public("sol:base:mars") == []
+    assert StationAttendants.public("sol:refinery:mercury") == []
+    assert StationAttendants.stations() == ["sol:base:mercury", "sol:starbase:green"]
+    assert ctx.stats != nil
   end
 
   # --------------------------------------------------------------------- launch

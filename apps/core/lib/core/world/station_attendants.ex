@@ -5,10 +5,20 @@ defmodule Core.World.StationAttendants do
   against a MapServer-owned pilot position and authenticated docked ship.
 
   Dialogue is read-only. Repair is a separate authenticated service action.
+
+  Rosters are keyed by canonical station identifier (`Core.Universe.Stations`).
+  A contact id is local to its station and is not a global character registry:
+  the same service key may occur at another station without naming the same
+  person, so every lookup here is scoped by station and a pilot can only ever
+  reach the roster of the station they are actually berthed at.
+
+  A station appearing here does not grant it service authority. Kiosk
+  transactions, refits and hull repair are authorized separately in MapServer;
+  a station whose posts are conversational has dialogue and nothing else.
   """
 
   @interaction_radius 12.0
-  @contacts [
+  @green_contacts [
     %{
       id: "repair", room_id: "repair_bay", name: "Mara Venn",
       role: "Repair Engineer", x: -49.0, z: -143.0, color: 0x68b98a,
@@ -94,23 +104,67 @@ defmodule Core.World.StationAttendants do
     }
   ]
 
+  # Mercurial Forward Base. Proposed character, not approved story design:
+  # the role follows Mercury's documented faction emphasis (energy-intensive
+  # industry, tight technical standards, dependent on imported consumables)
+  # and the refinery's real stock profile in Core.Universe.SpaceBases.
+  #
+  # Operations only. This post issues no contracts, sells nothing and cannot
+  # move credits or ship condition, so the forward base still has no service
+  # authority of any kind. Placed in the arrival hangar, a short walk from the
+  # berth so a pilot meets somebody on their first visit.
+  @mercury_contacts [
+    %{
+      id: "operations", room_id: "main_hangar", name: "Orin Dask",
+      role: "Operations Supervisor", x: -14.0, z: 30.0, color: 0xd08a4a,
+      greeting: "Berth control. Orin Dask, operations. You're moored at the Mercurial Forward Base; the hull line goes live the moment you leave, so mind your clearance on the way out.",
+      topics: [
+        %{id: "base", label: "What is this place?"},
+        %{id: "berth", label: "How does this berth work?"},
+        %{id: "refinery", label: "What does the refinery produce?"},
+        %{id: "services", label: "What services are available here?"}
+      ],
+      responses: %{
+        "base" => "A forward base, not a starbase. Mercury runs energy-intensive industry and holds to tight technical standards, so the refinery sits out here in its own orbit instead of down the gravity well. The concourse behind you is commissioned structure; the posts in it are not filled yet.",
+        "berth" => "You moor by flying up to the hull and stopping against it. Hold still and berth control brings you in after five seconds. Move off, throttle up, plot a course or engage a target and the hold drops. Come in fast and you'll take the impact first: the hull does not care that you meant to dock.",
+        "refinery" => "Rare ores and refined minerals, and rather more of the second than the first. Everything else we need arrives on somebody else's ship. That is the standing trouble with an industrial posting.",
+        "services" => "None yet. No repairs, no outfitting, no trade desk, and no contracts from me. For any of that you want Green Starbase, out between Earth and Mars. I can tell you how the berth works and what we ship; I cannot put a credit on or off your account."
+      }
+    }
+  ]
+
+  @rosters %{
+    "sol:starbase:green" => @green_contacts,
+    "sol:base:mercury" => @mercury_contacts
+  }
+
+  @doc "Every station that has a conversational roster, in a stable order."
+  def stations, do: @rosters |> Map.keys() |> Enum.sort()
+
   @doc "Stable lightweight roster replicated once with the world snapshot."
-  def public do
-    Enum.map(@contacts, fn entry ->
-      Map.take(entry, [:id, :room_id, :name, :role, :x, :z, :color])
+  def public(station_id) do
+    Enum.map(roster(station_id), fn entry ->
+      entry
+      |> Map.take([:id, :room_id, :name, :role, :x, :z, :color])
+      |> Map.put(:station_id, station_id)
     end)
   end
 
   @doc "Validate room, distance and topic, then return scripted dialogue."
-  def talk(pose, ship, attendant_id, topic)
-      when is_binary(attendant_id) and is_binary(topic) do
-    case Enum.find(@contacts, &(&1.id == attendant_id)) do
+  def talk(station_id, pose, ship, attendant_id, topic)
+      when is_binary(station_id) and is_binary(attendant_id) and is_binary(topic) do
+    case Enum.find(roster(station_id), &(&1.id == attendant_id)) do
       nil -> {:error, :unknown_station_attendant}
       attendant -> talk_to(attendant, pose, ship, topic)
     end
   end
-  def talk(_pose, _ship, _attendant_id, _topic),
+  def talk(_station_id, _pose, _ship, _attendant_id, _topic),
     do: {:error, :invalid_station_dialogue}
+
+  defp roster(station_id) when is_binary(station_id),
+    do: Map.get(@rosters, station_id, [])
+
+  defp roster(_station_id), do: []
 
   defp talk_to(attendant, %{room_id: room_id, x: x, z: z}, ship, topic)
        when is_number(x) and is_number(z) do

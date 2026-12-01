@@ -1,14 +1,35 @@
 // Visual-only character assets. Identity, proximity, dialogue and location
 // always come from Core.World.StationAttendants via MapServer snapshots.
-// Keys are Core.World.StationAttendants ids. Make a model with ai3d:
+//
+// Keyed by canonical station identifier, then by that station's local contact
+// id. A contact id means nothing on its own: the same service key may exist at
+// another station without naming the same person, so a flat id lookup would
+// eventually dress one station's staff in another's model. A post with no
+// entry here keeps the procedural figure, which is the default appearance.
+// Make a model with ai3d:
 //   bash make_character.sh --name NAME --image|--prompt-file ... --install-as FILE
 export const STATION_CHARACTER_ASSETS = Object.freeze({
-  repair: "/images/game/station/mara_venn.glb",       // Mara Venn
-  trade: "/images/game/station/tarek_sol.glb",           // Tarek Sol
-  resupply: "/images/game/station/sera_vale.glb",     // Sera Vale
-  outfitting: "/images/game/station/ilya_quill.glb",  // Ilya Quill
-  missions: "/images/game/station/juno_rook.glb",     // Juno Rook
+  "sol:starbase:green": Object.freeze({
+    repair: "/images/game/station/mara_venn.glb",       // Mara Venn
+    trade: "/images/game/station/tarek_sol.glb",           // Tarek Sol
+    resupply: "/images/game/station/sera_vale.glb",     // Sera Vale
+    outfitting: "/images/game/station/ilya_quill.glb",  // Ilya Quill
+    missions: "/images/game/station/juno_rook.glb",     // Juno Rook
+  }),
+  // Mercurial Forward Base: Orin Dask (operations) has no model yet and runs
+  // on the procedural default, as Eno Kade does at Green Starbase.
+  "sol:base:mercury": Object.freeze({}),
 })
+
+// The model for one post, or null when it has none and the procedural figure
+// should stand. The station comes from the server's own roster entry.
+export function stationCharacterAsset(npc) {
+  const station = npc && typeof npc.station_id === "string"
+    ? STATION_CHARACTER_ASSETS[npc.station_id] : null
+  if (!station || !npc || typeof npc.id !== "string") return null
+  return Object.prototype.hasOwnProperty.call(station, npc.id)
+    ? station[npc.id] : null
+}
 
 // Blender exports metres; the station's procedural characters are ~9 local
 // units high. Fit from the exported bounds instead of assuming Blender scale

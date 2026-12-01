@@ -2,10 +2,12 @@ defmodule Core.World.StationAttendantsTest do
   use ExUnit.Case, async: true
   alias Core.World.{StationAttendants, StationInterior}
 
+  @green "sol:starbase:green"
+
   @ship %{hull: 205, max_hull: 300, shields: 12, max_shields: 50}
 
   test "exactly six unique, named staff appear in the appropriate service rooms" do
-    people = StationAttendants.public()
+    people = StationAttendants.public(@green)
     assert length(people) == 6
     assert length(Enum.uniq(Enum.map(people, & &1.id))) == 6
     assert length(Enum.uniq(Enum.map(people, & &1.room_id))) == 6
@@ -18,46 +20,46 @@ defmodule Core.World.StationAttendantsTest do
   end
 
   test "dialogues are within each room's actual kiosk range and use fixed topics" do
-    for npc <- StationAttendants.public() do
+    for npc <- StationAttendants.public(@green) do
       position = %{room_id: npc.room_id, x: npc.x, z: npc.z}
       assert {:ok, %{name: name, topics: topics}} =
-        StationAttendants.talk(position, @ship, npc.id, "greeting")
+        StationAttendants.talk(@green, position, @ship, npc.id, "greeting")
       assert name == npc.name
       assert length(topics) ==
         (if npc.id in ["repair", "outfitting", "trade"], do: 3, else: 2)
       for topic <- topics do
         assert {:ok, %{message: message}} =
-          StationAttendants.talk(position, @ship, npc.id, topic.id)
+          StationAttendants.talk(@green, position, @ship, npc.id, topic.id)
         assert byte_size(message) > 20
       end
       assert {:error, :invalid_station_topic} =
-        StationAttendants.talk(position, @ship, npc.id, "grant_credits")
+        StationAttendants.talk(@green, position, @ship, npc.id, "grant_credits")
       assert {:error, :station_attendant_out_of_range} =
-        StationAttendants.talk(%{position | x: npc.x + 100}, @ship,
+        StationAttendants.talk(@green, %{position | x: npc.x + 100}, @ship,
           npc.id, "greeting")
       assert {:error, :station_attendant_out_of_range} =
-        StationAttendants.talk(%{position | room_id: "concourse"}, @ship,
+        StationAttendants.talk(@green, %{position | room_id: "concourse"}, @ship,
           npc.id, "greeting")
     end
   end
 
   test "repair engineer reports actual parked ship condition without modifying it" do
-    repair = Enum.find(StationAttendants.public(), &(&1.id == "repair"))
+    repair = Enum.find(StationAttendants.public(@green), &(&1.id == "repair"))
     pose = %{room_id: "repair_bay", x: repair.x, z: repair.z}
     assert {:ok, %{message: text}} =
-      StationAttendants.talk(pose, @ship, "repair", "condition")
+      StationAttendants.talk(@green, pose, @ship, "repair", "condition")
     assert text =~ "205/300"
     assert text =~ "12/50"
     assert text =~ "no repairs have been performed"
   end
   test "Mara offers a complimentary repair topic while dialogue stays read-only" do
-    mara = Enum.find(StationAttendants.public(), &(&1.id == "repair"))
+    mara = Enum.find(StationAttendants.public(@green), &(&1.id == "repair"))
     pose = %{room_id: "repair_bay", x: mara.x, z: mara.z}
     assert {:ok, %{topics: topics}} =
-      StationAttendants.talk(pose, @ship, "repair", "greeting")
+      StationAttendants.talk(@green, pose, @ship, "repair", "greeting")
     assert Enum.any?(topics, &(&1.id == "repair"))
     assert {:ok, %{message: text}} =
-      StationAttendants.talk(pose, @ship, "repair", "repair")
+      StationAttendants.talk(@green, pose, @ship, "repair", "repair")
     assert text =~ "No credits"
   end
 

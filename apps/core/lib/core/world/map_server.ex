@@ -491,9 +491,9 @@ defmodule Core.World.MapServer do
   def handle_call({:station_talk, session_id, entity_id, attendant_id, topic},
                   _from, state) do
     result =
-      with {:ok, ship} <- parked_service_ship(state, session_id, entity_id) do
+      with {:ok, ship} <- parked_station_ship(state, session_id, entity_id) do
         pose = Map.get(state.station_avatars, entity_id, StationInterior.initial())
-        StationAttendants.talk(pose, ship, attendant_id, topic)
+        StationAttendants.talk(ship.docked_station_id, pose, ship, attendant_id, topic)
       end
     {:reply, result, state}
   end
@@ -507,7 +507,9 @@ defmodule Core.World.MapServer do
     result =
       with {:ok, ship} <- parked_service_ship(state, session_id, entity_id),
            pose <- Map.get(state.station_avatars, entity_id, StationInterior.initial()),
-           {:ok, _} <- StationAttendants.talk(pose, ship, attendant_id, "greeting"),
+           {:ok, _} <-
+             StationAttendants.talk(ship.docked_station_id, pose, ship, attendant_id,
+               "greeting"),
            %{status: :alive} <- ship do
         callback.(player_ship_report(ship, state))
       else
@@ -521,7 +523,9 @@ defmodule Core.World.MapServer do
     result =
       with {:ok, ship} <- parked_service_ship(state, session_id, entity_id),
            pose <- Map.get(state.station_avatars, entity_id, StationInterior.initial()),
-           {:ok, _} <- StationAttendants.talk(pose, ship, "outfitting", "greeting"),
+           {:ok, _} <-
+             StationAttendants.talk(ship.docked_station_id, pose, ship, "outfitting",
+               "greeting"),
            %{status: :alive} <- ship,
            {:ok, %{stats: stats, condition: condition, outfitting: view}} <-
              callback.(player_ship_report(ship, state)),
@@ -1553,9 +1557,10 @@ defmodule Core.World.MapServer do
     updated
   end
 
-  # Green Starbase owns the shared attendant roster and every kiosk
-  # transaction. A forward base reuses its interior geometry for this
-  # milestone without inheriting those NPCs or services.
+  # Green Starbase owns every kiosk transaction: purchases, refits and the
+  # scripted hull patch. A forward base may hold conversational posts of its
+  # own (Core.World.StationAttendants scopes rosters by station) without
+  # inheriting any authority to move credits or ship condition.
   defp parked_service_ship(state, session_id, entity_id) do
     with {:ok, ship} <- parked_station_ship(state, session_id, entity_id) do
       if Stations.attendant_services?(ship.docked_station_id),
@@ -2672,8 +2677,11 @@ defmodule Core.World.MapServer do
           |> Map.put(:station_id, berth_station_id(state, id))
         end)
         |> Enum.sort_by(& &1.player_id),
-      station_attendants: if(String.starts_with?(state.definition.id, "sol:free_"),
-        do: StationAttendants.public(), else: []),
+      station_attendants:
+        case candidate_station_id(state) do
+          nil -> []
+          station_id -> StationAttendants.public(station_id)
+        end,
       # A late-joining desktop/HMD can display the remaining hold without
       # restarting the five-second timer. No private ship state is included.
       docking_holds: state.docking_holds

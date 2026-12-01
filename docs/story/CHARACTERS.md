@@ -37,6 +37,20 @@ Green Starbase (`sol:starbase:green`) already has six station attendants. Their 
 
 These are local station contact keys, not a globally unique character registry. The same service key could occur at a future station without referring to the same person. A future global identity can be bound to a station plus local contact key, preserving current interfaces.
 
+Rosters in `Core.World.StationAttendants` are now keyed by canonical station identifier, so this principle is enforced in code: a pilot can only reach the roster of the station they are berthed at, and the client resolves character models by station plus contact key rather than by contact key alone.
+
+### Mercurial Forward Base (`sol:base:mercury`)
+
+**Status: proposed, implemented, awaiting review.** The role follows Mercury's documented faction emphasis in [FACTIONS.md](FACTIONS.md) — energy-intensive industry, tight technical standards, dependence on imported consumables — and the refinery's real stock profile in `Core.Universe.SpaceBases` (rare ores and refined minerals). No approved settlement history, personal background or family is asserted. Rename or redirect this character before it accumulates story dependencies.
+
+| Name | Established role | Local contact ID | Permanent room ID | Local X/Z |
+| --- | --- | --- | --- | --- |
+| Orin Dask | Operations Supervisor | `operations` | `main_hangar` | -14, 30 |
+
+Orin Dask is a conversational post with no service authority: he issues no contracts, sells nothing, and cannot move credits or ship condition. The forward base's kiosk rooms exist as reused Green Starbase geometry and remain unstaffed, so room IDs are shared with Green Starbase for this milestone only and are not a claim that the two stations have the same layout. He is placed in the arrival hangar, a short walk from the berth and outside conversation range of it, so a pilot meets somebody on a first visit without being spoken at on arrival.
+
+He has no character model and renders as the procedural figure, as Eno Kade does at Green Starbase.
+
 Other established story identities:
 
 | Identity | Established location or context | Classification |

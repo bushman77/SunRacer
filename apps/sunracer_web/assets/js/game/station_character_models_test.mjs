@@ -3,13 +3,16 @@ import assert from "node:assert/strict"
 import * as THREE from "three"
 import {GreenStarbaseInterior} from "./green_starbase_interior.js"
 import {
-  STATION_CHARACTER_ASSETS, positionStationCharacter, disposeStationCharacter,
+  STATION_CHARACTER_ASSETS, stationCharacterAsset,
+  positionStationCharacter, disposeStationCharacter,
   pickIdleClip, createCharacterAnimator, characterPhase, armSwingAxis, trackMoves,
   splitAnimationClips, seededRandom, gestureWeight, clipDrivesModel,
 } from "./station_character_models.mjs"
 
+const GREEN = "sol:starbase:green"
+
 const mara = {
-  id: "repair", x: -49, z: -143, name: "Mara Venn",
+  id: "repair", x: -49, z: -143, name: "Mara Venn", station_id: GREEN,
   role: "Repair Engineer", color: 0x68b98a,
 }
 
@@ -52,7 +55,7 @@ test("Green Starbase swaps Mara's visual and keeps all attendant interactions", 
   const eno = {...mara, id: "comms", x: 16, z: -211, name: "Eno Kade"}
   room.update({x: 0, z: 43}, 100, [mara, eno])
   await Promise.resolve() // Request starts on a microtask, never per frame.
-  assert.equal(requested, STATION_CHARACTER_ASSETS.repair)
+  assert.equal(requested, STATION_CHARACTER_ASSETS[GREEN].repair)
   resolveModel(meshGltf())
   await new Promise(resolve => setImmediate(resolve))
   const imported = room.node.children.find(o => o.name === "station-character:repair")
@@ -177,8 +180,8 @@ test("every listed attendant gets its own model; others keep their figures", asy
   const eno = {...mara, id: "comms", x: 16, z: -211, name: "Eno Kade"}
   room.update({x: 0, z: 43}, 100, [mara, ilya, tarek, supply, juno, eno])
   await new Promise(resolve => setImmediate(resolve))
-  assert.deepEqual(requested.sort(), [STATION_CHARACTER_ASSETS.outfitting,
-    STATION_CHARACTER_ASSETS.repair, "/images/game/station/tarek_sol.glb",
+  assert.deepEqual(requested.sort(), [STATION_CHARACTER_ASSETS[GREEN].outfitting,
+    STATION_CHARACTER_ASSETS[GREEN].repair, "/images/game/station/tarek_sol.glb",
     "/images/game/station/sera_vale.glb", "/images/game/station/juno_rook.glb"].sort())
   for (const id of ["repair", "outfitting", "trade", "resupply", "missions"]) {
     assert.ok(room.node.children.some(o => o.name === `station-character:${id}`))
@@ -506,4 +509,52 @@ test("an attendant whose only extra clips are foreign still plays its idle", () 
   assert.equal(animator.playing, "idle", "must not freeze on an unplayable clip")
   assert.ok(before.angleTo(rig.Left.quaternion) > 1e-6, "the idle must keep running")
   animator.dispose()
+})
+
+test("a character model belongs to one station's post, not to a bare contact id", () => {
+  assert.equal(stationCharacterAsset(mara), STATION_CHARACTER_ASSETS[GREEN].repair)
+
+  // The same local contact id at another station is a different person and
+  // must never inherit Green Starbase's model.
+  assert.equal(stationCharacterAsset(
+    {...mara, station_id: "sol:base:mercury"}), null)
+  assert.equal(stationCharacterAsset(
+    {id: "missions", station_id: "sol:base:mercury"}), null)
+
+  // A post with no model keeps the procedural figure.
+  assert.equal(stationCharacterAsset({id: "operations", station_id: "sol:base:mercury"}),
+    null)
+  assert.equal(stationCharacterAsset({id: "comms", station_id: GREEN}), null)
+
+  // Nothing is resolved without a station, so a roster entry from an older
+  // snapshot cannot dress anyone.
+  assert.equal(stationCharacterAsset({id: "repair"}), null)
+  assert.equal(stationCharacterAsset({...mara, station_id: "sol:base:mars"}), null)
+  assert.equal(stationCharacterAsset(null), null)
+  assert.equal(stationCharacterAsset({station_id: GREEN}), null)
+  // Prototype keys are not assets.
+  assert.equal(stationCharacterAsset({id: "toString", station_id: GREEN}), null)
+})
+
+test("the forward base post renders as a procedural figure", async () => {
+  const scene = new THREE.Scene()
+  const requested = []
+  const room = new GreenStarbaseInterior(THREE, scene, {
+    lowPower: true,
+    loadGltf(url) {
+      requested.push(url)
+      return Promise.resolve(meshGltf())
+    },
+  })
+  const orin = {
+    id: "operations", x: -14, z: 30, name: "Orin Dask",
+    role: "Operations Supervisor", color: 0xd08a4a, station_id: "sol:base:mercury",
+  }
+  room.update({x: 0, z: 43}, 100, [orin])
+  await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual(requested, [], "no model is fetched for a post that has none")
+  assert.ok(room.node.children.some(o => o.name?.startsWith("attendant:operations:")),
+    "the procedural figure stands in for the missing model")
+  assert.ok(!room.node.children.some(o => o.name === "station-character:operations"))
+  room.dispose()
 })

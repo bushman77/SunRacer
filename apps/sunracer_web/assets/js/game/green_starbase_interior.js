@@ -2,7 +2,7 @@ import {StationPilotModels} from "./station_pilot_models.mjs"
 import {stationInteriorVisible} from "./green_starbase_interior_state.mjs"
 import {buildGreenStarbaseArt} from "./green_starbase_art.mjs"
 import {
-  STATION_CHARACTER_ASSETS, positionStationCharacter,
+  stationCharacterAsset, positionStationCharacter,
   disposeStationCharacter, createCharacterAnimator, characterPhase,
 } from "./station_character_models.mjs"
 
@@ -359,7 +359,7 @@ export class GreenStarbaseInterior {
   }
 
   // Replace an attendant's procedural figure with their imported model, for
-  // every attendant listed in STATION_CHARACTER_ASSETS, after receiving the
+  // every post that has one at this station, after receiving the
   // authoritative roster. Missing/broken assets leave the fallback intact.
   // One request per attendant per station scene; never retried per frame.
   requestCharacterModel(attendants) {
@@ -367,7 +367,7 @@ export class GreenStarbaseInterior {
     for (const npc of attendants) {
       if (!npc || this.modelAttempted.has(npc.id) ||
           !Number.isFinite(npc.x) || !Number.isFinite(npc.z)) continue
-      const url = STATION_CHARACTER_ASSETS[npc.id]
+      const url = stationCharacterAsset(npc)
       if (!url) continue
       this.modelAttempted.add(npc.id)
       this.loadCharacterModel(npc, url)
