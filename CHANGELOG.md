@@ -1,3 +1,12 @@
+## 2026-12-01 — Closing dialogue at the forward base
+
+- Orin Dask gains one pilot-specific topic, "Ask about access-processing charges", offered only to a pilot whose Leaked Routes case is closed (step 10) and who actually holds the `clearing_audit` flag, so the evidence is never referenced before the objective that produces it. It uses the existing story-topic seam (`Sunracer.Story.topics/2` appended through `with_story_topics/2`); no new dialogue mechanism was added.
+- The reply is read-only and records nothing. Operations explains what an access-processing charge is from the industry side — a clearing house's fee for opening a record to somebody outside the original distribution, always logged, with the account behind it not necessarily so — names no suspect, does not utter the VX-204 reference itself, and says the question belongs to an investigator rather than a refinery. Juno Rook remains the issuer of whatever comes next.
+- This is deliberately not Chapter 2. `docs/story/01-sol/01-leaked-routes.md` states "Do not offer a playable Chapter 2 until its design and implementation are approved", and no `docs/story/02-*` design exists. Nothing here issues an assignment, grants evidence, moves credits or changes a step, and `Chapter.topics/2` for `missions` at step 10 remains empty.
+- Fixed a latent crash while adding it: `LeakedRoutes.offer_topics/1` had clauses only for the two offer topics, so any read-only topic routed through it would have raised. It now returns nil for every other topic.
+- Added three regressions: the topic and its reply at a closed case; the topic being absent at every earlier step, without the audit flag, and when the chapter is skipped; and the topic belonging to `operations` alone while Juno still holds the next assignment. Not run: `apps/sunracer` cannot be compiled in this environment, so these are parse-checked only and need `cd apps/sunracer && mix test` locally.
+- Known limitation: story topics are keyed by bare contact id, so a future station that also named a post `operations` would inherit this topic. Station-scoped story topics are the same fix already applied to rosters and character models, and are not done here.
+
 ## 2026-12-01 — Forward base arrival guidance
 
 - The docked panel still told every pilot to "walk to the small illuminated door at the back of the hangar to enter the station", which is Green Starbase guidance: at a forward base that door opens onto reused concourse geometry whose service rooms are unstaffed. Spotted in a cockpit screenshot of the Mercury berth, not by a test.

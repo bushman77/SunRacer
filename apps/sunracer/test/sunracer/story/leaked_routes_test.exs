@@ -107,4 +107,75 @@ defmodule Sunracer.Story.LeakedRoutesTest do
     refute Chapter.eligible?(%{p | skipped: true})
     refute Chapter.eligible?(%{p | flags: Map.delete(p.flags, "data_chip")})
   end
+
+  @complete Map.merge(Chapter.new(), %{
+              step: 10,
+              flags: %{
+                "station_records_complete" => true,
+                "station_distribution" => true,
+                "exchange_reference" => true,
+                "follow_copy_accepted" => true,
+                "dispatch_original" => true,
+                "clearing_audit" => true,
+                "intercept_resolved" => true,
+                "case_delivered" => true
+              }
+            })
+
+  describe "closing dialogue at a forward base" do
+    test "a closed case lets operations explain the charge, and nothing more" do
+      assert [%{id: "leaked_routes.access_charge", label: label}] =
+               Chapter.topics(@complete, "operations")
+
+      assert label =~ "access-processing"
+
+      assert {:ok, message, nil} =
+               Chapter.dialogue(@complete, "operations", "leaked_routes.access_charge")
+
+      # Explains the mechanism, names no suspect, and sends the lead back to
+      # the investigator rather than issuing anything.
+      assert message =~ "clearing house"
+      assert message =~ "investigator"
+      refute message =~ "VX-204"
+      refute message =~ "Helios"
+      refute message =~ "Merchant League"
+      refute message =~ "credits"
+
+      # A read-only topic records no progress and presents no choice.
+      assert Chapter.offer_topics("leaked_routes.access_charge") == nil
+      assert Chapter.apply(@complete, :access_charge) == :ignore
+    end
+
+    test "the charge is never discussed before the audit that produces it" do
+      for step <- 1..9 do
+        progress = %{@complete | step: step}
+        assert Chapter.topics(progress, "operations") == []
+
+        assert :error =
+                 Chapter.dialogue(progress, "operations", "leaked_routes.access_charge")
+      end
+
+      # Completed, but without the audit flag there is nothing to explain.
+      no_audit = %{@complete | flags: Map.delete(@complete.flags, "clearing_audit")}
+      assert Chapter.topics(no_audit, "operations") == []
+
+      assert :error =
+               Chapter.dialogue(no_audit, "operations", "leaked_routes.access_charge")
+
+      # A skipped chapter offers no story dialogue at all.
+      assert Chapter.topics(%{@complete | skipped: true}, "operations") == []
+    end
+
+    test "the topic belongs to operations alone and opens no Chapter 2" do
+      for contact <- ~w(missions comms trade repair resupply outfitting
+                        helios_dispatch venus_auditor) do
+        refute Enum.any?(Chapter.topics(@complete, contact),
+                 &(&1.id == "leaked_routes.access_charge"))
+      end
+
+      # Juno still holds the next assignment, and it is still not playable.
+      assert Chapter.topics(@complete, "missions") == []
+      assert Chapter.juno_message(@complete, "contracts") != nil
+    end
+  end
 end

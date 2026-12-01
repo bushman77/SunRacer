@@ -19,6 +19,10 @@ defmodule Sunracer.Story.LeakedRoutes do
   @audit "leaked_routes.clearing_audit"
   @secure_reward "sol.leaked_routes.secure_record"
   @deliver "leaked_routes.deliver_case"
+  # Read-only closing dialogue. Not an assignment: the completed chapter
+  # directs the pilot back to Juno Rook for whatever comes next, and
+  # Chapter 2 is not offered until its own design is approved.
+  @access_charge "leaked_routes.access_charge"
 
   def follow_reward_id, do: @follow_reward
   def secure_reward_id, do: @secure_reward
@@ -65,6 +69,14 @@ defmodule Sunracer.Story.LeakedRoutes do
     do: [%{id: @audit, label: "Audit batch AX-41"}]
   def topics(%{step: 9, flags: %{"intercept_resolved" => true}}, "missions"),
     do: [%{id: @deliver, label: "Deliver the certified audit"}]
+
+  # A pilot carrying a closed case can ask an operations supervisor what an
+  # access-processing charge actually is. Gated on the audit flag so the
+  # evidence is never referenced before the objective that produces it.
+  def topics(%{step: 10, skipped: false, flags: %{"clearing_audit" => true}},
+             "operations"),
+    do: [%{id: @access_charge, label: "Ask about access-processing charges"}]
+
   def topics(_, _), do: []
 
   def local_contact(%{step: 5, skipped: false, flags: %{"follow_copy_accepted" => true}}),
@@ -115,10 +127,24 @@ defmodule Sunracer.Story.LeakedRoutes do
     %{id: "leaked_routes.decline_follow_copy", label: "Not now"}
   ]
   def offer_topics(@offer), do: offer_topics()
+  # Every other topic presents no choice of its own.
+  def offer_topics(_topic), do: nil
 
   def dialogue(progress, contact, topic) do
     if Enum.any?(topics(progress, contact), &(&1.id == topic)) do
       case topic do
+        @access_charge ->
+          # Operations explains the billing mechanism from the industry side.
+          # No suspect, no record, no assignment, and no progress recorded:
+          # the lead stays Juno Rook's to follow.
+          {:ok, "An access-processing charge isn't the freight bill. It's what a " <>
+            "clearing house takes to open a record to somebody who wasn't on the " <>
+            "original distribution. We pay them ourselves when a contractor needs " <>
+            "our handling schedules. The charge is always logged. The account " <>
+            "behind it doesn't have to be. If one turned up against a route that " <>
+            "got somebody shot at, I'd want to know who held that account, and " <>
+            "I'd be asking an investigator about it, not a refinery.", nil}
+
         @offer -> {:ok, offer_text(), nil}
         @follow_offer ->
           {:ok, "First, go to Earth and ask Ross for the original flight plan. He'll know which record you mean. " <>
