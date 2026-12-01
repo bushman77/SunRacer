@@ -139,7 +139,7 @@ The final conflict is about access, responsibility and the future of civilizatio
 | --- | --- | --- | --- |
 | 00 | First Run | Rescue, route evidence, first paid delivery | Implemented; preserve existing design |
 | 01 | [Leaked Routes](01-sol/01-leaked-routes.md) | Determine how the pilot's route was exposed; investigate three plausible suspects | Detailed draft; awaiting approval |
-| 02 | Following the Money | Trace suspicious contracts and payments; protect evidence and witnesses | Outline |
+| 02 | [Following the Money](01-sol/02-following-the-money.md) | Trace suspicious contracts and payments; protect evidence and witnesses | Detailed draft; awaiting approval |
 | 03 | Supply Line | Follow military-grade equipment through belt and Jovian shipping routes | Outline |
 | 04 | Beyond the Frontier | Investigate Survey Consortium data and Outer Rim Trading Guild contacts; identify an unauthorized experiment | Outline |
 | 05 | The Gateway | Secure the first passage calibration and earn clearance; complete SOL | Outline |

@@ -2,7 +2,7 @@
 
 **Design revision:** 0.1 · 2026-11-26  
 **Status:** M1 production-playtested. M2 native manual playthrough through stage 7 and restart verified; inventory 1,100 credits observed. M3 implementation candidate through step 10; automated and manual verification pending. M2/M3 pause not enabled. Chapter 2 remains design-only.
-**Previous:** [First Run](../../story-first-run.md) · **Next:** Following the Money (outline only).
+**Previous:** [First Run](../../story-first-run.md) · **Next:** [Following the Money](02-following-the-money.md) (design complete, awaiting approval; not implemented).
 
 Follow [MISSION_DESIGN.md](../MISSION_DESIGN.md), [CAMPAIGN.md](../CAMPAIGN.md), [LORE.md](../LORE.md), [FACTIONS.md](../FACTIONS.md), [CHARACTERS.md](../CHARACTERS.md) and [TIMELINE.md](../TIMELINE.md). This chapter is set in the existing Year 500 SOL campaign. No system unlock, optional quests, repeatable contracts, new economy or permanent NPC relocation.
 
