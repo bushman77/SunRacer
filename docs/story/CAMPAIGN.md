@@ -141,7 +141,7 @@ The final conflict is about access, responsibility and the future of civilizatio
 | 01 | [Leaked Routes](01-sol/01-leaked-routes.md) | Determine how the pilot's route was exposed; investigate three plausible suspects | Detailed draft; awaiting approval |
 | 02 | [Following the Money](01-sol/02-following-the-money.md) | Trace suspicious contracts and payments; protect evidence and witnesses | Detailed draft; awaiting approval |
 | 03 | Supply Line | Follow military-grade equipment through belt and Jovian shipping routes | Outline |
-| 04 | Beyond the Frontier | Investigate Survey Consortium data and Outer Rim Trading Guild contacts; identify an unauthorized experiment | Outline |
+| 04 | Beyond the Frontier | Investigate Survey Consortium data and Outer Rim Trading Guild contacts; identify an unauthorized experiment. Hosts the campaign's single [unwinnable encounter](#the-unwinnable-encounter-proposed) | Outline; one beat placed |
 | 05 | The Gateway | Secure the first passage calibration and earn clearance; complete SOL | Outline |
 
 Chapter 1 should begin with an explicit return to Juno Rook's Mission Office at Green Starbase after the Mars delivery. Her existing invitation is sufficient. The actual leaker remains undecided; write the investigation so Helios dispatch, the Solar Merchant League and Green Starbase remain plausible until sufficient evidence is gathered. Do not retcon the prologue to establish a culprit.
@@ -157,6 +157,25 @@ Chapter 1 should begin with an explicit return to Juno Rook's Mission Office at 
 > **Juno:** Start with the original record. Find out who received it, and when. Then come back to me. Don't pick a fight just because somebody looks guilty.
 
 Detailed NPC offers, mission steps, rewards, evidence flags and recovery behavior are drafted in [01-leaked-routes.md](01-sol/01-leaked-routes.md), pending approval. The first mission must be explicitly accepted from Juno, not triggered by proximity or an automatic Atlas action.
+
+### The unwinnable encounter (proposed)
+
+**Placement: Chapter 04, Beyond the Frontier. One occurrence in SOL. Approved in principle 2026-12-01; the chapter itself is not written.**
+
+The campaign promises that a player who prefers commerce, exploration, rescue or diplomacy to combat can still finish the story. The way to honour that is not to let every fight be avoided, which teaches a player to disengage from all of them and cheapens the encounters that are meant to be fought. It is to build exactly one encounter that **cannot be won**, and make survival the victory.
+
+Chapter 4 is where it belongs. By then the pilot has beaten raiders for three chapters and has learned to expect that a hostile contact is a problem they can shoot. Chapter 4 takes them to an unauthorized experiment in the outer system, somewhere they have no business being. What comes out to meet them is not a raider in a Dart. It is the first direct sight of what the money has been buying, it is far beyond a Sunracer, and the only correct response is to run.
+
+Design requirements, to be specified in that chapter:
+
+- **Signposted, not sprung.** The ship must read as out of class before the first shot: silhouette, hail, and damage that visibly outscales anything the pilot has survived. A player must understand within seconds that this is not a fight they lost, but a fight nobody wins.
+- **Escape is the objective, and it is stated.** The HUD objective changes to withdrawal. The pilot is not asked to deduce that fleeing is permitted.
+- **Winning is impossible by construction, not by inflated numbers.** Prefer an opponent the pilot cannot meaningfully damage over one with an enormous health pool, which merely reads as a grind.
+- **Failure is survivable.** Death on this encounter returns the pilot normally and the attempt is retried; it must never consume evidence, a receipt or the chapter.
+- **It happens once.** No later encounter should reuse escape-as-victory casually, or the device stops meaning anything.
+- **It names nobody.** Chapter 4 is still before the Directorate is nameable. The pilot learns the scale of what they are up against, not its identity.
+
+This beat also supplies the mechanic that [Following the Money](01-sol/02-following-the-money.md) deliberately declined: an authoritative "survived and withdrew" settlement. Building it here, once, for an encounter designed around it is the reviewed approach.
 
 ## 6. Recurring cast and institutional continuity
 

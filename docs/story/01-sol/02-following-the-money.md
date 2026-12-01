@@ -1,7 +1,9 @@
 # Phase 01 — SOL · Chapter 02: Following the Money
 
-**Design revision:** 0.1 · 2026-12-01
+**Design revision:** 0.2 · 2026-12-01
 **Status:** complete chapter design, awaiting approval. No implementation. No gameplay change is authorized by this document.
+
+**Revision 0.2 (2026-12-01), owner decisions:** escape-as-victory withdrawn from this chapter and placed at [Chapter 4](../CAMPAIGN.md#the-unwinnable-encounter-proposed) against an encounter designed to be unwinnable; Sera's historical depot payment replaced by a live, progression-gated access-processing fee the pilot pays; Orin Dask's name accepted and settled.
 **Previous:** [Leaked Routes](01-leaked-routes.md) · **Next:** Supply Line (outline only).
 
 Follow [MISSION_DESIGN.md](../MISSION_DESIGN.md), [CAMPAIGN.md](../CAMPAIGN.md), [LORE.md](../LORE.md), [FACTIONS.md](../FACTIONS.md), [CHARACTERS.md](../CHARACTERS.md) and [TIMELINE.md](../TIMELINE.md). This chapter is set in the existing Year 500 SOL campaign. No system unlock, optional quests, repeatable contracts, new economy or permanent NPC relocation.
@@ -30,7 +32,7 @@ Chapter 2 is eligible on that completion but begins only after an explicit offer
 | Tarek Sol, Green Starbase | `trade` / `trade_exchange` | Identifies the clearing house and which operators it billed |
 | Sera Vale, Green Starbase | `resupply` / `depot` | Traces the station's own consignment paperwork against the same reference |
 | Nadia Pell, Venus freight exchange | Chapter 1 proposed remote contact | Confirms what the VX-204 charge actually purchased, and that it recurs |
-| Orin Dask, Mercurial Forward Base | `operations` / `main_hangar` (implemented, proposed character) | Produces the refinery's own access-processing log; the chapter's witness |
+| Orin Dask, Mercurial Forward Base | `operations` / `main_hangar` (implemented; name accepted, witness role proposed) | Produces the refinery's own access-processing log; the chapter's witness |
 | Cinder-04 | **New proposed mission-scoped raider vessel**, unaffiliated, Dart class | Attempts to intercept the pilot's Mercury-to-station return |
 
 No new permanent NPC is required. Nadia Pell and Orin Dask already exist as proposed characters with fixed locations; this chapter gives each new eligible dialogue and neither moves, loses a service role nor changes availability for pilots outside the chapter. Mara, Ilya and Eno remain at their counters with no required participation. Cinder-04 is a callsign, not a named person, not shared traffic and not a proven agent of anything.
@@ -45,10 +47,10 @@ As in Chapter 1, evidence is authored story knowledge bound to the pilot and cha
 | --- | --- | --- |
 | `leaked_routes.clearing_audit` | Existing Chapter 1 evidence | A charge under VX-204 was billed against the route distribution through a clearing account. No beneficiary. |
 | `clearing_counterparty` | Tarek's commercial record of the clearing house's billed operators | The clearing house billed several industrial operators under the same reference family. Shows a pattern of customers, not an owner. |
-| `depot_consignment` | Sera's depot paperwork for the same reference | Green Starbase's own depot was billed once under that family, for a legitimate consignment. The station is a customer too, which weakens nothing and clears nobody. |
+| `depot_consignment` | Sera's depot paperwork, released on payment of a current access-processing fee | The charge is an ordinary, live commercial mechanism that the pilot must pay themselves, not a rarity worth noticing. Clears nobody and implicates nobody. |
 | `account_confirmed` | Nadia's follow-up extract at Venus | VX-204 purchased *scheduling access*, not a route copy, and the same account has purchased it repeatedly. Establishes recurrence and intent to track movement. Still no named holder. |
 | `refinery_access_log` | Orin's own access-processing log at Mercury | The account bought Mercury handling schedules on a standing basis, and one purchase lists an onward handling contractor in the Jovian lanes that is on no manifest. The chain is real. The organization behind it is not identified. |
-| `transit_secured` | Server-verified settlement or evasion of the pilot's own Cinder-04 encounter | Somebody wanted the log stopped. Confirms the record matters; identifies nobody. |
+| `transit_secured` | Server-verified settlement of the pilot's own Cinder-04 encounter | Somebody wanted the log stopped. Confirms the record matters; identifies nobody. |
 | `ledger_delivered` | Juno's validated hand-in of the assembled chain | The investigation has a named onward contractor and is ready for Chapter 3. |
 
 Chapter 1 evidence is read, never rewritten. Delivering the chain does not erase it. Do not expose the Directorate, the Resonance Array, the Architects, Chapter 3 contacts or the eventual SOL culprit before the relevant objective. Orin Dask never names a suspect and never characterizes the investigation; he produces his own billing records and nothing more.
@@ -70,9 +72,13 @@ Three separately accepted, nonrepeatable main-story assignments. Rewards are des
 | 3 | `sol.following_money.secure_the_witness` | Secure the Witness | Orin Dask | Carry the log home through interception and debrief Juno | 700 |
 | | | Total | | | **1,500** |
 
-No standing adjustment, equipment grant, cargo consumption, trade price change or passage clearance. The escalation over Chapter 1's 1,200 is deliberately modest. Use one story reward receipt per mission with the stable mission ID as reward identity, or an explicitly reviewed equivalent. Never change a reward identity when editing text.
+One cost is charged against the pilot: a 40-credit access-processing fee at Sera's desk in M1 (section 5), so the chapter's net payout is 1,460. No standing adjustment, equipment grant, cargo consumption, trade price change or passage clearance. The escalation over Chapter 1's 1,200 is deliberately modest.
 
-**Deliberate activity variation from Chapter 1:** Chapter 1 ran investigation, then navigation and verification, then combat and delivery. Chapter 2 runs commercial investigation, then travel culminating in a *docking and station conversation at a hostile-indifferent industrial base*, then a protected return in which **evasion is a first-class success condition** (see M3). A pilot who prefers flying and trading to fighting can complete this chapter without winning a gunfight, which CAMPAIGN.md section 1 asks for explicitly.
+**The fee is a progression-gated mechanic, not flavour.** The access-processing charge is the chapter's subject, and the pilot should pay one rather than only read about one: it makes the mechanism concrete, establishes that such charges are cheap and unremarkable, and earns the later realization that a year of them is a programme. The fee exists only from this chapter onward, so no pilot is charged before the story has explained what the charge is. **It must never soft-lock a pilot:** if the pilot cannot cover 40 credits, Juno's investigation budget advances it and the amount is itemized against the M1 reward instead, so a pilot with a zero balance can always proceed. Both paths are recorded on the receipt. Use one story reward receipt per mission with the stable mission ID as reward identity, or an explicitly reviewed equivalent. Never change a reward identity when editing text.
+
+**Deliberate activity variation from Chapter 1:** Chapter 1 ran investigation, then navigation and verification, then combat and delivery. Chapter 2 runs commercial investigation, then travel culminating in a *docking and station conversation at a hostile-indifferent industrial base*, then a protected return under interception. The new material is the berth and the witness, not a new combat rule.
+
+**Evasion is deliberately not a success condition here.** An earlier draft let the pilot complete the return by simply outrunning Cinder-04. That is withdrawn: an escape route offered against a winnable opponent teaches a player to avoid every encounter, and it spends a strong narrative device on a routine raider. Escape earns its place only where victory is genuinely impossible, which is a scripted beat the campaign should hit exactly once. Its placement is [Chapter 4, Beyond the Frontier](../CAMPAIGN.md#the-unwinnable-encounter-proposed); Cinder-04 keeps the Chapter 1 outcome set.
 
 ## 5. Mission 1 — The Account Holder
 
@@ -98,7 +104,7 @@ No standing adjustment, equipment grant, cargo consumption, trade price change o
 | --- | --- | --- | --- |
 | `accept_account_holder` | Accept Juno's offer | Authenticated World station interaction; exact offered mission, Chapter 1 completion, Juno proximity, server recheck under lock | Mark mission active; expose two investigation topics |
 | `collect_clearing_counterparty` | Ask Tarek "Who else does that clearing house bill?" | `World.station_talk` with validated `trade`, current topic, actual room and range | Record `clearing_counterparty` |
-| `collect_depot_consignment` | Ask Sera "Has our depot ever paid that account?" | Same station authority, validated `resupply`, current topic | Record `depot_consignment` |
+| `collect_depot_consignment` | Ask Sera to release the depot record and pay the access-processing fee | Same station authority, validated `resupply`, current topic, explicit payment confirmation | Deduct the 40-credit fee once, atomically with recording `depot_consignment` |
 | `report_account_holder` | Return to Juno, select "Report the billing records" | Validated `missions` topic with both records committed | Complete M1; unique 300-credit receipt, credited once; make M2 offer eligible |
 
 Tarek and Sera may be consulted in either order. No completion through ordinary shop conversation, general greeting, remote topic call or another pilot's dialogue. Repeat reads return the same approved information without further progression.
@@ -109,9 +115,13 @@ Tarek and Sera may be consulted in either order. No completion through ordinary 
 
 "Clearing houses don't hide their customers from other customers; that would make them useless. I can tell you who else they've billed under that reference family. Three industrial operators, one of them the Mercury refinery, and all of it filed as access processing. That's not contraband. It's somebody paying to read schedules. Whether they're entitled to read them is a different question, and not one a broker gets to ask."
 
-**Sera, topic `following_money.depot_consignment`:**
+**Sera, topic `following_money.depot_consignment` (first request):**
 
-"Yes. Once, eleven months ago, a consignment of hull plate. We paid the processing charge because the supplier wanted our delivery window confirmed through a third party, which is ordinary and irritating. I'll give you the paperwork. I'd rather Juno see it from me than find it later and wonder."
+"I can pull our consignment paperwork, but not for free, and I want you to watch why. The exchange won't release a depot record to a third party without an access-processing charge. Forty credits. Same mechanism you're investigating, same clearing house, billed to you under the same reference family."
+
+**Pilot option — Pay the forty credits.**
+
+**Sera:** "Paid. Here's the paperwork." *(pause)* "You're in that ledger now too. That's the thing nobody says about these charges: they're not exotic. Anybody can buy one, every day, for pocket change. Which means a whole year of them doesn't look like anything at all until somebody adds them up."
 
 **HUD active:** "Speak to Tarek Sol and Sera Vale at Green Starbase." Checks: clearing counterparty / depot consignment. Once both committed: "Report the billing records to Juno Rook."
 
@@ -196,20 +206,18 @@ M2 settles at Mercury. The pilot is paid for obtaining the log, not for deliveri
 | Objective ID | Player action | Verified producer / predicate | Durable effect and next objective |
 | --- | --- | --- | --- |
 | `accept_secure_witness` | Accept Orin's offer while berthed at Mercury | Validated `operations` contact, M2 receipt, berth verified, recheck under lock | Mission active; arm a single Cinder-04 attempt for the next qualifying voyage |
-| `resolve_transit` | Undock and make the Mercury-to-Green-Starbase passage | Correct owned encounter, correct origin and destination, authoritative outcome: **victory, accepted surrender, or verified arrival with the encounter unresolved** | Record `transit_secured`; objective set to Juno |
+| `resolve_transit` | Undock and make the Mercury-to-Green-Starbase passage | Correct owned encounter, correct origin and destination, authoritative outcome: victory or accepted surrender | Record `transit_secured`; objective set to Juno |
 | `deliver_ledger` | Dock at Green Starbase, walk to Juno, select "Deliver the Mercury ledger" | Validated `missions` topic, proximity, all chapter flags committed | Record `ledger_delivered`; complete M3; unique 700-credit receipt once; chapter step 10 |
 
 ### Scoped encounter: Cinder-04
 
 A single private, server-staged raider vessel on the pilot's own return leg, using the Chapter 1 Breaker-09 pattern: authorized staging, private visibility, exact attempt ownership, controlled cleanup, no effect on other pilots' traffic. Unaffiliated, stock Dart class, same baseline as Breaker-09. No new permanent NPC model.
 
-**Evasion is a success condition.** Unlike Breaker-09, Cinder-04 completes on any of three authoritative outcomes: the pilot destroys it, it surrenders at the existing 50% threshold, or the pilot reaches Green Starbase alive with the encounter still unresolved. The intent is interception of a record, not a duel, so outrunning it satisfies the fiction exactly as well as winning. This also honours the campaign's commitment that a player who prefers commerce or flying to combat can finish the story. Fleeing and then failing to arrive is not success.
+**Outcomes match Breaker-09:** the pilot destroys Cinder-04, or it surrenders at the existing 50% threshold. Nothing else settles the transit. Fleeing to Green Starbase does not complete the mission; the encounter is cleared and rearmed on a fresh qualifying voyage, exactly as a cancelled voyage is. This keeps the chapter inside proven machinery and reserves escape-as-victory for the one encounter designed to be unwinnable.
 
 **Hail on stage:** "Mercury traffic, you are carrying a standards review that does not concern you. Dump it and continue."
 
 **On surrender:** "Taking damage. Not for this. Not for a filing clerk's paperwork."
-
-**On evasion, as the pilot reaches station control:** "Breaking off. You're inside their approach."
 
 No hail identifies an employer. Cinder-04 knows there is a review and that it left Mercury; it does not know what is in it, and must never name a faction, the clearing account holder or anything from a later chapter.
 
@@ -260,16 +268,18 @@ A committed scene is emitted once per transition; reconnect snapshots show curre
 | Asking Orin before Nadia | Refuse with in-character dialogue, record nothing, retain the Venus objective |
 | Death before or after obtaining any record | Normal respawn; retain committed records and receipts; return to the appropriate contact |
 | Death or destruction during the Cinder-04 transit | Normal respawn; retain `refinery_access_log` and the M3 acceptance; clear the attempt safely and rearm for a fresh qualifying Mercury-origin voyage; no reward, no duplicate staging |
-| Evaded the encounter but did not arrive | Not success. Clear the pending state and rearm on a fresh qualifying voyage |
+| Fled the encounter, arrived or not | Not success. Clear the pending state safely and rearm on a fresh qualifying Mercury-origin voyage |
 | Cancelled voyage, wrong destination, replayed voyage | No settlement; clear eligible pending state safely; require a fresh Mercury-origin, station-bound voyage |
 | Disconnect during the tactical encounter | Use the existing tactical settlement and reconnect boundaries; if unresolved and the lease is cleared, rearm; never silently mark success |
-| Full hold, no credits | Evidence uses no cargo slots and no mission requires a purchase; the economy is unchanged |
+| Full hold | Evidence uses no cargo slots and occupies no inventory |
+| Pilot cannot cover the 40-credit fee | Juno's budget advances it; the amount is itemized against the M1 reward. Never a blocked objective, never a repeated charge, never a negative balance |
+| Repeat reads of Sera's topic after paying | Return the committed record; charge nothing further |
 | Duplicate, concurrent or stale acceptance or settlement | Reject, or idempotently return the committed state; no extra credits, no duplicated scene |
 | Mercury berth unavailable or the pilot cannot dock | The forward base is a permanent fixture of its own orbital region; if docking is blocked by a defect, that is a release blocker for this chapter, not a story recovery path |
 | Faction hostility affecting transit | No new mandatory standing gate. Verify a practical route to Venus, Mercury and Green Starbase exists for a pilot at any legitimate standing, or specify a narrowly authorized recovery before release |
 | New version or rollback | Preserve the prologue, Chapter 1 and Chapter 2 evidence and receipts; do not reset active assignments; evaluate schema and release compatibility |
 
-The retry is deliberate and limited to a valid new voyage. No repeat payout. A stock Sunracer with available repairs must be sufficient, and because evasion completes the transit, the chapter must remain finishable by a pilot who loses every fight they take.
+The retry is deliberate and limited to a valid new voyage. No repeat payout. A stock Sunracer with available repairs must be sufficient against a stock Dart, and a pilot who keeps losing must be able to repair, refit and try again indefinitely without a soft lock. Verify in playtest that repeated failure is survivable and not merely theoretically recoverable.
 
 ## 10. Player-facing UI and capability boundaries
 
@@ -288,7 +298,7 @@ Reuse the existing station dialogue, NPC offer presentation, story HUD, radio, A
 
 1. **Story objectives keyed to a berth.** `obtain_refinery_log` and `accept_secure_witness` require the story engine to verify the pilot is docked at `sol:base:mercury` specifically. The berth identity exists on the server as of the 2026-12-01 station milestone, but no story objective consumes it.
 2. **Station-scoped story topics.** `Sunracer.Story.topics/2` is keyed by bare contact id, so a topic offered to `operations` would appear at any future station that also named a post `operations`. Attendant rosters and character models were made station-scoped in the station milestone; story topics were not. This chapter puts real campaign content on a forward-base post and should close that gap.
-3. **An evasion success path.** The existing tactical settlement recognizes victory and surrender. Completing an encounter by arriving alive at a destination with it unresolved is new, and needs a defined authoritative producer, a cleanup rule for the abandoned encounter, and tests that it cannot be claimed by a pilot who simply never launched.
+3. **A progression-gated service fee.** `collect_depot_consignment` charges the pilot an access-processing fee (section 5). No existing station service deducts credits as part of a story objective, and the fee must be gated on chapter progression, settled inside the same transaction as the record, and incapable of soft-locking a pilot with no credits.
 4. **Three-chapter selection.** Chapter selection and recovery prefilters were extended from one chapter to two for Leaked Routes. Confirm they generalize rather than assuming two.
 
 No new GLBs, planetary interiors, live wormhole transport, faction systems, general record database, side quests or further chapters in this milestone.
@@ -300,9 +310,10 @@ No new GLBs, planetary interiors, live wormhole transport, faction systems, gene
 - Preserve every First Run and Leaked Routes transition, receipt, evidence flag and recovery path. A Chapter 2 pilot must not disturb either earlier row.
 - Completed Chapter 1 eligible; incomplete, paused or skipped Chapter 1 not eligible; repeated login accepts nothing.
 - M1: offer and decline; direct accept without an offer rejected; wrong room or range rejected; Tarek and Sera in either order; hand-in requires both records; 300 credits exactly once under concurrent calls.
+- The Sera fee is charged exactly once, atomically with the record, never on a repeat read and never under concurrent calls. A pilot with 0 credits completes the objective with the fee advanced and itemized against the M1 reward, never blocked and never left with a negative balance. A pilot who has not reached this chapter is never charged the fee by any existing service.
 - M2: separate acceptance required; Orin before Nadia rejected with no recorded evidence; arriving at Venus or Mercury completes nothing on its own; **undocked conversation with Orin rejected**; a berth at Green Starbase does not satisfy the Mercury predicate; 500 credits once.
 - M3: no staging before acceptance; offer survives undock and relaunch; wrong origin, wrong destination and replayed voyage rejected; exact private encounter ownership; invisible to and unusable by any other pilot; no staging during an unrelated active tactical hold.
-- Each of victory, accepted surrender and verified arrival-while-unresolved completes the transit exactly once and only for the owning pilot. Fleeing without arriving does not. Death, defeat, cancelled voyage and reconnect rearm only when safe, with no duplicate staging or payout.
+- Victory and accepted surrender each complete the transit exactly once and only for the owning pilot. Fleeing to the station without settling does not complete it. Death, defeat, cancelled voyage and reconnect rearm only when safe, with no duplicate staging or payout.
 - Final Juno hand-in requires every chapter flag, correct proximity and a committed transit; 700 credits once; step 10. Chapter 2 pays exactly 1,500 credits across three receipts and nothing else; no standing, equipment, trade-price or travel change.
 - Chapter selection never confuses a `sol.following_money` step with the identically numbered `sol.leaked_routes` or prologue step, in progress, prefilters, recovery or reconnect.
 - Two pilots at different stages share the Mercury roster, berths and interior correctly; one pilot's Chapter 2 topics never appear for the other; Orin's baseline four topics remain available to a pilot with no Chapter 2 progress.
@@ -313,25 +324,27 @@ No new GLBs, planetary interiors, live wormhole transport, faction systems, gene
 
 1. Start from a pilot who has legitimately completed Chapter 1. Verify the three Leaked Routes receipts and the current balance before starting.
 2. Decline Juno's offer once. Verify trade, repair and outfitting still work and no mission started.
-3. Accept The Account Holder. Speak to Tarek and Sera in either order. Report to Juno. Verify the 300-credit receipt.
+3. Accept The Account Holder. Speak to Tarek and Sera in either order. Verify the 40-credit fee is charged once at Sera's desk and is not charged again on a second read. Report to Juno. Verify the 300-credit receipt and the net balance.
+3a. Repeat step 3 on a pilot deliberately reduced to a zero balance. Verify the record is still released, the advance is itemized against the reward, and the balance never goes negative.
 4. Accept The Mercury Ledger. Try Orin before Nadia and verify no advance and no recorded evidence. Fly to Venus, confirm with Nadia.
 5. Fly to Mercury. Attempt the log request while still in flight and verify refusal. Dock, walk to Orin, obtain the log. Verify the 500-credit receipt and that his four baseline topics still work.
 6. Accept Secure the Witness. Undock and relaunch once before leaving, to confirm the offer survives.
 7. Fly Mercury to Green Starbase. Verify Cinder-04 stages, is private, and that a second pilot can neither see nor settle it.
-8. Exercise all three outcomes across runs: a victory, a surrender, and an evasion that reaches the station. Then exercise one failure and a clean retry on a fresh voyage.
+8. Exercise both outcomes across runs: a victory and a surrender. Then exercise a flight to the station without settling, confirm it does not complete, and verify a clean retry on a fresh voyage.
 9. Dock at Green Starbase, walk to Juno, deliver the ledger. Verify the 700-credit receipt, step 10, and 1,500 credits total for the chapter.
 10. Reconnect. Revisit Tarek, Sera, Nadia and Orin. Verify no lost evidence, no double reward, no NPC relocation, Alpha Centauri still locked and Chapter 3 not live.
-11. Record actual results, combat and evasion balance, and any friction. Review before writing Supply Line.
+11. Record actual results, combat balance, the fee's effect on a low-credit pilot, and any friction. Review before writing Supply Line.
 
 ## 12. Approval decisions
 
 Review before implementation:
 
 - Three missions and the Green Starbase / Venus / Mercury / Green Starbase route, and the use of the Mercurial Forward Base as a required campaign destination.
-- Orin Dask as the chapter's witness, and his promotion from flavour post to named campaign character. He remains proposed, not approved, and should be renamed now if he is going to be.
-- Cinder-04 as the scoped intercept callsign, and **evasion as a first-class success condition** alongside victory and surrender.
+- Orin Dask as the chapter's witness, promoting him from flavour post to campaign character. **His name is accepted as of 2026-12-01 and is not up for review**; what needs approval is the witness role.
+- Cinder-04 as the scoped intercept callsign, with Chapter 1's victory-or-surrender outcomes. Escape-as-victory is withdrawn from this chapter and placed at Chapter 4; confirm that placement.
 - The Green Starbase depot appearing in the same billing family: deliberate, and intended to implicate nobody while keeping the station plausible.
 - The onward Jovian handling contractor as the lead into Supply Line, with the clearing account holder and the SOL leaker both still unresolved.
-- 300 / 500 / 700 credits, no standing or item reward, no economy change.
+- 300 / 500 / 700 credits against a single 40-credit access-processing fee, net 1,460; no standing or item reward and no other economy change.
+- The fee mechanic itself: that the pilot pays a real charge of the kind under investigation, that it is gated to this chapter onward, that 40 credits is the right size, and that advancing it against the reward is the correct no-soft-lock rule.
 - The four named implementation dependencies in section 10, particularly berth-keyed story objectives and station-scoped story topics.
 - Proposed chapter steps within the existing 1–10 constraint, contact authorization, version compatibility and pause behaviour.

@@ -8,7 +8,7 @@ SOL is the first complete campaign. Alpha Centauri travel stays locked until a f
 | 01 Leaked Routes | [Complete chapter design](01-leaked-routes.md) | M1 production-playtested; M2 native playtested; M3 candidate pending verification |
 | 02 Following the Money | [Complete chapter design](02-following-the-money.md) | Design complete; awaiting approval |
 | 03 Supply Line | Follow military-grade equipment | Planned |
-| 04 Beyond the Frontier | Investigate outer SOL activity | Planned |
+| 04 Beyond the Frontier | Investigate outer SOL activity; hosts the single [unwinnable encounter](../CAMPAIGN.md#the-unwinnable-encounter-proposed) | Planned; one beat placed |
 | 05 The Gateway | Earn passage clearance | Planned |
 
 See [CAMPAIGN.md](../CAMPAIGN.md#5-sol-first-writing-and-implementation-milestone) for narrative context. Do not duplicate the implemented First Run document. Follow [MISSION_DESIGN.md](../MISSION_DESIGN.md) for the full chapter template and verification gates.

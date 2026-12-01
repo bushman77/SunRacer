@@ -41,7 +41,7 @@ Rosters in `Core.World.StationAttendants` are now keyed by canonical station ide
 
 ### Mercurial Forward Base (`sol:base:mercury`)
 
-**Status: proposed, implemented, awaiting review.** The role follows Mercury's documented faction emphasis in [FACTIONS.md](FACTIONS.md) — energy-intensive industry, tight technical standards, dependence on imported consumables — and the refinery's real stock profile in `Core.Universe.SpaceBases` (rare ores and refined minerals). No approved settlement history, personal background or family is asserted. Rename or redirect this character before it accumulates story dependencies.
+**Status: name accepted 2026-12-01. Role implemented; campaign role proposed.** The name Orin Dask is settled and should not be changed. The role follows Mercury's documented faction emphasis in [FACTIONS.md](FACTIONS.md) — energy-intensive industry, tight technical standards, dependence on imported consumables — and the refinery's real stock profile in `Core.Universe.SpaceBases` (rare ores and refined minerals). No settlement history, personal background or family is asserted. [Following the Money](01-sol/02-following-the-money.md) proposes him as that chapter's witness, which is pending approval with the chapter; his implemented operations dialogue stands on its own either way.
 
 | Name | Established role | Local contact ID | Permanent room ID | Local X/Z |
 | --- | --- | --- | --- | --- |
