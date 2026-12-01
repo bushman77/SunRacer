@@ -2,7 +2,7 @@
 
 > Every civilization depends on the passages between the stars. Someone has learned how to control them.
 
-**Status:** proposed campaign bible, revision 0.1 (2026-11-26). This document is the working narrative reference; new names, motives, revelations and mission outlines remain proposals until the project owner accepts them. It does not grant travel access or describe implemented missions unless explicitly marked.
+**Status:** proposed campaign bible, revision 0.2 (2026-12-01). This document is the working narrative reference; new names, motives, revelations and mission outlines remain proposals until the project owner accepts them. It does not grant travel access or describe implemented missions unless explicitly marked.
 
 **Audience:** writers and developers. Contains full-campaign spoilers. Player-facing briefings must reveal only information earned at the current story step.
 
@@ -139,8 +139,8 @@ The final conflict is about access, responsibility and the future of civilizatio
 | --- | --- | --- | --- |
 | 00 | First Run | Rescue, route evidence, first paid delivery | Implemented; preserve existing design |
 | 01 | [Leaked Routes](01-sol/01-leaked-routes.md) | Determine how the pilot's route was exposed; investigate three plausible suspects | Detailed draft; awaiting approval |
-| 02 | [Following the Money](01-sol/02-following-the-money.md) | Trace suspicious contracts and payments; protect evidence and witnesses | Detailed draft; awaiting approval |
-| 03 | Supply Line | Follow military-grade equipment through belt and Jovian shipping routes | Outline |
+| 02 | [Following the Money](01-sol/02-following-the-money.md) | Trace masked purchasing account; corroborate exercised access at Mercury; secure chain of custody | Narrative revision 0.3 approved; design only |
+| 03 | [Supply Line](01-sol/03-supply-line.md) | Verify concealed military freight through belt and Jovian routes; return to Mara's First Run findings; no mandatory combat | Detailed draft 0.1; direction approved, details under review |
 | 04 | Beyond the Frontier | Investigate Survey Consortium data and Outer Rim Trading Guild contacts; identify an unauthorized experiment. Hosts the campaign's single [unwinnable encounter](#the-unwinnable-encounter-proposed) | Outline; one beat placed |
 | 05 | The Gateway | Secure the first passage calibration and earn clearance; complete SOL | Outline |
 
@@ -158,13 +158,15 @@ Chapter 1 should begin with an explicit return to Juno Rook's Mission Office at 
 
 Detailed NPC offers, mission steps, rewards, evidence flags and recovery behavior are drafted in [01-leaked-routes.md](01-sol/01-leaked-routes.md), pending approval. The first mission must be explicitly accepted from Juno, not triggered by proximity or an automatic Atlas action.
 
+Chapter 2's approved revision distinguishes VX-204 (a single transaction) from the masked purchasing account and a normal live fee paid separately by the pilot. Mercury establishes operational use and an unexplained Jovian handling instruction, not actual freight movement or a culprit. Chapter 3 establishes concealed military freight and an onward route, not the destination facility or ultimate purpose. Keep all three original suspects plausible; neither chapter unlocks passage. Implement and playtest Chapter 2 before making Chapter 3 playable.
+
 ### The unwinnable encounter (proposed)
 
-**Placement: Chapter 04, Beyond the Frontier. One occurrence in SOL. Approved in principle 2026-12-01; the chapter itself is not written.**
+**Placement: Chapter 04, Beyond the Frontier. One occurrence in SOL. Placement and single mandatory withdrawal approved 2026-12-01; the chapter itself is not written.**
 
 The campaign promises that a player who prefers commerce, exploration, rescue or diplomacy to combat can still finish the story. The way to honour that is not to let every fight be avoided, which teaches a player to disengage from all of them and cheapens the encounters that are meant to be fought. It is to build exactly one encounter that **cannot be won**, and make survival the victory.
 
-Chapter 4 is where it belongs. By then the pilot has beaten raiders for three chapters and has learned to expect that a hostile contact is a problem they can shoot. Chapter 4 takes them to an unauthorized experiment in the outer system, somewhere they have no business being. What comes out to meet them is not a raider in a Dart. It is the first direct sight of what the money has been buying, it is far beyond a Sunracer, and the only correct response is to run.
+Chapter 4 is where it belongs. By then the pilot has already resolved the First Run, Leaked Routes and Following the Money raider encounters and has learned to expect that a hostile contact is a problem they can shoot. Supply Line deliberately requires no combat: it establishes the concealed physical freight network before this encounter demonstrates operational capability. Chapter 4 takes them to an unauthorized experiment in the outer system, somewhere they have no business being. What comes out to meet them is not a raider in a Dart. It is the first direct sight of what the money has been buying, it is far beyond a Sunracer, and the only correct response is to run.
 
 Design requirements, to be specified in that chapter:
 
