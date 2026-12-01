@@ -1,3 +1,9 @@
+## 2026-12-01 — Forward base arrival guidance
+
+- The docked panel still told every pilot to "walk to the small illuminated door at the back of the hangar to enter the station", which is Green Starbase guidance: at a forward base that door opens onto reused concourse geometry whose service rooms are unstaffed. Spotted in a cockpit screenshot of the Mercury berth, not by a test.
+- Arrival guidance is now chosen by station. Green Starbase keeps its wording; a named forward base points the pilot at the hangar and the `E` prompt instead; a station the client cannot name promises nothing beyond the berth being secure.
+- `node --test js/game/*_test.mjs`: 626 pass, 0 fail (1 added). `apps/core` unchanged at 376. Not performed: a repeat cockpit check of the corrected panel.
+
 ## 2026-12-01 — Mercury's first station post
 
 - Attendant rosters in `Core.World.StationAttendants` are keyed by canonical station identifier instead of being one flat list. A contact id is local to its station, which is what `docs/story/CHARACTERS.md` already specified: a pilot can only reach the roster of the station they are berthed at, so the six Green Starbase posts are unreachable from Mercury and vice versa. The blanket refusal that previously stood in for this is gone; kiosk transactions, refits and the scripted hull patch are still restricted to the station holding service authority.

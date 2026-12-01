@@ -63,7 +63,8 @@ import {
 } from "./planetary_warning.mjs"
 import {ownStationWarning, stationWarningView} from "./station_warning.mjs"
 import {dockingHoldFromEvent, syncDockingHold, dockingSeconds} from "./starbase_docking_countdown.mjs"
-import {stationName, stationBanner, stationLaunchLabel, ownStationId} from "./station_identity.mjs"
+import {stationName, stationBanner, stationLaunchLabel, ownStationId,
+  stationArrivalGuidance} from "./station_identity.mjs"
 import {StationWalkingControls} from "./station_walking_controls.mjs"
 import {nearestStationAttendant} from "./station_attendants.mjs"
 import {StationOutfittingPanel} from "./station_outfitting_panel.mjs"
@@ -2393,6 +2394,8 @@ class SpaceClient {
     if (title) title.textContent = (stationBanner(this.dockedStationId) || "STATION")
     const launch = this.root.querySelector("#starbase-launch")
     if (launch) launch.textContent = stationLaunchLabel(this.dockedStationId)
+    const intro = this.root.querySelector("#starbase-docked-intro")
+    if (intro) intro.textContent = stationArrivalGuidance(this.dockedStationId)
     const services = this.root.querySelector("#starbase-station-services")
     if (services) {
       services.hidden = this.dockedStationId !== "sol:starbase:green"

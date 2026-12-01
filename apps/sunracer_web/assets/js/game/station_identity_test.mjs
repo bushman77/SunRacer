@@ -2,6 +2,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import {
   stationName, stationBanner, stationLaunchLabel, ownStationId, pilotsAtStation,
+  stationArrivalGuidance,
 } from "./station_identity.mjs"
 
 test("canonical identifiers map to pilot-facing station names", () => {
@@ -63,4 +64,16 @@ test("a foreign station's pilots are never drawn inside this interior", () => {
   // known to belong to this pilot's own station.
   assert.deepEqual(
     pilotsAtStation([{player_id: 14}], "sol:base:mercury").map(a => a.player_id), [14])
+})
+
+test("arrival guidance does not send a pilot to an unstaffed concourse", () => {
+  assert.match(stationArrivalGuidance("sol:starbase:green"),
+    /small illuminated door at the back of the hangar/)
+  // A forward base reuses that geometry but its service rooms are empty.
+  const forward = stationArrivalGuidance("sol:base:mercury")
+  assert.doesNotMatch(forward, /illuminated door/)
+  assert.match(forward, /spoken to with E/)
+  // Nothing is promised about a station the client cannot name.
+  assert.equal(stationArrivalGuidance("sol:base:mars"), "Your ship is secure.")
+  assert.equal(stationArrivalGuidance(null), "Your ship is secure.")
 })

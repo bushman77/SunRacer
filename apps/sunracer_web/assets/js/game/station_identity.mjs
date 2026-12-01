@@ -46,3 +46,18 @@ export function pilotsAtStation(avatars, stationId) {
   return avatars.filter(avatar => avatar &&
     (avatar.station_id === undefined || avatar.station_id === stationId))
 }
+
+// What a pilot should do once the berth is secure. Green Starbase opens onto
+// a staffed concourse; a forward base reuses that geometry for now but its
+// service rooms are empty, so sending a pilot down there would mislead them.
+export function stationArrivalGuidance(stationId) {
+  if (stationId === "sol:starbase:green") {
+    return "Your ship is secure. Walk to the small illuminated door at the " +
+      "back of the hangar to enter the station."
+  }
+  if (stationName(stationId)) {
+    return "Your ship is secure. The hangar is open to walk, and station " +
+      "personnel posted here can be spoken to with E."
+  }
+  return "Your ship is secure."
+}
