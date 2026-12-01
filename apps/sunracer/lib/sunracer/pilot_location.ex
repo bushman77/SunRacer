@@ -5,10 +5,16 @@ defmodule Sunracer.PilotLocation do
   Voyage and pose updates touch separate columns to avoid erasing each other.
   No client coordinates are accepted. A saved pose only applies to the same
   physical ship, map, and voyage, never a subsequent visit to the same planet.
+
+  A docked pose additionally records the canonical station identifier
+  (`Core.Universe.Stations`), so a pilot reconnects to the station they
+  actually moored at. Records written before station identity existed carry
+  no identifier and are read as Green Starbase, which is the only station
+  that could have written them.
   """
   alias Core.Universe.Navigation.Checkpoint, as: VoyageCheckpoint
-  alias Core.Universe.{FreeFlightRegion, GreenStarbase, OrbitalEntry}
-  alias Core.World.{GreenStarbaseDocking, GreenStarbaseSafety, Movement, PlanetaryCollision, Position, StationSafety, StationInterior}
+  alias Core.Universe.{FreeFlightRegion, GreenStarbase, OrbitalEntry, Stations}
+  alias Core.World.{ForwardBaseDocking, GreenStarbaseDocking, GreenStarbaseSafety, Movement, PlanetaryCollision, Position, StationSafety, StationInterior}
   alias Sunracer.PilotLocation.Checkpoint
   alias Sunracer.Repo
 
@@ -55,7 +61,7 @@ defmodule Sunracer.PilotLocation do
          valid_pose?(player_id, map_id, position, attitude) do
       save_pose_row(player_id, map_id, navigation, voyage_number, ship_id,
         position, attitude, Map.get(report, :docked, false) == true,
-        Map.get(report, :station_position))
+        Map.get(report, :station_position), Map.get(report, :station_id))
     else
       :ok
     end
@@ -76,7 +82,7 @@ defmodule Sunracer.PilotLocation do
          not (GreenStarbase.nearby?(navigation) and GreenStarbaseSafety.inside?(position)) do
       save_pose_row(player_id, map_id, navigation, voyage_number, ship_id,
         position, attitude, Map.get(report, :docked, false) == true,
-        Map.get(report, :station_position))
+        Map.get(report, :station_position), Map.get(report, :station_id))
     else
       :ok
     end
@@ -87,13 +93,14 @@ defmodule Sunracer.PilotLocation do
   def save_pose(_player_id, _map_id, _navigation, _report), do: :ok
 
   defp save_pose_row(player_id, map_id, navigation, voyage_number, ship_id,
-         position, attitude, docked?, station_position) do
+         position, attitude, docked?, station_position, station_id) do
     now = DateTime.utc_now()
     location = xyz(position)
+    berth = if docked?, do: berth_station(player_id, map_id, station_id, position)
+
     location =
-      if docked? and map_id == FreeFlightRegion.map_id(player_id) and
-          GreenStarbaseDocking.inside_bay?(position) do
-        location = Map.put(location, "docked", true)
+      if berth do
+        location = location |> Map.put("docked", true) |> Map.put("station_id", berth)
         case StationInterior.dump(station_position) do
           nil -> location
           room -> Map.put(location, "station_room", room)
@@ -133,10 +140,17 @@ defmodule Sunracer.PilotLocation do
                  not (Map.get(entry, :green_starbase_approach, false) and
                       GreenStarbaseSafety.inside?(position)) do
               updated = %{entry | position: position, attitude: attitude}
-              if map_id == FreeFlightRegion.map_id(player_id) and
-                   Map.get(position_data, "docked") == true and
-                   GreenStarbaseDocking.inside_bay?(position) do
-                docked = Map.put(updated, :docked, true)
+
+              berth =
+                if Map.get(position_data, "docked") == true do
+                  berth_station(player_id, map_id,
+                    Map.get(position_data, "station_id"), position)
+                end
+
+              if berth do
+                docked =
+                  updated |> Map.put(:docked, true) |> Map.put(:station_id, berth)
+
                 case StationInterior.from_saved(Map.get(position_data, "station_room")) do
                   {:ok, room} -> Map.put(docked, :station_position, room)
                   :error -> docked
@@ -153,6 +167,28 @@ defmodule Sunracer.PilotLocation do
     end
   end
   def restore_entry(_player_id, _ship_id, entry, _voyage), do: entry
+
+  # A berth is only written, and only read back, where the server's own
+  # station geometry still agrees with the pose in the matching map. A stale,
+  # relocated or tampered record therefore restores as ordinary free flight
+  # rather than as a dock at the wrong station.
+  defp berth_station(player_id, map_id, station_id, position) do
+    if station_id in [nil, GreenStarbase.id()] do
+      if map_id == FreeFlightRegion.map_id(player_id) and
+           GreenStarbaseDocking.inside_bay?(position),
+         do: GreenStarbase.id()
+    else
+      case Stations.dockable_body(station_id) do
+        {:ok, body_id} ->
+          if map_id == OrbitalEntry.map_id(body_id) and
+               ForwardBaseDocking.inside_berth_envelope?(position, body_id),
+             do: station_id
+
+        :error ->
+          nil
+      end
+    end
+  end
 
   defp valid_pose?(player_id, map_id, %Position{} = position, attitude) do
     if map_id == FreeFlightRegion.map_id(player_id) do

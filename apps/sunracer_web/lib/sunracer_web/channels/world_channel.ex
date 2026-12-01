@@ -2,6 +2,7 @@ defmodule SunracerWeb.WorldChannel do
   use SunracerWeb, :channel
   require Logger
 
+  alias Core.Universe.Stations
   alias Sunracer.World
   alias Sunracer.Story
 
@@ -737,6 +738,10 @@ defmodule SunracerWeb.WorldChannel do
   # Auto-docking happens in MapServer without a client request. Persist its
   # confirmed berth promptly here (outside the physics tick) so a crash or
   # restart doesn't accidentally return the pilot to open space.
+  #
+  # The campaign's docking objectives are Green Starbase objectives, so only
+  # a Green Starbase berth advances them. Docking at a forward base is a
+  # flight event and nothing more.
   def handle_info({:station_docked, %{entity_id: player_id} = payload},
                   %{assigns: %{current_player_id: player_id}} = socket) do
     case World.checkpoint_location(socket.assigns.world_session_id) do
@@ -744,7 +749,15 @@ defmodule SunracerWeb.WorldChannel do
       {:error, reason} -> Logger.warning("Station dock checkpoint: #{inspect(reason)}")
     end
     push(socket, "station_docked", payload)
-    {:noreply, story_event_if(socket, :docked, :docked_starbase)}
+
+    socket =
+      if Map.get(payload, :station_id) == Stations.green_id() do
+        story_event_if(socket, :docked, :docked_starbase)
+      else
+        socket
+      end
+
+    {:noreply, socket}
   end
 
   def handle_info({event, payload}, socket)
@@ -820,8 +833,14 @@ defmodule SunracerWeb.WorldChannel do
 
     socket =
       if Story.wants?(socket.assigns[:story_progress], :docked) do
+        # A dock missed while offline only counts where it was the campaign's
+        # own station; a forward base berth never satisfies it.
+        green = Stations.green_id()
+
         case World.docking_status(socket.assigns.world_session_id) do
-          {:ok, %{docked: true}} -> story_event(socket, :docked_starbase)
+          {:ok, %{docked: true, station_id: ^green}} ->
+            story_event(socket, :docked_starbase)
+
           _ -> socket
         end
       else

@@ -63,6 +63,7 @@ import {
 } from "./planetary_warning.mjs"
 import {ownStationWarning, stationWarningView} from "./station_warning.mjs"
 import {dockingHoldFromEvent, syncDockingHold, dockingSeconds} from "./starbase_docking_countdown.mjs"
+import {stationName, stationBanner, stationLaunchLabel, ownStationId} from "./station_identity.mjs"
 import {StationWalkingControls} from "./station_walking_controls.mjs"
 import {nearestStationAttendant} from "./station_attendants.mjs"
 import {StationOutfittingPanel} from "./station_outfitting_panel.mjs"
@@ -171,6 +172,11 @@ class SpaceClient {
         ? window.__TAURI__?.core?.invoke : null,
     })
     this.docked = false
+    // Canonical identifier of the station this pilot is moored at, and of
+    // the one an automatic docking hold is counting down for. Both come
+    // from the server; neither is ever derived from a position.
+    this.dockedStationId = null
+    this.dockingStationId = null
     this.stationPosition = null
     this.stationPilots = []
     this.stationAttendants = []
@@ -989,22 +995,25 @@ class SpaceClient {
     channel.on("station_collision", event => {
       if (entityKey(event.entity_id) === this.selfId) {
         const damage = Number(event.damage?.requested_damage) || 0
-        const location = event.station_id === "sol:starbase:green" ?
-          "GREEN STARBASE CONTACT" : "REFINERY CONTACT"
+        const location = (stationBanner(event.station_id) || "REFINERY") + " CONTACT"
         this.setCombatMessage(location + " · FLIGHT STOPPED · " + damage + " IMPACT DAMAGE")
         if (event.entity) this.upsertEntity(event.entity, true)
       }
     })
     channel.on("station_docking_started", event => {
       if (entityKey(event.entity_id) === this.selfId && !this.docked) {
-        this.stationDockingHold = dockingHoldFromEvent(event, performance.now())
+        const hold = dockingHoldFromEvent(event, performance.now())
+        if (hold) this.dockingStationId = event.station_id || null
+        this.stationDockingHold = hold
       }
     })
     channel.on("station_docking_cancelled", event => {
       if (entityKey(event.entity_id) === this.selfId) this.clearDockingCountdown()
     })
     channel.on("station_docked", event => {
-      if (entityKey(event.entity_id) === this.selfId) this.setDocked(true)
+      if (entityKey(event.entity_id) === this.selfId) {
+        this.setDocked(true, event.station_id)
+      }
     })
     channel.on("station_launched", event => {
       if (entityKey(event.entity_id) === this.selfId) this.setDocked(false)
@@ -1125,10 +1134,15 @@ class SpaceClient {
     this.applyPlanetaryWarning(ownPlanetaryWarning(response.map, this.selfId))
     this.applyStationWarning(ownStationWarning(response.map, this.selfId))
     this.setDocked(Boolean(response.map.docked_pilots?.some(id =>
-      entityKey(id) === this.selfId)))
+      entityKey(id) === this.selfId)), ownStationId(response.map, this.selfId))
     this.applyStationPosition(response.map)
-    if (!this.docked) this.stationDockingHold = syncDockingHold(
-      this.stationDockingHold, response.map, this.selfId, performance.now())
+    if (!this.docked) {
+      this.stationDockingHold = syncDockingHold(
+        this.stationDockingHold, response.map, this.selfId, performance.now())
+      if (this.stationDockingHold) {
+        this.dockingStationId = response.map.docking_station_id || null
+      }
+    }
     this.syncOwnCombatState()
     this.respawnPending = false
     this.showRespawnPanel(
@@ -1195,11 +1209,17 @@ class SpaceClient {
     this.applyPlanetaryWarning(ownPlanetaryWarning(state, this.selfId))
     this.applyStationWarning(ownStationWarning(state, this.selfId))
     if (Array.isArray(state.docked_pilots)) {
-      this.setDocked(state.docked_pilots.some(id => entityKey(id) === this.selfId))
+      this.setDocked(state.docked_pilots.some(id => entityKey(id) === this.selfId),
+        ownStationId(state, this.selfId))
     }
     this.applyStationPosition(state)
-    if (!this.docked) this.stationDockingHold = syncDockingHold(
-      this.stationDockingHold, state, this.selfId, performance.now())
+    if (!this.docked) {
+      this.stationDockingHold = syncDockingHold(
+        this.stationDockingHold, state, this.selfId, performance.now())
+      if (this.stationDockingHold) {
+        this.dockingStationId = state.docking_station_id || null
+      }
+    }
     this.syncOwnCombatState()
     this.updateCombatHud()
     this.showSolarTactical()
@@ -2080,8 +2100,9 @@ class SpaceClient {
     this.channel.push("station_launch", {}, 5000)
       .receive("ok", response => {
         if (response.entity) this.upsertEntity(response.entity, true)
+        const banner = stationBanner(response.station_id || this.dockedStationId)
         this.setDocked(false)
-        this.setCombatMessage("GREEN STARBASE · LAUNCH COMPLETE")
+        this.setCombatMessage((banner || "STATION") + " · LAUNCH COMPLETE")
       })
       .receive("error", response => {
         if (feedback) feedback.textContent = "Launch rejected: " + response.reason
@@ -2091,11 +2112,16 @@ class SpaceClient {
       })
   }
 
-  setDocked(docked) {
+  setDocked(docked, stationId = null) {
     if (!docked) this.closeStationNpc({focus: false})
     const wasDocked = this.docked
     if (wasDocked && !docked) this.stationWalking?.release()
     this.docked = Boolean(docked)
+    // Keep the last known berth if a snapshot omits it, so the panel never
+    // flickers to an unnamed station while the pilot is still parked.
+    this.dockedStationId = this.docked
+      ? (stationId || this.dockedStationId)
+      : null
     if (this.docked) this.clientLedCamera.reset()
     if (!this.docked) {
       this.stationPosition = null
@@ -2106,6 +2132,7 @@ class SpaceClient {
     if (this.docked) this.clearDockingCountdown()
     const panel = this.root.querySelector("#starbase-docked-panel")
     if (panel) panel.style.display = this.docked ? "grid" : "none"
+    this.applyStationIdentity()
     if (this.docked) {
       if (!wasDocked) {
         // Force the local cockpit/hangar viewport to the foreground on a
@@ -2357,7 +2384,28 @@ class SpaceClient {
     if (focus) this.canvas?.focus({preventScroll: true})
   }
 
+  // Only the pilot-facing labels change with the station. The interior
+  // geometry and walking controls are shared for this milestone, and the
+  // kiosk services stay with the station that actually hosts them.
+  applyStationIdentity() {
+    const name = stationName(this.dockedStationId)
+    const title = this.root.querySelector("#starbase-docked-title")
+    if (title) title.textContent = (stationBanner(this.dockedStationId) || "STATION")
+    const launch = this.root.querySelector("#starbase-launch")
+    if (launch) launch.textContent = stationLaunchLabel(this.dockedStationId)
+    const services = this.root.querySelector("#starbase-station-services")
+    if (services) {
+      services.hidden = this.dockedStationId !== "sol:starbase:green"
+    }
+    const forward = this.root.querySelector("#starbase-forward-base-notice")
+    if (forward) {
+      forward.hidden = !this.docked ||
+        this.dockedStationId === "sol:starbase:green" || !name
+    }
+  }
+
   clearDockingCountdown() {
+    this.dockingStationId = null
     this.stationDockingHold = null
     this.stationDockingSeconds = null
     this.lastDockingCountdownLabel = null
@@ -2370,6 +2418,11 @@ class SpaceClient {
     this.stationDockingSeconds = seconds
     const overlay = this.root.querySelector("#starbase-docking-countdown")
     if (overlay) overlay.hidden = seconds === null || Boolean(this.navComputer?.isOpen)
+    const station = this.root.querySelector("#starbase-docking-station")
+    if (station) {
+      station.textContent =
+        (stationBanner(this.dockingStationId) || "STATION") + " · AUTO DOCK"
+    }
     if (this.lastDockingCountdownLabel === seconds) return
     this.lastDockingCountdownLabel = seconds
     const number = this.root.querySelector("#starbase-docking-seconds")

@@ -8,13 +8,16 @@ defmodule Core.World.StationSafety do
   so a fast pilot cannot tunnel through it. Unlike planetary contact, station
   impact stops flight and applies bounded, speed-dependent combat damage.
 
-  Berth admission is deliberately not inferred from proximity. Until a later
-  authenticated docking protocol supplies approach corridors, the station
-  body is a protected solid exclusion volume.
+  Berth admission is deliberately not inferred from proximity. The hull
+  stays a protected solid exclusion volume at every station, including the
+  dockable ones: `Core.World.ForwardBaseDocking` adds a berth envelope just
+  outside it and the MapServer still requires a stationary ship and a live
+  Navigation check, so `docking_available` below reports only that this
+  station accepts pilots at all, never that this pilot may dock now.
   """
 
   alias Core.Combat
-  alias Core.Universe.OrbitalEntry
+  alias Core.Universe.{OrbitalEntry, Stations}
   alias Core.World.{Entity, MapDefinition, PlanetaryCollision, Position}
 
   @caution_radius_km 2_500.0
@@ -43,10 +46,12 @@ defmodule Core.World.StationSafety do
         else
           %{
             station_id: station.id,
+            station_kind: :forward_base,
             level: level,
             clearance_km: max(0.0, distance - radius),
             collision_radius_km: radius,
-            distance_km: distance
+            distance_km: distance,
+            docking_available: Stations.dockable_forward_base?(body_id)
           }
         end
 
@@ -113,6 +118,7 @@ defmodule Core.World.StationSafety do
 
             {:impact, stopped, %{
               station_id: station.id,
+              station_kind: :forward_base,
               entity_id: before.id,
               tick_speed_km_s: speed,
               damage: report

@@ -122,8 +122,13 @@ defmodule Sunracer.World do
     end
   end
 
-  defp maybe_restore_docked(session_id, %{docked: true}),
-    do: Simulation.restore_dock(session_id)
+  # Reconnect to the station the durable record names, not to whichever one
+  # the map happens to own. A record with no identifier predates station
+  # identity and can only be Green Starbase.
+  defp maybe_restore_docked(session_id, %{docked: true} = entry),
+    do: Simulation.restore_dock(session_id,
+      station_id: Map.get(entry, :station_id))
+
   defp maybe_restore_docked(_session_id, _entry), do: :ok
 
   defp maybe_restore_station_position(session_id,
@@ -131,7 +136,10 @@ defmodule Sunracer.World do
     do: Simulation.restore_station_position(session_id, position)
   defp maybe_restore_station_position(_session_id, _entry), do: :ok
 
-  @doc "Request the Green Starbase berth; save its state before acknowledging."
+  @doc """
+  Request a berth at the station this pilot's map owns; save the confirmed
+  berth before acknowledging it.
+  """
   def dock(session_id) do
     case Simulation.dock(session_id) do
       {:ok, status} ->

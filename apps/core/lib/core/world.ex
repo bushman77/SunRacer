@@ -8,6 +8,7 @@ defmodule Core.World do
 
   alias Core.Universe.Navigation, as: SolarNavigation
   alias Core.Universe.FreeFlightRegion
+  alias Core.Universe.Stations
   alias Core.World.MapDefinition
   alias Core.World.MapServer
   alias Core.World.Session
@@ -31,7 +32,10 @@ defmodule Core.World do
     end
   end
 
-  @doc "Dock the authenticated pilot's stopped ship inside Green Starbase."
+  @doc """
+  Dock the authenticated pilot's stopped ship at whichever station its map
+  owns: the Green Starbase bay, or a dockable planetary forward base.
+  """
   def dock(session_id, opts \\ []) do
     with {:ok, session} <- fetch_session(
            Keyword.get(opts, :sessions, SessionManager), session_id),
@@ -45,7 +49,7 @@ defmodule Core.World do
   def launch(session_id, opts \\ []) do
     with {:ok, session} <- fetch_session(
            Keyword.get(opts, :sessions, SessionManager), session_id),
-         :ok <- require_at_green_starbase(session, opts) do
+         :ok <- require_at_docked_station(session, opts) do
       MapServer.launch(Keyword.get(opts, :registry, Core.World.Registry),
         session.map_id, session.id, session.entity_id)
     end
@@ -70,12 +74,20 @@ defmodule Core.World do
     SolarNavigation.clear_story_contacts(solar_navigation_server(opts), player_id)
   end
 
-  @doc "Server-side restore of an already-verified saved docked state."
+  @doc """
+  Server-side restore of an already-verified saved docked state.
+
+  `:station_id` names the station the durable record belongs to; the map
+  re-proves the berth against that station's own geometry. Omitting it
+  accepts whichever station the map owns, which is how Green Starbase
+  records written before station identity existed still restore.
+  """
   def restore_dock(session_id, opts \\ []) do
     with {:ok, session} <- fetch_session(
            Keyword.get(opts, :sessions, SessionManager), session_id) do
       MapServer.restore_dock(Keyword.get(opts, :registry, Core.World.Registry),
-        session.map_id, session.id, session.entity_id)
+        session.map_id, session.id, session.entity_id,
+        Keyword.get(opts, :station_id))
     end
   end
 
@@ -376,6 +388,26 @@ defmodule Core.World do
     case MapServer.docking_status(registry, session.map_id, session.id, session.entity_id) do
       {:ok, %{docked: true}} -> {:error, :ship_docked}
       {:ok, %{docked: false}} -> :ok
+      error -> error
+    end
+  end
+
+  # Launching is a berth release, so the authority is the station the pilot
+  # is actually moored at, read back from the map rather than inferred from
+  # the region. A forward base berth is proof of presence on its own; the
+  # starbase additionally re-checks its SOL waypoint.
+  defp require_at_docked_station(session, opts) do
+    registry = Keyword.get(opts, :registry, Core.World.Registry)
+
+    case MapServer.docking_status(registry, session.map_id, session.id,
+           session.entity_id) do
+      {:ok, %{docked: true, station_id: station_id}} when is_binary(station_id) ->
+        if station_id == Stations.green_id(),
+          do: require_at_green_starbase(session, opts),
+          else: :ok
+
+      {:ok, %{docked: true}} -> require_at_green_starbase(session, opts)
+      {:ok, %{docked: false}} -> {:error, :not_docked}
       error -> error
     end
   end

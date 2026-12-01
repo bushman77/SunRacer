@@ -21,9 +21,10 @@ defmodule Core.World.MapServer do
   alias Core.World.FlightDynamics
   alias Core.World.GreenStarbaseSafety
   alias Core.World.GreenStarbaseDocking
+  alias Core.World.ForwardBaseDocking
   alias Core.World.StationInterior
   alias Core.World.StationAttendants
-  alias Core.Universe.{FreeFlightRegion, GreenStarbase}
+  alias Core.Universe.{FreeFlightRegion, GreenStarbase, OrbitalEntry, Stations}
   alias Core.World.EventSink
   alias Core.World.MapDefinition
   alias Core.World.Movement
@@ -67,8 +68,13 @@ defmodule Core.World.MapServer do
   def dock(registry, map_id, session_id, entity_id),
     do: call_map(registry, map_id, {:dock, session_id, entity_id})
 
-  def restore_dock(registry, map_id, session_id, entity_id),
-    do: call_map(registry, map_id, {:restore_dock, session_id, entity_id})
+  @doc """
+  Restore an already-verified saved berth. `station_id` is the station the
+  durable record names; nil accepts whichever station this map owns, which
+  is how pre-station-identity Green Starbase records still restore.
+  """
+  def restore_dock(registry, map_id, session_id, entity_id, station_id \\ nil),
+    do: call_map(registry, map_id, {:restore_dock, session_id, entity_id, station_id})
 
   def launch(registry, map_id, session_id, entity_id),
     do: call_map(registry, map_id, {:launch, session_id, entity_id})
@@ -415,7 +421,7 @@ defmodule Core.World.MapServer do
     result =
       with {:ok, ship} <- find_session_entity(state, session_id, entity_id) do
         {:ok, %{docked: ship.docked == true,
-          station_id: if(ship.docked, do: GreenStarbase.id(), else: nil)}}
+          station_id: if(ship.docked, do: ship.docked_station_id, else: nil)}}
       end
     {:reply, result, state}
   end
@@ -432,10 +438,11 @@ defmodule Core.World.MapServer do
 
   def handle_call({:dock, session_id, entity_id}, _from, state) do
     with {:ok, ship} <- authorized_entity(state, session_id, entity_id),
-         :ok <- authorize_green_starbase(state, ship.player_id),
-         :ok <- GreenStarbaseDocking.ready?(ship) do
-      updated = park_green_starbase_ship(state, ship)
-      {:reply, {:ok, %{docked: true, station_id: GreenStarbase.id()}}, updated}
+         {:ok, station_id} <- dockable_station(state),
+         :ok <- authorize_station(state, station_id, ship.player_id),
+         :ok <- berth_ready(state, station_id, ship, :manual) do
+      updated = park_station_ship(state, station_id, ship)
+      {:reply, {:ok, %{docked: true, station_id: station_id}}, updated}
     else
       error -> {:reply, error, state}
     end
@@ -445,10 +452,12 @@ defmodule Core.World.MapServer do
   # commands supply axes, never an absolute pose or a chosen station.
   def handle_call({:station_pose, session_id, entity_id}, _from, state) do
     result =
-      with {:ok, _ship} <- parked_station_ship(state, session_id, entity_id),
+      with {:ok, ship} <- parked_station_ship(state, session_id, entity_id),
            %{room_id: _, x: _, z: _, yaw: _} = pose <- Map.get(state.station_avatars, entity_id),
            true <- StationInterior.valid_pose?(pose) do
-        {:ok, Map.take(pose, [:room_id, :x, :z, :yaw])}
+        {:ok, pose
+              |> Map.take([:room_id, :x, :z, :yaw])
+              |> Map.put(:station_id, ship.docked_station_id)}
       else
         _ -> {:error, :not_docked}
       end
@@ -482,7 +491,7 @@ defmodule Core.World.MapServer do
   def handle_call({:station_talk, session_id, entity_id, attendant_id, topic},
                   _from, state) do
     result =
-      with {:ok, ship} <- parked_station_ship(state, session_id, entity_id) do
+      with {:ok, ship} <- parked_service_ship(state, session_id, entity_id) do
         pose = Map.get(state.station_avatars, entity_id, StationInterior.initial())
         StationAttendants.talk(pose, ship, attendant_id, topic)
       end
@@ -496,7 +505,7 @@ defmodule Core.World.MapServer do
   def handle_call({:station_purchase, session_id, entity_id, attendant_id, callback},
                   _from, state) do
     result =
-      with {:ok, ship} <- parked_station_ship(state, session_id, entity_id),
+      with {:ok, ship} <- parked_service_ship(state, session_id, entity_id),
            pose <- Map.get(state.station_avatars, entity_id, StationInterior.initial()),
            {:ok, _} <- StationAttendants.talk(pose, ship, attendant_id, "greeting"),
            %{status: :alive} <- ship do
@@ -510,7 +519,7 @@ defmodule Core.World.MapServer do
 
   def handle_call({:station_refit, session_id, entity_id, callback}, _from, state) do
     result =
-      with {:ok, ship} <- parked_station_ship(state, session_id, entity_id),
+      with {:ok, ship} <- parked_service_ship(state, session_id, entity_id),
            pose <- Map.get(state.station_avatars, entity_id, StationInterior.initial()),
            {:ok, _} <- StationAttendants.talk(pose, ship, "outfitting", "greeting"),
            %{status: :alive} <- ship,
@@ -546,7 +555,7 @@ defmodule Core.World.MapServer do
   end
 
   def handle_call({:station_patch_hull, session_id, entity_id}, _from, state) do
-    case parked_station_ship(state, session_id, entity_id) do
+    case parked_service_ship(state, session_id, entity_id) do
       {:ok, ship} ->
         patched = %{ship | hull: ship.max_hull, shields: ship.max_shields}
         updated = %{state | docked_ships: Map.put(state.docked_ships, entity_id, patched)}
@@ -569,11 +578,16 @@ defmodule Core.World.MapServer do
     end
   end
 
-  def handle_call({:restore_dock, session_id, entity_id}, _from, state) do
+  # A saved berth is re-proved against this map's own station geometry before
+  # the pilot is parked again, so a stale or tampered record cannot restore a
+  # dock, and a record from another station cannot restore here at all.
+  def handle_call({:restore_dock, session_id, entity_id, requested}, _from, state) do
     with {:ok, ship} <- authorized_entity(state, session_id, entity_id),
-         :ok <- authorize_green_starbase(state, ship.player_id),
-         true <- GreenStarbaseDocking.inside_bay?(ship.position) do
-      parked = GreenStarbaseDocking.park(ship)
+         {:ok, station_id} <- dockable_station(state),
+         true <- requested in [nil, station_id],
+         :ok <- authorize_station(state, station_id, ship.player_id),
+         true <- berth_restorable?(station_id, ship) do
+      parked = parked_ship(station_id, ship)
       updated = %{state |
         entities: Map.delete(state.entities, ship.id),
         docked_ships: Map.put(state.docked_ships, ship.id, parked),
@@ -591,9 +605,10 @@ defmodule Core.World.MapServer do
   def handle_call({:launch, session_id, entity_id}, _from, state) do
     case Map.get(state.docked_ships, entity_id) do
       %Entity{session_id: ^session_id, docked: true} = parked ->
-        attitude = GreenStarbaseDocking.launch_attitude()
+        station_id = parked.docked_station_id || GreenStarbase.id()
+        %{position: position, attitude: attitude} = station_launch_pose(station_id)
         ship = %{parked |
-          docked: false, position: GreenStarbaseDocking.launch_position(),
+          docked: false, docked_station_id: nil, position: position,
           attitude: attitude, orientation: Orientation.from_angles(attitude)}
         updated = %{state |
           docked_ships: Map.delete(state.docked_ships, entity_id),
@@ -603,8 +618,8 @@ defmodule Core.World.MapServer do
           entities: Map.put(state.entities, entity_id, ship)}
         broadcast(updated, :entity_joined, public_entity(ship))
         broadcast(updated, :station_launched, %{entity_id: ship.id,
-          station_id: GreenStarbase.id(), docked: false})
-        {:reply, {:ok, %{station_id: GreenStarbase.id(),
+          station_id: station_id, docked: false})
+        {:reply, {:ok, %{station_id: station_id,
           docked: false, entity: public_entity(ship)}}, updated}
       %Entity{} -> {:reply, {:error, :session_mismatch}, state}
       nil -> {:reply, {:error, :not_docked}, state}
@@ -1300,6 +1315,123 @@ defmodule Core.World.MapServer do
     }
   end
 
+  # One map owns at most one station: a private deep-space region can only
+  # ever hold the independent starbase, and a shared planetary region only
+  # that planet's own forward base. Nil means this map berths nobody.
+  defp candidate_station_id(%{definition: %{planet: nil}}), do: GreenStarbase.id()
+
+  defp candidate_station_id(%{definition: %{planet: %{body_id: body_id}}}) do
+    if Stations.dockable_forward_base?(body_id),
+      do: Stations.forward_base_id(body_id),
+      else: nil
+  end
+
+  # The station whose geometry is physically live in this map on this tick.
+  # The starbase only materializes in a pilot's private region while the
+  # once-per-second Navigation cache confirms its waypoint; a planetary
+  # forward base is a permanent fixture of its own region.
+  defp docking_station_id(%{definition: %{planet: nil}} = state) do
+    if state.green_starbase_active?, do: GreenStarbase.id(), else: nil
+  end
+
+  defp docking_station_id(state), do: candidate_station_id(state)
+
+  # The manual request and the saved-berth restore resolve the candidate and
+  # then verify it live against Navigation, so neither one depends on the
+  # rendering cache. An undockable forward base is named for what it is;
+  # the starbase keeps its own established "not at starbase" refusal, which
+  # authorize_green_starbase/2 raises from the live position.
+  defp dockable_station(%{definition: %{planet: nil}} = state),
+    do: {:ok, candidate_station_id(state)}
+
+  defp dockable_station(state) do
+    case candidate_station_id(state) do
+      nil -> {:error, :station_not_dockable}
+      station_id -> {:ok, station_id}
+    end
+  end
+
+  defp authorize_station(state, station_id, player_id) do
+    case Stations.dockable_body(station_id) do
+      {:ok, body_id} -> authorize_forward_base(state, body_id, player_id)
+      :error -> authorize_green_starbase(state, player_id)
+    end
+  end
+
+  # A planetary region is shared, and a session can only reach it through an
+  # authorized orbital entry, so map membership already proves the pilot is
+  # in this planet's orbit. Navigation is re-read anyway so a pilot who is
+  # mid-cruise or inside a tactical encounter can never acquire a berth.
+  defp authorize_forward_base(state, body_id, player_id) do
+    if state.definition.id != OrbitalEntry.map_id(body_id) or
+         is_nil(state.solar_navigation_server) do
+      {:error, :not_at_station}
+    else
+      try do
+        case SolarNavigation.snapshot(state.solar_navigation_server, player_id) do
+          {:ok, %{status: :idle, location_id: ^body_id, tactical_encounter: nil}} -> :ok
+          _ -> {:error, :not_at_station}
+        end
+      catch
+        :exit, _ -> {:error, :navigation_unavailable}
+      end
+    end
+  end
+
+  # Physical berth checks for whichever station this map owns. `:manual`
+  # keeps the emergency request's safe-speed tolerance; `:automatic` demands
+  # a genuinely stationary ship for the timed hold.
+  defp berth_ready(state, station_id, %Entity{} = ship, mode) do
+    case Stations.dockable_body(station_id) do
+      {:ok, body_id} ->
+        case mode do
+          :manual -> ForwardBaseDocking.ready?(ship, body_id)
+          :automatic -> ForwardBaseDocking.auto_ready?(ship, body_id)
+        end
+
+      :error ->
+        if state.definition.id == FreeFlightRegion.map_id(ship.player_id) do
+          case mode do
+            :manual -> GreenStarbaseDocking.ready?(ship)
+            :automatic -> GreenStarbaseDocking.auto_ready?(ship)
+          end
+        else
+          {:error, :not_at_starbase}
+        end
+    end
+  end
+
+  defp berth_restorable?(station_id, %Entity{} = ship) do
+    case Stations.dockable_body(station_id) do
+      {:ok, body_id} ->
+        ForwardBaseDocking.inside_berth_envelope?(ship.position, body_id)
+
+      :error ->
+        GreenStarbaseDocking.inside_bay?(ship.position)
+    end
+  end
+
+  defp parked_ship(station_id, %Entity{} = ship) do
+    parked =
+      case Stations.dockable_body(station_id) do
+        {:ok, body_id} -> ForwardBaseDocking.park(ship, body_id)
+        :error -> GreenStarbaseDocking.park(ship)
+      end
+
+    %{parked | docked_station_id: station_id}
+  end
+
+  defp station_launch_pose(station_id) do
+    case Stations.dockable_body(station_id) do
+      {:ok, body_id} ->
+        ForwardBaseDocking.launch_pose(body_id)
+
+      :error ->
+        %{position: GreenStarbaseDocking.launch_position(),
+          attitude: GreenStarbaseDocking.launch_attitude()}
+    end
+  end
+
   # Check live SOL position on every docking request, never rely on the
   # one-second rendering cache. Only the pilot's own private map qualifies.
   defp authorize_green_starbase(state, player_id) do
@@ -1356,60 +1488,80 @@ defmodule Core.World.MapServer do
   # every subsequent tick must still pass the physical bay/speed checks.
   # SOL authorization is checked again immediately before final docking.
   defp advance_automatic_docking(state) do
+    station_id = docking_station_id(state)
+
     state =
       Enum.reduce(state.docking_holds, state, fn {id, hold}, current ->
         case Map.get(current.entities, id) do
           %Entity{session_id: session_id} = ship when session_id == hold.session_id ->
-            if eligible_for_automatic_docking?(current, ship) do
+            # A hold belongs to the station it started at. If this map's
+            # station changed underneath it, the hold is void, not inherited.
+            if hold.station_id == station_id and
+                 eligible_for_automatic_docking?(current, station_id, ship) do
               elapsed_ticks = current.tick - hold.started_tick
               needed_ticks = div(@automatic_docking_hold_ms + current.tick_ms - 1,
                 current.tick_ms)
               if elapsed_ticks >= needed_ticks do
-                case authorize_green_starbase(current, ship.player_id) do
-                  :ok -> park_green_starbase_ship(current, ship)
-                  _ -> cancel_automatic_docking(current, id)
+                case authorize_station(current, hold.station_id, ship.player_id) do
+                  :ok -> park_station_ship(current, hold.station_id, ship)
+                  _ -> cancel_automatic_docking(current, id, hold.station_id)
                 end
               else
                 current
               end
             else
-              cancel_automatic_docking(current, id)
+              cancel_automatic_docking(current, id, hold.station_id)
             end
 
           _ ->
-            cancel_automatic_docking(current, id)
+            cancel_automatic_docking(current, id, hold.station_id)
         end
       end)
 
-    Enum.reduce(state.entities, state, fn {id, ship}, current ->
-      if not Map.has_key?(current.docking_holds, id) and
-           eligible_for_automatic_docking?(current, ship) do
-        hold = %{session_id: ship.session_id, started_tick: current.tick}
-        next = %{current | docking_holds: Map.put(current.docking_holds, id, hold)}
-        broadcast(next, :station_docking_started, %{
-          entity_id: id, station_id: GreenStarbase.id(),
-          started_tick: current.tick, duration_ms: @automatic_docking_hold_ms,
-          remaining_ms: @automatic_docking_hold_ms
-        })
-        next
-      else
-        current
-      end
-    end)
+    if is_nil(station_id) do
+      state
+    else
+      Enum.reduce(state.entities, state, fn {id, ship}, current ->
+        if not Map.has_key?(current.docking_holds, id) and
+             eligible_for_automatic_docking?(current, station_id, ship) do
+          hold = %{session_id: ship.session_id, started_tick: current.tick,
+            station_id: station_id}
+          next = %{current | docking_holds: Map.put(current.docking_holds, id, hold)}
+          broadcast(next, :station_docking_started, %{
+            entity_id: id, station_id: station_id,
+            started_tick: current.tick, duration_ms: @automatic_docking_hold_ms,
+            remaining_ms: @automatic_docking_hold_ms
+          })
+          next
+        else
+          current
+        end
+      end)
+    end
   end
 
-  defp eligible_for_automatic_docking?(state, %Entity{} = ship) do
-    state.green_starbase_active? and
-      state.definition.id == FreeFlightRegion.map_id(ship.player_id) and
-      GreenStarbaseDocking.auto_ready?(ship) == :ok
-  end
+  defp eligible_for_automatic_docking?(_state, nil, %Entity{}), do: false
 
-  defp cancel_automatic_docking(state, id) do
+  defp eligible_for_automatic_docking?(state, station_id, %Entity{} = ship),
+    do: berth_ready(state, station_id, ship, :automatic) == :ok
+
+  defp cancel_automatic_docking(state, id, station_id) do
     updated = %{state | docking_holds: Map.delete(state.docking_holds, id)}
     broadcast(updated, :station_docking_cancelled, %{
-      entity_id: id, station_id: GreenStarbase.id()
+      entity_id: id, station_id: station_id
     })
     updated
+  end
+
+  # Green Starbase owns the shared attendant roster and every kiosk
+  # transaction. A forward base reuses its interior geometry for this
+  # milestone without inheriting those NPCs or services.
+  defp parked_service_ship(state, session_id, entity_id) do
+    with {:ok, ship} <- parked_station_ship(state, session_id, entity_id) do
+      if Stations.attendant_services?(ship.docked_station_id),
+        do: {:ok, ship},
+        else: {:error, :station_services_unavailable}
+    end
   end
 
   defp parked_station_ship(state, session_id, entity_id) do
@@ -1421,6 +1573,13 @@ defmodule Core.World.MapServer do
     end
   end
 
+  defp berth_station_id(state, entity_id) do
+    case Map.get(state.docked_ships, entity_id) do
+      %Entity{docked_station_id: station_id} -> station_id
+      _ -> nil
+    end
+  end
+
   defp advance_station_avatars(state) do
     poses = Map.new(state.station_avatars, fn {id, pose} ->
       input = Map.get(state.station_inputs, id, StationInterior.idle())
@@ -1429,8 +1588,8 @@ defmodule Core.World.MapServer do
     %{state | station_avatars: poses}
   end
 
-  defp park_green_starbase_ship(state, ship) do
-    parked = GreenStarbaseDocking.park(ship)
+  defp park_station_ship(state, station_id, ship) do
+    parked = parked_ship(station_id, ship)
     updated = %{state |
       entities: Map.delete(state.entities, ship.id),
       docked_ships: Map.put(state.docked_ships, ship.id, parked),
@@ -1439,7 +1598,7 @@ defmodule Core.World.MapServer do
         StationInterior.initial())}
     broadcast(updated, :entity_left, public_entity(ship))
     broadcast(updated, :station_docked, %{
-      entity_id: ship.id, station_id: GreenStarbase.id(), docked: true
+      entity_id: ship.id, station_id: station_id, docked: true
     })
     updated
   end
@@ -2357,6 +2516,7 @@ defmodule Core.World.MapServer do
     %{
       station_position: if(ship.docked, do: Map.get(state.station_avatars,
         ship.id, StationInterior.initial()), else: nil),
+      station_id: if(ship.docked, do: ship.docked_station_id, else: nil),
       player_id: ship.player_id,
       ship_instance_id: ship.ship_instance_id,
       position: ship.position,
@@ -2500,8 +2660,17 @@ defmodule Core.World.MapServer do
       planetary_warnings: proximity_warnings,
       station_warnings: station_warnings,
       docked_pilots: state.docked_ships |> Map.keys() |> Enum.sort(),
+      # The one station this map can berth a pilot at, or nil when none is
+      # present. Read-only: it never authorizes docking on its own.
+      docking_station_id: docking_station_id(state),
+      # Each parked avatar carries its own station, so a client can never
+      # place a pilot from one station inside another one's interior.
       station_avatars: state.station_avatars
-        |> Enum.map(fn {id, pose} -> Map.put(pose, :player_id, id) end)
+        |> Enum.map(fn {id, pose} ->
+          pose
+          |> Map.put(:player_id, id)
+          |> Map.put(:station_id, berth_station_id(state, id))
+        end)
         |> Enum.sort_by(& &1.player_id),
       station_attendants: if(String.starts_with?(state.definition.id, "sol:free_"),
         do: StationAttendants.public(), else: []),

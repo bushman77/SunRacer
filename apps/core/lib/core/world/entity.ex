@@ -27,6 +27,10 @@ defmodule Core.World.Entity do
               :target_id,
               :engaged_target_id,
               docked: false,
+              # Canonical identifier of the station this ship is moored at
+              # (Core.Universe.Stations), nil whenever it is in flight. The
+              # berth is never inferred from the map or the pilot's position.
+              docked_station_id: nil,
               navigation_mode: :manual,
               route_waypoints: [],
               flight_mode: :cruise,
@@ -82,6 +86,7 @@ defmodule Core.World.Entity do
           target_id: term() | nil,
           engaged_target_id: term() | nil,
           docked: boolean(),
+          docked_station_id: String.t() | nil,
           status: :alive | :destroyed
         }
 end

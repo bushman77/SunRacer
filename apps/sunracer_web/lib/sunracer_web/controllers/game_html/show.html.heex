@@ -44,13 +44,13 @@
     </div>
   </div>
 
-  <%!-- Green Starbase bay access. Server validates the physical approach;
-       this display never provides positional authority. --%>
+  <%!-- Station bay access. The server validates the physical approach and
+       names the station; this display never provides positional authority. --%>
   <div id="starbase-docking-countdown" hidden aria-live="off"
        class="pointer-events-none absolute left-1/2 top-[22%] z-[75] -translate-x-1/2
               rounded-xl border border-emerald-300/70 bg-slate-950/90 px-7 py-4
               text-center font-mono text-emerald-100 shadow-2xl backdrop-blur-lg">
-    <p class="text-xs font-bold tracking-widest text-emerald-300">GREEN STARBASE · AUTO DOCK</p>
+    <p id="starbase-docking-station" class="text-xs font-bold tracking-widest text-emerald-300">GREEN STARBASE · AUTO DOCK</p>
     <p id="starbase-docking-seconds" class="mt-1 text-5xl font-bold text-white">5</p>
     <p class="mt-2 text-xs tracking-wider">HOLD POSITION · KEEP THROTTLE ZERO</p>
   </div>
@@ -65,11 +65,19 @@
       <p class="mt-2 text-sm text-slate-300">Your ship is secure. Walk to the small illuminated door at the back of the hangar to enter the station.</p>
       <p class="mt-2 text-xs text-emerald-300">W/S walk · A/D strafe · arrows turn · click hangar for mouse-look · Esc releases mouse</p>
       <p id="starbase-current-room" class="mt-3 rounded border border-emerald-700/50 px-3 py-2 text-xs text-emerald-200" role="status">Current area: Main Hangar</p>
-      <div class="mt-4 text-xs text-slate-400">
+      <%!-- Services belong to the station that hosts them. A forward base
+           reuses this interior geometry for now and has no attendants, so
+           the client hides the directory rather than offering kiosks the
+           server will refuse. --%>
+      <div id="starbase-station-services" class="mt-4 text-xs text-slate-400">
         <p class="font-bold tracking-wider text-emerald-300">STATION DIRECTORY</p>
         <p class="mt-2">Concourse: Repairs · Trade Exchange · Outfitting · Resupply</p>
         <p class="mt-2">Far end: Mission Office · Communications</p>
         <p class="mt-2 text-slate-500">Station attendants are present at each kiosk. Press E nearby to talk; Mara Venn offers complimentary hull and shield repairs; Ilya Quill sells equipment for credits; Tarek Sol buys your cargo and sells common goods at the Trade Exchange.</p>
+      </div>
+      <div id="starbase-forward-base-notice" hidden class="mt-4 text-xs text-slate-400">
+        <p class="font-bold tracking-wider text-emerald-300">FORWARD BASE</p>
+        <p class="mt-2">A working refinery berth. The concourse is open to walk, but no crew is posted here yet: repairs, outfitting and trade remain at Green Starbase.</p>
       </div>
       <p id="starbase-launch-feedback" role="status" aria-live="polite" class="mt-6 text-xs text-emerald-300">Ready for departure.</p>
       <button id="starbase-launch" type="button" class="nav-button nav-primary mt-3 w-full">Launch from Green Starbase</button>

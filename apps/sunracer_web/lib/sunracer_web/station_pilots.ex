@@ -1,25 +1,35 @@
 defmodule SunracerWeb.StationPilots do
   @moduledoc """
-  Shared Green Starbase presentation across private flight maps. Queries
-  only active sessions and MapServer-verified parked poses; no private
-  combat state or client-supplied identity/position is accepted.
+  Shared station interior presentation, scoped by canonical station identity.
+
+  Presence follows the station a pilot is actually moored at, never the map
+  they are flying in. Pilots berthed at the same station see each other even
+  though the Green Starbase exists separately inside each pilot's private
+  deep-space region, and pilots berthed at different stations never appear
+  in each other's interiors.
+
+  Queries only active sessions and MapServer-verified parked poses; no
+  private combat state and no client-supplied identity, station or position
+  is accepted.
   """
   alias Core.World.{MapServer, SessionManager}
   alias Sunracer.Accounts
 
   def snapshot(id, session_id, names \\ %{}) do
     with {:ok, %{player_id: ^id} = own} <- SessionManager.fetch(SessionManager, session_id),
-         {:ok, _} <- pose(own) do
+         {:ok, %{station_id: station_id}} when is_binary(station_id) <- pose(own) do
       rows =
         SessionManager.active_sessions(SessionManager)
         |> Enum.filter(fn session ->
-          is_integer(session.player_id) and session.player_id != id and
-            session.map_id == "sol:free_#{session.player_id}"
+          is_integer(session.player_id) and session.player_id != id
         end)
         |> Enum.flat_map(fn session ->
           case pose(session) do
-            {:ok, position} -> [Map.put(position, :player_id, session.player_id)]
-            _ -> []
+            {:ok, %{station_id: ^station_id} = position} ->
+              [position |> Map.delete(:station_id) |> Map.put(:player_id, session.player_id)]
+
+            _ ->
+              []
           end
         end)
         |> Enum.sort_by(& &1.player_id)
@@ -37,18 +47,18 @@ defmodule SunracerWeb.StationPilots do
     end
   end
 
+  # MapServer only answers for a live, parked ship that owns the session, and
+  # it reports the berth's own station, so neither the station nor the pose
+  # can be spoofed by a caller.
   defp pose(%{map_id: map_id, player_id: id, id: session_id, entity_id: entity_id})
-       when is_integer(id) do
-    if map_id == "sol:free_#{id}" do
-      # A private map can terminate between session enumeration and the read.
-      try do
-        MapServer.station_pose(Core.World.Registry, map_id, session_id, entity_id)
-      catch
-        :exit, _ -> {:error, :map_unavailable}
-      end
-    else
-      {:error, :not_docked}
+       when is_integer(id) and is_binary(map_id) do
+    # A private map can terminate between session enumeration and the read.
+    try do
+      MapServer.station_pose(Core.World.Registry, map_id, session_id, entity_id)
+    catch
+      :exit, _ -> {:error, :map_unavailable}
     end
   end
+
   defp pose(_), do: {:error, :not_docked}
 end

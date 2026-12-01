@@ -45,3 +45,34 @@ test("Green Starbase warning reflects the open approach and no docking permissio
   assert.equal(stationWarningView({...base, level: "clear"}), null)
   assert.equal(stationWarningView({...base, distance_km: Infinity, level: "approach"}), null)
 })
+
+test("a dockable forward base says berths are open without clearing this pilot", () => {
+  const base = {entity_id: 7, station_id: "sol:base:mercury",
+    station_kind: "forward_base", clearance_km: 310.4, docking_available: true}
+  const caution = stationWarningView({...base, level: "caution"})
+  assert.match(caution.label, /MERCURIAL FORWARD BASE APPROACH/)
+  assert.match(caution.detail, /310 KM TO STATION HULL/)
+  assert.match(caution.detail, /BERTHS OPEN · STOP AT THE HULL TO DOCK/)
+  assert.doesNotMatch(caution.detail, /NO DOCKING CLEARANCE/)
+  assert.match(caution.announcement, /Come to a stop at the hull to dock/)
+
+  // The hull stays a protected solid at a dockable station too.
+  const critical = stationWarningView({...base, level: "critical"})
+  assert.match(critical.label, /CRITICAL · MERCURIAL FORWARD BASE COLLISION RISK/)
+  assert.match(critical.announcement, /Brake or change course/)
+})
+
+test("an undockable refinery keeps its no-clearance wording", () => {
+  for (const warning of [
+    {station_id: "sol:base:mars", level: "caution", clearance_km: 90},
+    {station_id: "sol:base:mars", level: "caution", clearance_km: 90,
+      docking_available: false},
+    // A truthy-but-not-true flag is not a dockable station.
+    {station_id: "sol:base:mars", level: "caution", clearance_km: 90,
+      docking_available: "yes"},
+  ]) {
+    const view = stationWarningView(warning)
+    assert.match(view.detail, /NO DOCKING CLEARANCE/)
+    assert.match(view.label, /REFINERY APPROACH/)
+  }
+})
