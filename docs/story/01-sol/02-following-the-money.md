@@ -47,7 +47,7 @@ As in Chapter 1, evidence is authored story knowledge bound to the pilot and cha
 | Evidence key | Source and proposed content | What it proves / does not prove |
 | --- | --- | --- |
 | `leaked_routes.clearing_audit` | Existing Chapter 1 evidence | A charge under VX-204 was billed against the route distribution through a clearing account. No beneficiary. |
-| `clearing_counterparty` | Tarek's commercial record of the clearing house's billed operators | Commercial records identify three operators offering schedule access through the clearing house. Shows possible sources, not a common purchaser or owner. |
+| `clearing_counterparty` | Tarek's directory of operators offering access through the clearing house | Commercial records identify three operators offering schedule access through the clearing house. Shows possible sources, not a common purchaser or owner. |
 | `depot_consignment` | Sera's depot paperwork, released on payment of a current access-processing fee | The charge is an ordinary commercial mechanism. The pilot's own separate payment demonstrates the transaction class, not a historical depot payment or link to the masked account. Clears and implicates nobody. |
 | `account_confirmed` | Nadia's follow-up extract at Venus | VX-204 purchased *scheduling access*, not a route copy, and the same account has purchased it repeatedly. Establishes recurrence and intent to track movement. Still no named holder. |
 | `refinery_access_log` | Orin's own access-processing log at Mercury | Mercury's independent records show access was actually exercised against handling schedules over months. One associated instruction names an onward Jovian contractor and registered handling point, but no matching Mercury dispatch exists. It proves a discrepancy, not that freight actually moved or who controlled it. |
@@ -110,9 +110,9 @@ One cost is charged against the pilot: a 40-credit access-processing fee at Sera
 | Objective ID | Player action | Verified producer / predicate | Durable effect and next objective |
 | --- | --- | --- | --- |
 | `accept_account_holder` | Accept Juno's offer | Authenticated World station interaction; exact offered mission, Chapter 1 completion, Juno proximity, server recheck under lock | Mark mission active; expose two investigation topics |
-| `collect_clearing_counterparty` | Ask Tarek "Who else does that clearing house bill?" | `World.station_talk` with validated `trade`, current topic, actual room and range | Record `clearing_counterparty` |
-| `collect_depot_consignment` | Ask Sera to release the depot record and pay the access-processing fee | Same station authority, validated `resupply`, current topic, explicit payment confirmation | Deduct the 40-credit fee once, atomically with recording `depot_consignment` |
-| `report_account_holder` | Return to Juno, select "Report the billing records" | Validated `missions` topic with both records committed | Complete M1; unique 300-credit receipt, credited once; make M2 offer eligible |
+| `collect_clearing_counterparty` | Ask Tarek "Which operators offer access through that clearing house?" | `World.station_talk` with validated `trade`, current topic, actual room and range | Record `clearing_counterparty` |
+| `collect_depot_consignment` | Ask Sera to release the depot record and pay the access-processing fee | Same station authority, validated `resupply`, current topic, explicit payment confirmation | Atomically record `depot_consignment` and either debit 40 once or persist the full 40-credit Helios advance for offset at M1 settlement |
+| `report_account_holder` | Return to Juno, select "Report the billing records" | Validated `missions` topic with both records committed | Complete M1; unique gross 300-credit receipt, credit 300 or 260 according to recorded funding path; make M2 offer eligible |
 
 Tarek and Sera may be consulted in either order. No completion through ordinary shop conversation, general greeting, remote topic call or another pilot's dialogue. Repeat reads return the same approved information without further progression.
 
@@ -234,7 +234,7 @@ No hail identifies an employer. Cinder-04 knows there is a review and that it le
 
 "Standing access, three operators, most of a year. Mercury confirms the access was actually used. And that onward instruction has no matching refinery dispatch. Someone could be assembling a map of freight movements, but we don't know why."
 
-**Juno:** "I still can't name the account. Dask's extract identifies a Jovian contractor and its registered handling point. We don't know whether it was paid or whether anything actually moved there. Seven hundred credits, and Dask's name stays off the filing — he gave us this, he doesn't get to carry it."
+**Juno:** "I still can't identify the account's owner. Dask's extract identifies a Jovian contractor and its registered handling point. We don't know whether it was paid or whether anything actually moved there. Seven hundred credits, and Dask's name stays off the circulated summary. I'll retain the signed source privately so the evidence remains verifiable."
 
 **Juno:** "Rest. Then we talk about what's moving through Jupiter."
 
@@ -261,7 +261,7 @@ The existing `story_progress_step_range` constraint requires step 1–10 for eve
 
 Use a new chapter key, proposed `sol.following_money`, and a revision marker. Do not reuse `prologue` or `sol.leaked_routes`. Step 1 may be derived from a completed Chapter 1 until first acceptance; creating a row on first read must not itself constitute acceptance.
 
-Chapter selection must now distinguish three chapters, not two. The existing prefilters, recovery paths and reconnect logic must never interpret a `sol.following_money` step as a `sol.leaked_routes` step or a prologue step; Chapter 1's step 8 intercept and Chapter 2's step 8 intercept are different encounters with different origins and attempt identities, using the same victory-or-accepted-surrender outcome set. Completed prologue and Chapter 1 rows, evidence and receipts are preserved untouched.
+Chapter selection must now distinguish three chapters, not two, through generalized registration and dispatch. The existing prefilters, recovery paths and reconnect logic must never interpret a `sol.following_money` step as a `sol.leaked_routes` step or a prologue step; Chapter 1's step 8 intercept and Chapter 2's step 8 intercept are different encounters with different origins and attempt identities, using the same victory-or-accepted-surrender outcome set. Completed prologue and Chapter 1 rows, evidence and receipts are preserved untouched.
 
 A committed scene is emitted once per transition; reconnect snapshots show current state and never replay a completion as a new event. Pause behaviour follows whatever is settled for Chapter 1; this chapter proposes no new pause semantics and no abandonment of accepted assignments.
 
@@ -294,7 +294,7 @@ Reuse the existing station dialogue, NPC offer presentation, story HUD, radio, A
 
 | Existing capability | New, chapter-specific work |
 | --- | --- |
-| Chapter engine, receipts, pure transitions, chapter selection (built for Chapter 1) | Third chapter module and its registration; three-way chapter selection and prefilters |
+| Chapter engine, receipts, pure transitions, chapter selection (built for Chapter 1) | Third chapter module and its registration; generalized chapter selection and prefilters |
 | Validated station contacts and topics; station-scoped attendant rosters | New topics for `trade`, `resupply`, `missions` and `operations` without weakening proximity checks |
 | Mercury forward base docking, berth identity, interior and the `operations` post | Story objectives predicated on a verified `docked_station_id`, which no existing objective uses |
 | Venus remote contact (Nadia, Chapter 1) | One new eligible topic at an established contact |
@@ -316,7 +316,7 @@ No new GLBs, planetary interiors, live wormhole transport, faction systems, gene
 
 - Preserve every First Run and Leaked Routes transition, receipt, evidence flag and recovery path. A Chapter 2 pilot must not disturb either earlier row.
 - Completed Chapter 1 eligible; incomplete, paused or skipped Chapter 1 not eligible; repeated login accepts nothing.
-- M1: offer and decline; direct accept without an offer rejected; wrong room or range rejected; Tarek and Sera in either order; hand-in requires both records; 300 credits exactly once under concurrent calls.
+- M1: offer and decline; direct accept without an offer rejected; wrong room or range rejected; Tarek and Sera in either order; hand-in requires both records; One gross 300-credit receipt, credit 300 or 260 according to funding path, exactly once under concurrent calls.
 - The Sera fee is charged exactly once, atomically with the record, never on a repeat read and never under concurrent calls. A pilot with 0 credits completes the objective with the fee advanced and itemized against the M1 reward, never blocked and never left with a negative balance. A pilot who has not reached this chapter is never charged the fee by any existing service.
 - M2: separate acceptance required; Orin before Nadia rejected with no recorded evidence; arriving at Venus or Mercury completes nothing on its own; **undocked conversation with Orin rejected**; a berth at Green Starbase does not satisfy the Mercury predicate; 500 credits once.
 - M3: no staging before acceptance; offer survives undock and relaunch; wrong origin, wrong destination and replayed voyage rejected; exact private encounter ownership; invisible to and unusable by any other pilot; no staging during an unrelated active tactical hold.
@@ -331,7 +331,7 @@ No new GLBs, planetary interiors, live wormhole transport, faction systems, gene
 
 1. Start from a pilot who has legitimately completed Chapter 1. Verify the three Leaked Routes receipts and the current balance before starting.
 2. Decline Juno's offer once. Verify trade, repair and outfitting still work and no mission started.
-3. Accept The Account Holder. Speak to Tarek and Sera in either order. Verify the 40-credit fee is charged once at Sera's desk and is not charged again on a second read. Report to Juno. Verify the 300-credit receipt and the net balance.
+3. Accept The Account Holder. Speak to Tarek and Sera in either order. Verify the 40-credit fee is charged once at Sera's desk and is not charged again on a second read. Report to Juno. Verify the gross 300-credit receipt, credited amount and net balance.
 3a. Repeat step 3 on a pilot deliberately reduced to a zero balance. Verify the record is still released, the advance is itemized against the reward, and the balance never goes negative.
 4. Accept The Mercury Ledger. Try Orin before Nadia and verify no advance and no recorded evidence. Fly to Venus, confirm with Nadia.
 5. Fly to Mercury. Attempt the log request while still in flight and verify refusal. Dock, walk to Orin, obtain the log. Verify the 500-credit receipt and that his four baseline topics still work.
