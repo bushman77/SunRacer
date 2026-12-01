@@ -1,5 +1,5 @@
 import {StationPilotModels} from "./station_pilot_models.mjs"
-import {greenStarbaseInteriorVisible} from "./green_starbase_interior_state.mjs"
+import {stationInteriorVisible} from "./green_starbase_interior_state.mjs"
 import {buildGreenStarbaseArt} from "./green_starbase_art.mjs"
 import {
   STATION_CHARACTER_ASSETS, positionStationCharacter,
@@ -443,4 +443,4 @@ export class GreenStarbaseInterior {
   }
 }
 
-export {greenStarbaseInteriorVisible}
+export {stationInteriorVisible}

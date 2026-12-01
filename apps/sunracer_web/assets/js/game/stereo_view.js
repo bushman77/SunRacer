@@ -21,7 +21,8 @@ import {PlanetaryBody} from "./planetary_body.js"
 import {SpaceBaseVisual} from "./space_base_visual.js"
 import {AmbientRefineryTraffic} from "./ambient_refinery_traffic.mjs"
 import {GreenStarbaseVisual} from "./green_starbase_visual.js"
-import {GreenStarbaseInterior, greenStarbaseInteriorVisible} from "./green_starbase_interior.js"
+import {GreenStarbaseInterior, stationInteriorVisible} from "./green_starbase_interior.js"
+import {stationBanner} from "./station_identity.mjs"
 import {EncounterShipVisual} from "./encounter_ship.js"
 import {SpaceEnvironmentVisual} from "./space_environment_visual.js"
 import {helmetHudLines, HMD_HUD_PAGES} from "./helmet_hud_pages.mjs"
@@ -1057,11 +1058,16 @@ export class StereoSpaceView {
     label.material.needsUpdate = true
   }
 
-  updateDockingCountdown(seconds) {
+  updateDockingCountdown(seconds, stationId = null) {
     const visible = Number.isInteger(seconds) && seconds >= 0
     this.dockingCountdownMesh.visible = visible
-    if (!visible || this.lastCountdownNumber === seconds) return
+    const banner = stationBanner(stationId) || "STATION"
+    if (!visible ||
+        (this.lastCountdownNumber === seconds && this.lastCountdownBanner === banner)) {
+      return
+    }
     this.lastCountdownNumber = seconds
+    this.lastCountdownBanner = banner
     const ctx = this.dockingCountdownCanvas.getContext("2d")
     ctx.clearRect(0, 0, 640, 320)
     ctx.fillStyle = "rgba(2, 25, 19, 0.94)"
@@ -1071,8 +1077,8 @@ export class StereoSpaceView {
     ctx.strokeRect(8, 8, 624, 304)
     ctx.textAlign = "center"
     ctx.fillStyle = "#8cffe0"
-    ctx.font = "bold 44px monospace"
-    ctx.fillText("GREEN STARBASE", 320, 78)
+    ctx.font = banner.length > 16 ? "bold 32px monospace" : "bold 44px monospace"
+    ctx.fillText(banner, 320, 78)
     ctx.fillStyle = "#f7fff5"
     ctx.font = seconds === 0 ? "bold 66px monospace" : "bold 124px monospace"
     ctx.fillText(seconds === 0 ? "DOCKING…" : String(seconds), 320, 217)
@@ -1107,8 +1113,9 @@ export class StereoSpaceView {
     this.sight?.material?.color?.setHex(active ?
       feedback.hit ? 0x79ff9b : 0xff7272 : 0x78e6fc)
     const ownShip = client.entities.get(client.selfId)
-    const docked = greenStarbaseInteriorVisible(client)
-    this.updateDockingCountdown(docked ? null : client.stationDockingSeconds)
+    const docked = stationInteriorVisible(client)
+    this.updateDockingCountdown(docked ? null : client.stationDockingSeconds,
+      client.dockingStationId || client.dockedStationId)
     this.interiorActive = docked
     if (docked) {
       this.hangar.update(client.stationPosition, time, client.stationAttendants,

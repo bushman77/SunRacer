@@ -2,22 +2,22 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import {GreenStarbaseInterior} from "./green_starbase_interior.js"
 import {STARBASE_ART_VERSION} from "./green_starbase_art.mjs"
-import {greenStarbaseInteriorVisible, pilotDockedInWorld} from
+import {stationInteriorVisible, pilotBerthedInWorld} from
   "./green_starbase_interior_state.mjs"
 
-test("only a server-confirmed docked pilot in Green Starbase's own region enters the hangar", () => {
+test("only a server-confirmed docked pilot enters a station interior", () => {
   const map = {map_id: "sol:free_15", docked_pilots: [15, 26]}
-  assert.equal(pilotDockedInWorld(map, "15"), true)
-  assert.equal(pilotDockedInWorld(map, "18"), false)
-  assert.equal(pilotDockedInWorld({...map, docked_pilots: []}, "15"), false)
-  assert.equal(pilotDockedInWorld({...map, map_id: "sol:earth"}, "15"), false)
-  assert.equal(pilotDockedInWorld({...map, map_id: "1-1"}, "15"), false)
-  assert.equal(pilotDockedInWorld({...map, map_id: "sol:free_0"}, "15"), false)
-  assert.equal(pilotDockedInWorld(null, "15"), false)
-  assert.equal(greenStarbaseInteriorVisible({docked: true, mapId: "sol:free_15"}), true)
-  assert.equal(greenStarbaseInteriorVisible({docked: false, mapId: "sol:free_15"}), false)
-  assert.equal(greenStarbaseInteriorVisible({docked: true, mapId: "sol:earth"}), false)
-  assert.equal(greenStarbaseInteriorVisible({docked: true, mapId: null}), false)
+  assert.equal(pilotBerthedInWorld(map, "15"), true)
+  assert.equal(pilotBerthedInWorld(map, "18"), false)
+  assert.equal(pilotBerthedInWorld({...map, docked_pilots: []}, "15"), false)
+  assert.equal(pilotBerthedInWorld({...map, map_id: "sol:earth"}, "15"), false)
+  assert.equal(pilotBerthedInWorld({...map, map_id: "1-1"}, "15"), false)
+  assert.equal(pilotBerthedInWorld({...map, map_id: "sol:free_0"}, "15"), false)
+  assert.equal(pilotBerthedInWorld(null, "15"), false)
+  assert.equal(stationInteriorVisible({docked: true, mapId: "sol:free_15"}), true)
+  assert.equal(stationInteriorVisible({docked: false, mapId: "sol:free_15"}), false)
+  assert.equal(stationInteriorVisible({docked: true, mapId: "sol:earth"}), false)
+  assert.equal(stationInteriorVisible({docked: true, mapId: null}), false)
 })
 
 class Group {
@@ -235,4 +235,43 @@ test("all six service desks use small side tablets instead of upright monitors",
       "no former tall kiosk or office display may remain")
     room.dispose()
   }
+})
+
+test("a berth at a planetary forward base enters the station interior too", () => {
+  // The berth's station comes from the server, so a shared planetary region
+  // is no longer excluded by its map name.
+  const map = {
+    map_id: "sol:mercury",
+    docked_pilots: [15],
+    station_avatars: [{player_id: 15, station_id: "sol:base:mercury"}],
+  }
+  assert.equal(pilotBerthedInWorld(map, "15"), true)
+  assert.equal(pilotBerthedInWorld(map, "26"), false)
+  // Present in the region but not berthed.
+  assert.equal(pilotBerthedInWorld({...map, docked_pilots: []}, "15"), false)
+  // Berthed, but the server reported no station for this pilot and the map is
+  // not a private free-flight region, so there is nothing to render.
+  assert.equal(pilotBerthedInWorld({...map, station_avatars: []}, "15"), false)
+  assert.equal(
+    pilotBerthedInWorld({...map, station_avatars: [{player_id: 15}]}, "15"), false)
+  assert.equal(pilotBerthedInWorld(
+    {...map, station_avatars: [{player_id: 15, station_id: ""}]}, "15"), false)
+
+  assert.equal(stationInteriorVisible(
+    {docked: true, mapId: "sol:mercury", dockedStationId: "sol:base:mercury"}), true)
+  assert.equal(stationInteriorVisible(
+    {docked: false, mapId: "sol:mercury", dockedStationId: "sol:base:mercury"}), false)
+  assert.equal(stationInteriorVisible(
+    {docked: true, mapId: "sol:mercury", dockedStationId: ""}), false)
+  assert.equal(stationInteriorVisible({docked: true, mapId: "sol:mercury"}), false)
+})
+
+test("a pilot at another pilot's berth never enters the interior on their behalf", () => {
+  const map = {
+    map_id: "sol:mercury",
+    docked_pilots: [15],
+    station_avatars: [{player_id: 15, station_id: "sol:base:mercury"}],
+  }
+  assert.equal(pilotBerthedInWorld(map, null), false)
+  assert.equal(pilotBerthedInWorld(map, undefined), false)
 })

@@ -15,7 +15,8 @@ import {helmetSurrenderChoice} from "./helmet_surrender_choice.mjs"
 import {helmetModeIcon} from "./helmet_mode_icon.mjs"
 import {MODE_GAZE_TARGET, nextFlightMode, modeSelectionAction} from "./helmet_mode_gaze.mjs"
 import {helmetPlanetaryNavigation} from "./helmet_planetary_navigation.mjs"
-import {pilotDockedInWorld} from "./green_starbase_interior_state.mjs"
+import {pilotBerthedInWorld} from "./green_starbase_interior_state.mjs"
+import {ownStationId} from "./station_identity.mjs"
 import {dockingHoldFromEvent, syncDockingHold, dockingSeconds} from "./starbase_docking_countdown.mjs"
 import {HelmetScreenWake} from "./helmet_screen_wake.mjs"
 import {HelmetHeadTracking, headTrackingUnavailable} from "./helmet_head_tracking.mjs"
@@ -94,6 +95,8 @@ export class HelmetClient {
     this.orbitalBase = null
     this.mapId = null
     this.docked = false
+    this.dockedStationId = null
+    this.dockingStationId = null
     this.stationPosition = null
     this.stationPilots = []
     this.stationAttendants = []
@@ -649,7 +652,7 @@ export class HelmetClient {
         !map.entities.some(e => key(e.id) === this.selfId)) return
     // The first cutover covers flight. Keep Phoenix world delivery while
     // the pilot is walking through the Green Starbase's interior.
-    if (pilotDockedInWorld(map, this.selfId)) {
+    if (pilotBerthedInWorld(map, this.selfId)) {
       this.disableLocalRelay()
       return
     }
@@ -753,6 +756,8 @@ export class HelmetClient {
     this.orbitalBase = null
     this.mapId = null
     this.docked = false
+    this.dockedStationId = null
+    this.dockingStationId = null
     this.stationPosition = null
     this.stationPilots = []
     this.stationAttendants = []
@@ -857,11 +862,22 @@ syncDockingState(map, {snap}) {
   this._pendingSnap = false
 
   const wasDocked = this.docked
-  this.docked = pilotDockedInWorld(map, this.selfId)
+  this.docked = pilotBerthedInWorld(map, this.selfId)
+  // Which station the berth belongs to, straight from the server. The shared
+  // viewport needs it to pick a station interior at all, and it is kept while
+  // docked so a snapshot that omits the roster cannot blank the interior.
+  this.dockedStationId = this.docked
+    ? (ownStationId(map, this.selfId) || this.dockedStationId)
+    : null
 
   // Clear the docking hold once docked; otherwise keep it in sync.
   this.stationDockingHold = this.docked ? null :
     syncDockingHold(this.stationDockingHold, map, this.selfId, performance.now())
+  // A hold reconstructed from a snapshot has no event to name its station,
+  // so the snapshot's own dockable station is the authority for the HUD.
+  this.dockingStationId = this.stationDockingHold
+    ? (typeof map.docking_station_id === "string" ? map.docking_station_id : null)
+    : null
 
   // A docking transition is a new context: reset gaze and close the nav panel.
   if (wasDocked !== this.docked) {

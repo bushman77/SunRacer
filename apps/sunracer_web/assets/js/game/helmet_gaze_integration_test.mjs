@@ -45,7 +45,11 @@ test("helmet has explicit sensor permission, read-only local controls and recent
 })
 
 test("the five-second docking countdown is rendered in both SBS eyes", () => {
-  assert.match(view, /this\.updateDockingCountdown\(docked \? null : client\.stationDockingSeconds\)/)
+  // The countdown names the station the hold belongs to, so the station
+  // identifier is passed in rather than read at paint time.
+  assert.match(view, /this\.updateDockingCountdown\(docked \? null : client\.stationDockingSeconds,\s*client\.dockingStationId \|\| client\.dockedStationId\)/)
+  assert.match(view, /const banner = stationBanner\(stationId\) \|\| "STATION"/)
+  assert.match(helmet, /this\.dockingStationId = this\.stationDockingHold/)
   assert.match(view, /this\.dockingCountdownMesh\.visible = visible/)
   assert.match(view, /this\.dockingCountdownTexture\.needsUpdate = true/)
   assert.match(helmet, /this\.channel\.on\("station_docking_started"/)
@@ -74,11 +78,11 @@ test("desktop and SBS render the same server-owned walking pose", () => {
 })
 
 test("the 3D docking hangar is driven by server-replicated state, not an HMD command", () => {
-  assert.match(view, /const docked = greenStarbaseInteriorVisible\(client\)/)
+  assert.match(view, /const docked = stationInteriorVisible\(client\)/)
   assert.match(view, /const activeScene = docked \? this\.hangarScene : this\.scene/)
   assert.match(view, /this\.camera\.quaternion\.multiply\(this\.helmetHeadRotation\)/)
   assert.match(view, /this\.onHelmetGaze\(docked \? null : this\.gazeTarget\(\), time\)/)
-  assert.match(helmet, /this\.docked = pilotDockedInWorld\(map, this\.selfId\)/)
+  assert.match(helmet, /this\.docked = pilotBerthedInWorld\(map, this\.selfId\)/)
   assert.doesNotMatch(helmet, /channel\.push\("station_dock"|"station_launch"/)
 })
 
@@ -156,7 +160,7 @@ test("LAN world cutover is contingent on valid world state and supports Phoenix 
   assert.match(helmet, /this\.channel\.push\("relay_stream_mode", \{mode: "phoenix"\}/)
   assert.match(helmet, /map\.entities\.some\(e => key\(e\.id\) === this\.selfId\)/)
   assert.match(helmet, /this\.localRelayLastSeen > 10_000/)
-  assert.match(helmet, /pilotDockedInWorld\(map, this\.selfId\)/)
+  assert.match(helmet, /pilotBerthedInWorld\(map, this\.selfId\)/)
   assert.doesNotMatch(helmet, /channel\.push\("flight_controls"|"laser_attack"|"station_talk"/)
 })
 
