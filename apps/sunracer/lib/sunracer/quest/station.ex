@@ -10,17 +10,17 @@ defmodule Sunracer.Quest.Station do
 
   alias Core.World, as: Simulation
   alias Core.World.SessionManager
-  alias Sunracer.Quest.{Catalog, Dialogue, Event, Persistence, State}
+  alias Sunracer.Quest.{Catalog, Dialogue, Engine, Event, Persistence, Presentation, State}
   alias Sunracer.Repo
   alias Sunracer.Story.{Progress, Reward}
 
-  @context_seconds 60
+  @context_seconds 300
   @mutation_kinds [:accept, :dialogue, :fee_confirmed, :turn_in]
 
   def enabled?, do: Application.get_env(:sunracer, :scripted_quests_enabled, false) == true
 
   @doc "Append eligible choices to an already validated ordinary conversation."
-  def attach_topics(%{topics: topics} = reply, pilot_id) do
+  def attach_topics(%{topics: topics} = reply, pilot_id, topic \\ nil) do
     if enabled?() do
       catalog = Catalog.snapshot()
 
@@ -28,7 +28,14 @@ defmodule Sunracer.Quest.Station do
         with {:ok, state} <- Persistence.load(catalog.mission, pilot_id) do
           facts = facts(catalog.mission, pilot_id, state)
           options = Dialogue.options(catalog.mission, state, catalog.registry, reply, facts)
-          %{reply | topics: topics ++ public_options(options)}
+          reply = %{reply | topics: topics ++ public_options(options)}
+
+          if topic in ["greeting", "contracts"] and reply.attendant_id == catalog.mission.offer.npc and
+               reply.station_id == catalog.mission.offer.station and visible?(catalog.mission, state, facts) do
+            %{reply | message: Presentation.greeting(state)}
+          else
+            reply
+          end
         else
           _ -> reply
         end
@@ -39,6 +46,30 @@ defmodule Sunracer.Quest.Station do
       reply
     end
   end
+
+  @doc "Read-only HUD projection; absent/ineligible scripted assignments leave the legacy HUD intact."
+  def story_snapshot(pilot_id) do
+    if enabled?() do
+      catalog = Catalog.snapshot()
+
+      with {:ok, state} <- Persistence.load(catalog.mission, pilot_id),
+           true <- visible?(catalog.mission, state, facts(catalog.mission, pilot_id, state)) do
+        receipt = if state.status == :completed,
+          do: Repo.get_by(Reward, user_id: pilot_id, reward_id: catalog.mission.id)
+
+        if state.status != :completed or receipt do
+          Presentation.story(catalog.mission, state, catalog.registry, receipt)
+        end
+      else
+        _ -> nil
+      end
+    end
+  end
+
+  defp visible?(mission, %State{status: :available}, facts),
+    do: Engine.eligible?(mission.prerequisite, Map.get(facts, :prerequisite))
+
+  defp visible?(_mission, %State{status: status}, _facts), do: status in [:active, :completed]
 
   @doc "Only invoked by the authenticated world channel with its own previous context."
   def talk(session_id, pilot_id, npc, topic, previous) do
@@ -64,9 +95,8 @@ defmodule Sunracer.Quest.Station do
 
     with {:ok, state} <- Persistence.load(mission, pilot_id),
          facts <- facts(mission, pilot_id, state),
-         previous <- previous_contact(previous, session_id, pilot_id, mission, reply),
          {:ok, option} <-
-           Dialogue.resolve(mission, state, catalog.registry, reply, facts, previous, topic),
+           resolve(catalog, state, reply, facts, previous, session_id, pilot_id, topic),
          {:ok, next, effects} <- execute(catalog, pilot_id, reply, state, option) do
       context = context_for(option, session_id, pilot_id, mission, reply)
       next_previous = previous_contact(context, session_id, pilot_id, mission, reply)
@@ -90,6 +120,50 @@ defmodule Sunracer.Quest.Station do
         |> Map.put(:quest, snapshot(mission, next))
 
       {:ok, response, context}
+    end
+  end
+
+  defp resolve(catalog, state, reply, facts, previous, session_id, pilot_id, topic) do
+    mission = catalog.mission
+    current = previous_contact(previous, session_id, pilot_id, mission, reply)
+
+    case Dialogue.resolve(mission, state, catalog.registry, reply, facts, current, topic) do
+      {:error, :invalid_station_topic} = error ->
+        # Diagnose a confirmation failure only when the exact contact/action
+        # would otherwise be eligible. Never authorize using an expired token.
+        expected =
+          cond do
+            topic == mission.accept.topic -> {:offer, mission.offer}
+            true ->
+              Enum.find_value(mission.objectives, fn
+                %{event: "fee_confirmed", contact: %{topic: ^topic}, fee: %{preview: preview}} ->
+                  {:fee_preview, preview}
+                _ -> nil
+              end)
+          end
+
+        if expected && current != expected &&
+             match?({:ok, _}, Dialogue.resolve(mission, state, catalog.registry, reply, facts, expected, topic)) do
+          {kind, _} = expected
+          expired? = is_map(previous) and is_integer(Map.get(previous, :expires_at)) and
+            previous.expires_at <= System.monotonic_time(:second) and
+            previous_contact(Map.put(previous, :expires_at, System.monotonic_time(:second) + 10),
+              session_id, pilot_id, mission, reply) == expected
+
+          reason =
+            case {kind, expired?} do
+              {:offer, true} -> :quest_offer_expired
+              {:offer, false} -> :quest_offer_required
+              {:fee_preview, true} -> :quest_fee_preview_expired
+              {:fee_preview, false} -> :quest_fee_preview_required
+            end
+
+          {:error, reason}
+        else
+          error
+        end
+
+      result -> result
     end
   end
 
