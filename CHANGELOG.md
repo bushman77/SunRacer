@@ -1,5 +1,11 @@
 ## 2026-12-03 — Globe-wide traversal foundation (quest_engine)
 
+## 2026-12-03 — Offline global ETOPO pack importer (planetary-environment)
+
+- Owner reported all canonical elevation sampler tests pass. Selected NOAA ETOPO 2022 v1 60s ice surface as coarse global relief; WGS84 horizontal, EGM2008 heights. Added offline Python importer with fixed cube-face projection, periodic bilinear source sampling, no-data encoding, immutable per-level/face binary packs and SHA256 manifest. Default levels 0–5; no source or generated pack committed. See docs/story/EARTH_GLOBAL_IMPORT.md for source, format, command, storage and limitations.
+- Synthetic self-test authored for cube edges, adjacent tiles, parent-child parity, antimeridian, missing data, pack offsets and hashes. Real NOAA download, synthetic test execution, Mix/JS suites and manual playthrough not performed in this editing environment. No runtime behavior, asset, dependency, migration or movement boundary changes. Existing Copernicus arrival remains untouched. Next: verify local import and create bounded, validated pack reader; then client/server integration.
+
+
 ## 2026-12-03 — Canonical elevation tile sampling (planetary-environment)
 
 - Owner reported all tests passed for explicit local coverage. Added SurfaceCoordinates.tile_position/2 and Core.World.PlanetaryTerrain.sample/5 for sparse quadtree-addressed elevation sampling. Each tile is a 33 × 33 vertex grid with shared boundary rows/columns, row-major signed little-endian int32 decimetres (4,356 bytes), no-data sentinel -2147483648, explicit revision and vertical datum, and a fixed triangle diagonal. The lookup must return already available immutable data; no runtime network access, fallback or water inference. Malformed, stale or unavailable tiles fail closed. Input pilot altitude does not change elevation.
