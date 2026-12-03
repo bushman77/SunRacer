@@ -200,6 +200,7 @@ defmodule SunracerWeb.WorldChannel do
 
   # Pilot session identity, docking position, and berth are always server-owned.
   def handle_in("station_dock", _payload, socket) do
+    socket = clear_station_offer(socket)
     case World.dock(socket.assigns.world_session_id) do
       {:ok, status} -> {:reply, {:ok, status}, socket}
       {:error, reason} -> {:reply, {:error, %{reason: error_reason(reason)}}, socket}
@@ -228,7 +229,7 @@ defmodule SunracerWeb.WorldChannel do
   def handle_in("station_walk", input, socket) when is_map(input) do
     socket = if Enum.any?(["forward", "strafe", "turn"], fn key ->
       is_number(input[key]) and input[key] != 0
-    end), do: assign(socket, :station_story_offer, false), else: socket
+    end), do: clear_station_offer(socket), else: socket
     case World.station_walk(socket.assigns.world_session_id, input) do
       {:ok, accepted} -> {:reply, {:ok, accepted}, socket}
       {:error, reason} -> {:reply, {:error, %{reason: error_reason(reason)}}, socket}
@@ -344,11 +345,29 @@ defmodule SunracerWeb.WorldChannel do
       when event in ["station_trade_sell", "station_trade_buy"],
       do: {:reply, {:error, %{reason: "invalid_trade"}}, socket}
 
+  # Scripted conversation context is server-owned and single use, just like
+  # the legacy offer. The adapter rechecks the actual station and NPC.
+  def handle_in("station_talk",
+        %{"attendant_id" => id, "topic" => <<"following_money.", _::binary>> = topic},
+        socket) when is_binary(id) do
+    previous = socket.assigns[:scripted_quest_context]
+    socket = clear_station_offer(socket)
+
+    case Sunracer.Quest.Station.talk(socket.assigns.world_session_id,
+           socket.assigns.current_player_id, id, topic, previous) do
+      {:ok, response, context} ->
+        {:reply, {:ok, response}, assign(socket, :scripted_quest_context, context)}
+
+      {:error, reason} ->
+        {:reply, {:error, %{reason: error_reason(reason)}}, socket}
+    end
+  end
+
   def handle_in("station_talk",
                 %{"attendant_id" => id, "topic" => topic}, socket)
       when is_binary(id) and is_binary(topic) do
     offered = socket.assigns[:station_story_offer]
-    socket = assign(socket, :station_story_offer, false)
+    socket = clear_station_offer(socket)
     result =
       case topic do
         "leaked_routes.accept_station_records"
@@ -373,13 +392,13 @@ defmodule SunracerWeb.WorldChannel do
   end
 
   def handle_in("station_talk", _payload, socket),
-    do: {:reply, {:error, %{reason: "invalid_station_dialogue"}}, assign(socket, :station_story_offer, false)}
+    do: {:reply, {:error, %{reason: "invalid_station_dialogue"}}, clear_station_offer(socket)}
 
   def handle_in("station_dialogue_close", _payload, socket),
-    do: {:reply, {:ok, %{}}, assign(socket, :station_story_offer, false)}
+    do: {:reply, {:ok, %{}}, clear_station_offer(socket)}
 
   def handle_in("station_launch", _payload, socket) do
-    socket = assign(socket, :station_story_offer, false)
+    socket = clear_station_offer(socket)
     case World.launch(socket.assigns.world_session_id) do
       {:ok, status} -> {:reply, {:ok, status}, socket}
       {:error, reason} -> {:reply, {:error, %{reason: error_reason(reason)}}, socket}
@@ -1009,4 +1028,9 @@ defmodule SunracerWeb.WorldChannel do
 
   defp error_reason(reason) when is_atom(reason), do: Atom.to_string(reason)
   defp error_reason(reason), do: inspect(reason)
+  defp clear_station_offer(socket) do
+    socket
+    |> assign(:station_story_offer, false)
+    |> assign(:scripted_quest_context, nil)
+  end
 end
