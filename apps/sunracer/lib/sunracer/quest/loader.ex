@@ -3,6 +3,13 @@ defmodule Sunracer.Quest.Loader do
 
   alias Sunracer.Quest.{Campaign, Definition, Registry}
 
+  # Literal key vocabulary only. Exact map shapes are still validated by
+  # Definition and Campaign; no input is converted into a new atom.
+  @content_keys ~w(npc station name revision topics id label response chapter title
+    prerequisite offer accept turn_in objectives reward_credits presentation chapter_title
+    speaker available active ready completed text objective flags receipts evidence requires
+    event contact fee credits insufficient_funds preview topic)a
+
   def load, do: load(Application.app_dir(:sunracer, "priv/quests"))
 
   def load(root) when is_binary(root) do
@@ -53,8 +60,22 @@ defmodule Sunracer.Quest.Loader do
 
   defp read_literal(path) do
     with {:ok, source} <- File.read(path),
-         {:ok, ast} <- Code.string_to_quoted(source, existing_atoms_only: true) do
+         {:ok, ast} <- parse(source) do
       literal(ast)
+    end
+  end
+
+  defp parse(source) do
+    case Code.string_to_quoted(source, existing_atoms_only: true) do
+      {:error, {location, message, token}} = error ->
+        description = inspect(message)
+        if String.contains?(description, "unsafe atom") or
+             String.contains?(description, "atom does not exist") do
+          {:error, {:unknown_content_atom, token, location}}
+        else
+          error
+        end
+      result -> result
     end
   end
 
@@ -74,7 +95,10 @@ defmodule Sunracer.Quest.Loader do
   # Decode only an explicit literal subset. Never call Code.eval_*.
   defp literal({:%{}, _, pairs}) do
     Enum.reduce_while(pairs, {:ok, %{}}, fn
-      {key, value}, {:ok, map} when is_atom(key) or is_binary(key) ->
+      {key, _value}, {:ok, _map} when key not in @content_keys and (is_atom(key) or is_binary(key)) ->
+        {:halt, {:error, {:unknown_content_key, key}}}
+
+      {key, value}, {:ok, map} when key in @content_keys ->
         with false <- Map.has_key?(map, key),
              {:ok, decoded} <- literal(value) do
           {:cont, {:ok, Map.put(map, key, decoded)}}
