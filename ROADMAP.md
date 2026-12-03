@@ -1,5 +1,12 @@
 ## 2026-12-03 — Globe-wide traversal foundation (quest_engine)
 
+## 2026-12-03 — Canonical elevation tile sampling (planetary-environment)
+
+- Owner reported all tests passed for explicit local coverage. Added SurfaceCoordinates.tile_position/2 and Core.World.PlanetaryTerrain.sample/5 for sparse quadtree-addressed elevation sampling. Each tile is a 33 × 33 vertex grid with shared boundary rows/columns, row-major signed little-endian int32 decimetres (4,356 bytes), no-data sentinel -2147483648, explicit revision and vertical datum, and a fixed triangle diagonal. The lookup must return already available immutable data; no runtime network access, fallback or water inference. Malformed, stale or unavailable tiles fail closed. Input pilot altitude does not change elevation.
+- Four Core tests cover addressing/outer edges, both interpolation triangles, negative elevation, missing or incompatible data, and lookup across cube faces/poles/antimeridian. No real global tiles imported, no global client mesh or collision integration, no local asset changes, no boundary removal, no dependency or migration. Shared seam vertices must be generated consistently by the future offline importer; datum conversion and land/water classification remain pending. Mix and repository tests not executed in editing environment; owner verification pending.
+- Next: select and verify a global coarse elevation source, build an offline tile importer and bounded store, then connect client mesh sampling and surface movement only after actual dataset coverage, seam parity and checkpoint migration are verified.
+
+
 ## 2026-12-03 — Explicit local terrain coverage (planetary-environment)
 
 - Owner's local grep confirmed the original 16 km footprint and local tile renderer. Added explicit EarthTerrain.sample/2 and mirrored terrainSample client contract; unsupported locations return terrain_unavailable (Core) or null (JS). Earth walking now checks both endpoints before grade evaluation; room and render extent derive from each side's local coverage constant. Retained the DEM interpolation halo and existing raw interpolation semantics for mesh normals. This is a local safety prerequisite, not global elevation, new traversal, or object collision.

@@ -237,6 +237,26 @@ defmodule Core.Universe.SurfaceCoordinates do
   defp scale({x,y,z}, n), do: {x*n, y*n, z*n}
   defp add({a,b,c}, {x,y,z}), do: {a+x,b+y,c+z}
 
+  @doc """
+  Locate a canonical surface address in a quadtree tile at the requested level.
+  Returns the existing tile key and normalized within-tile fractions u/v.
+  The outer face boundary belongs to the final tile with fraction 1.0.
+  """
+  def tile_position(address, level) do
+    if valid?(address) and is_integer(level) and level in 0..14 do
+      size = Integer.pow(2, level)
+      scale = size / @cells
+      x = (address.i + address.s) * scale
+      y = (address.j + address.t) * scale
+      i = min(size - 1, floor(x))
+      j = min(size - 1, floor(y))
+
+      {:ok, %{key: {address.body_id, address.face, level, i, j}, u: x - i, v: y - j}}
+    else
+      {:error, :invalid_tile_query}
+    end
+  end
+
   @doc "Stable terrain-cell identity; altitude and within-cell fractions are excluded."
   def chunk_key(address) do
     if valid?(address) do
