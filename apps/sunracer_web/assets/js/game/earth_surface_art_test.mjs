@@ -1,3 +1,6 @@
+import {createHash} from "node:crypto"
+import {readFileSync} from "node:fs"
+import {DEM_BASE64, DEM_SHA256, DEM_DATUM_M, DEM_ATTRIBUTION} from "./earth_dem_data.mjs"
 import test from "node:test"
 import assert from "node:assert/strict"
 import {surfaceTiles, terrainTileData, terrainTrees, TILE_M, SURFACE_HALF_M, SURFACE_ID} from "./earth_surface_art.mjs"
@@ -73,4 +76,19 @@ test("signed DEM grid uses the same interpolation and bounds as Core", () => {
   assert.equal(terrainCompatible({room_id:"main_hangar"}),true)
   assert.equal(terrainCompatible({room_id:"earth_surface",terrain_data_id:TERRAIN_DATA_ID}),true)
   assert.equal(terrainCompatible({room_id:"earth_surface",terrain_data_id:"other-data"}),false)
+})
+
+test("generated client and Core payloads have byte-identical data and fingerprint", () => {
+  const server=readFileSync(new URL("../../../../core/priv/terrain/earth_arrival.b64",import.meta.url),"utf8").trim()
+  if(DEM_BASE64===null) {
+    assert.equal(server,"none")
+    assert.equal(DEM_SHA256,null)
+  } else {
+    assert.equal(server,DEM_BASE64)
+    const data=Buffer.from(DEM_BASE64,"base64")
+    assert.equal(data.byteLength,323*323*2)
+    assert.equal(createHash("sha256").update(data).digest("hex"),DEM_SHA256)
+    assert.ok(Number.isFinite(DEM_DATUM_M))
+    assert.match(DEM_ATTRIBUTION,/Copernicus WorldDEM-30/)
+  }
 })
