@@ -133,22 +133,34 @@ defmodule Core.World.StationAttendants do
     }
   ]
 
-  # Earth transit enquiries only. Passenger transfers are not commissioned.
+  # The transfer itself is authorized separately by MapServer.
   @earth_contacts [
     %{
       id: "transit", room_id: "main_hangar", name: "Earth Transit Desk",
       role: "Surface Transportation", x: 14.0, z: 30.0, color: 0x58a8ce,
-      greeting: "Welcome to Earth Forward Base. Your spacecraft stays berthed here while you travel to the surface. Passenger shuttles are not commissioned yet.",
+      greeting: "Welcome to Earth Forward Base. Your spacecraft stays berthed here while you travel to the surface. A complimentary shuttle serves the Earth arrival site.",
       topics: [
         %{id: "destinations", label: "Where can I travel?"},
         %{id: "surface_taxi", label: "Ask about a taxi to Earth"},
-        %{id: "return", label: "How do I return to my ship?"}
+        %{id: "return", label: "How do I return to my ship?"},
+        %{id: "board_surface", label: "Board shuttle to Earth (free)"}
       ],
       responses: %{
-        "destinations" => "The planned route connects this orbital base to an authorized Earth surface terminal. The landing site is not open yet.",
-        "surface_taxi" => "Earth passenger service is being commissioned. Boarding is unavailable; no ticket has been issued and no credits have been charged. Do not attempt to descend in your personal ship.",
-        "return" => "The planned return service brings you back to this same orbital base, where your personal ship remains berthed. Until passenger service opens, you can launch normally from the hangar."
+        "destinations" => "The shuttle connects this orbital base to the Earth arrival site.",
+        "surface_taxi" => "The development shuttle is complimentary. Your personal spacecraft remains in orbit. Do not attempt to descend in your personal ship.",
+        "return" => "The return shuttle brings you back to this same orbital base.",
+        "board_surface" => "Boarding requires the authorized passenger transfer service."
       }
+    }
+  ]
+
+  @surface_contacts [
+    %{
+      id: "return_shuttle", room_id: "earth_surface", name: "Earth Shuttle Attendant",
+      role: "Orbital Transportation", x: 0.0, z: 0.0, color: 0x58a8ce,
+      greeting: "Welcome to Earth. Your spacecraft is safely berthed in orbit. Return here when you are ready to leave.",
+      topics: [%{id: "return_orbit", label: "Return to Earth Forward Base (free)"}],
+      responses: %{"return_orbit" => "Returning requires the authorized passenger transfer service."}
     }
   ]
 
@@ -184,6 +196,8 @@ defmodule Core.World.StationAttendants do
   end
   def talk(_station_id, _pose, _ship, _attendant_id, _topic),
     do: {:error, :invalid_station_dialogue}
+
+  defp roster("sol:surface:earth:arrival_site"), do: @surface_contacts
 
   defp roster(station_id) when is_binary(station_id),
     do: Map.get(@rosters, station_id, [])
