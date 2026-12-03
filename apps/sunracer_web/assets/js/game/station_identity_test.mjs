@@ -33,6 +33,7 @@ test("launch labels name the station being left", () => {
   assert.equal(stationLaunchLabel("sol:base:mercury"),
     "Launch from Mercurial Forward Base")
   assert.equal(stationLaunchLabel("sol:base:earth"), "Launch from Earth Forward Base")
+  assert.equal(stationLaunchLabel("sol:surface:earth:arrival_site"), "Ship berthed in orbit")
   assert.equal(stationLaunchLabel(null), "Launch from station")
 })
 
@@ -77,7 +78,7 @@ test("arrival guidance does not send a pilot to an unstaffed concourse", () => {
   assert.doesNotMatch(forward, /illuminated door/)
   assert.match(forward, /spoken to with E/)
   assert.match(stationArrivalGuidance("sol:base:earth"), /Earth Transit Desk/)
-  assert.match(stationArrivalGuidance("sol:base:earth"), /Boarding is not commissioned yet/)
+  assert.match(stationArrivalGuidance("sol:base:earth"), /Board shuttle to Earth/)
   // Nothing is promised about a station the client cannot name.
   assert.equal(stationArrivalGuidance("sol:base:mars"), "Your ship is secure.")
   assert.equal(stationArrivalGuidance(null), "Your ship is secure.")
