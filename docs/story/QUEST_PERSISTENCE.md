@@ -1,12 +1,12 @@
 # Quest engine persistence — milestone 3A design
 
-**Status:** Milestone 2B passed the owner's quest tests and umbrella regression suite. This is the proposed persistence implementation contract, not a migration or deployed code. Existing Story, Core and reward behavior are unchanged.
+**Status:** Milestone 2B passed the owner's quest tests and umbrella regression suite. Milestone 3A code and migration are committed using the owner-generated timestamp 20261203022850. Local migration execution, compilation and tests are pending; not deployed. Existing Story, Core and reward behavior are unchanged.
 
 ## Storage
 
-Use a separate personal mission instance table (proposed name: quest_instances) instead of overloading the 1–10 step story_progress rows. Keep the current story_progress rows and Story module authoritative for First Run and Leaked Routes. A quest instance is not yet an additional legacy chapter row.
+Use a separate personal mission instance table (quest_instances) instead of overloading the 1–10 step story_progress rows. Keep the current story_progress rows and Story module authoritative for First Run and Leaked Routes. A quest instance is not yet an additional legacy chapter row.
 
-Initial table contract:
+Implemented initial table contract:
 
 - user_id: required foreign key to player_accounts, following existing account deletion convention.
 - mission_id: stable nonempty string; unique together with user_id, independent of definition revision.
@@ -25,7 +25,7 @@ Reuse Sunracer.Story.Reward and its unique user_id/reward_id constraint for miss
 
 Legacy Sunracer.Story.record_leaked_routes locks the pilot's prologue row before checking eligibility, mutating chapter progress or updating player_accounts. Preserve that order when the new engine reads legacy prerequisites or settles credits; inspect other account writers and audit lock order before runtime wiring.
 
-Proposed internal settlement sequence, never callable from raw client events:
+Implemented internal settlement sequence, never callable from raw client events:
 
 1. Resolve a validated, revision-pinned mission from the registry and an Event from a trusted station adapter. No arbitrary caller-provided content or account facts at the public boundary.
 2. Begin Repo.transaction. Acquire the existing prologue row lock first, then read/lock the completed prerequisite chapter, then the player account and quest instance in a consistent order. Missing account or required prior row fails closed. Do not create a prologue row just to accept a later quest.
@@ -48,4 +48,4 @@ Local migration generation (from repository root):
     cd apps/sunracer
     mix ecto.gen.migration create_quest_instances
 
-The generator must run in a working Elixir/Mix environment per AGENTS.md. No migration has been generated or applied in this design change. No new tests or gameplay execution are claimed.
+The owner generated 20261203022850_create_quest_instances.exs locally; the branch now contains the populated version at that exact path. Back up the local untracked blank migration before pulling. Run mix ecto.migrate in apps/sunracer for the development database and mix test apps/sunracer/test/sunracer/quest from umbrella root for the test migration and test suite. Expected 38 quest tests (28 previously reported passing plus 10 new persistence tests). Then run mix test and mix precommit. No local migration or test execution claimed in the editing environment. FK deletion uses delete_all for owned mission instances; compare with account deletion conventions during review. The current implementation has an internal trusted-index API only, no post-commit publication, and no independent-connection concurrency test yet. The rollback test exercises an enclosing transaction. All live station authority checks, actual gameplay, lock-order audit of other writers and deployment remain pending.
