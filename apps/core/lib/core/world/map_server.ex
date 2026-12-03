@@ -506,7 +506,7 @@ defmodule Core.World.MapServer do
            location <- Core.World.EarthArrival.location(ship.docked_station_id, pose),
            true <- StationInterior.valid_pose?(pose, location) do
         {:ok, pose
-              |> Map.take([:room_id, :x, :z, :yaw])
+              |> Map.take([:room_id, :x, :z, :yaw, :pitch])
               |> Map.put(:station_id, location)}
       else
         _ -> {:error, :not_docked}
