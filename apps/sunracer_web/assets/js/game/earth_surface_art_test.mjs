@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import {surfaceTiles, terrainTileData, terrainTrees, TILE_M, SURFACE_HALF_M, SURFACE_ID} from "./earth_surface_art.mjs"
-import {terrainHeight, GRID_STEP} from "./earth_terrain.mjs"
+import {terrainHeight, proceduralVertex, sampleDem, terrainCompatible, TERRAIN_DATA_ID, GRID_STEP} from "./earth_terrain.mjs"
 import {stationLayout} from "./forward_refinery_art.mjs"
 
 test("Earth surface has a bounded local terrain pool and a separate scene", () => {
@@ -26,7 +26,7 @@ test("triangle height matches shared Core fixtures", () => {
     [0,0,0],[42,-42,0],[251.5,-377.2,48.650436399357865],
     [0,-930,259.9132646676189],[499.9,-950.2,183.1343757291532],
     [-125.7,-831.4,263.9729213398179],[7999,7999,41.21494583637462],
-  ]) assert.ok(Math.abs(terrainHeight(x,z)-h)<1e-6)
+  ]) assert.ok(Math.abs(terrainHeight(x,z,proceduralVertex)-h)<1e-6)
 })
 
 test("adjacent tiles share exact edge elevations, colors and normals", () => {
@@ -61,4 +61,16 @@ test("vegetation is deterministic, bounded and clear of the arrival pad", () => 
       assert.equal(tree.h,terrainHeight(tree.x,tree.z))
     }
   }
+})
+
+test("signed DEM grid uses the same interpolation and bounds as Core", () => {
+  const view = new DataView(new ArrayBuffer(323*323*2))
+  for(let j=0;j<323;j++) for(let i=0;i<323;i++)
+    view.setInt16((j*323+i)*2,i+2*j-483,true)
+  for (const [x,z,h] of [[0,0,0],[20,-15,-.02],[-9000,-9000,-48.3],[9000,9000,48.3]])
+    assert.ok(Math.abs(sampleDem(view,x,z)-h)<1e-9)
+  assert.equal(terrainHeight(70,70),0)
+  assert.equal(terrainCompatible({room_id:"main_hangar"}),true)
+  assert.equal(terrainCompatible({room_id:"earth_surface",terrain_data_id:TERRAIN_DATA_ID}),true)
+  assert.equal(terrainCompatible({room_id:"earth_surface",terrain_data_id:"other-data"}),false)
 })
