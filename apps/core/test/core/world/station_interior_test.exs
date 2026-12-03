@@ -124,4 +124,29 @@ defmodule Core.World.StationInteriorTest do
     assert :error = Room.from_saved(%{"room_id" => "concourse", "x" => 0,
       "z" => -145, "yaw" => 0}, station)
   end
+  test "vertical look is bounded, persisted and independent of walking direction" do
+    assert {:ok, look} = Room.look(%{"delta_yaw" => 0, "delta_pitch" => 0.3})
+    for location <- ["sol:starbase:green", "sol:base:earth", "sol:surface:earth:arrival_site"] do
+      origin = if location == "sol:surface:earth:arrival_site",
+        do: Core.World.EarthArrival.arrival(), else: Room.initial()
+      up = Enum.reduce(1..10, origin, fn _, pose -> Room.rotate(pose, look) end)
+      assert_in_delta up.pitch, 89 * :math.pi() / 180, 0.000001
+      assert up.yaw == origin.yaw
+      assert Room.valid_pose?(up, location)
+      assert {:ok, ^up} = up |> Room.dump(location) |> Room.from_saved(location)
+      input = %{forward: 1.0, strafe: 0.0, turn: 0.0}
+      walked = Room.step(up, input, 0.1, location)
+      level = Room.step(origin, input, 0.1, location)
+      assert Map.take(walked, [:x, :z]) == Map.take(level, [:x, :z])
+      assert walked.pitch == up.pitch
+      down = Enum.reduce(1..20, up, fn _, pose ->
+        Room.rotate(pose, %{yaw: 0.0, pitch: -0.35})
+      end)
+      assert_in_delta down.pitch, -89 * :math.pi() / 180, 0.000001
+      refute Room.valid_pose?(Map.put(origin, :pitch, 2.0), location)
+    end
+    assert {:error, :invalid_station_look} = Room.look(%{"delta_yaw" => 0, "delta_pitch" => 1})
+    assert {:error, :invalid_station_look} = Room.look(%{"delta_yaw" => 0, "delta_pitch" => "up"})
+    assert {:ok, %{yaw: 0.1, pitch: 0.0}} = Room.look(%{"delta_yaw" => 0.1})
+  end
 end
