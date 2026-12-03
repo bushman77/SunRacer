@@ -2183,6 +2183,9 @@ class SpaceClient {
       }
       display.textContent = "Current area: " +
         (names[this.stationPosition?.room_id] || "Main Hangar")
+      if (Number.isFinite(this.stationPosition?.elevation_m)) {
+        display.textContent += " · Elevation " + this.stationPosition.elevation_m.toFixed(0) + " m (local)"
+      }
     }
     if (this.stationNpcDialogOpen &&
         this.nearbyStationNpc()?.id !== this.stationNpcId) {
