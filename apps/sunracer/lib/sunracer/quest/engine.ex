@@ -8,6 +8,7 @@ defmodule Sunracer.Quest.Engine do
   """
 
   import Kernel, except: [apply: 3]
+  require Logger
 
   alias Sunracer.Quest.{Effect, Event, State}
 
@@ -20,30 +21,33 @@ defmodule Sunracer.Quest.Engine do
         facts
       )
       when is_map(facts) do
-    if State.matches?(state, event) and not MapSet.member?(state.processed, event.id) do
-      transition(mission, state, event, facts)
-    else
-      :ignored
+    cond do
+      not State.matches?(state, event) -> ignore(:state_mismatch, event)
+      MapSet.member?(state.processed, event.id) -> ignore(:duplicate_event, event)
+      true -> transition(mission, state, event, facts)
     end
   end
 
-  def apply(_, _, _, _), do: :ignored
+  def apply(_, _, event, _), do: ignore(:invalid_transition_input, event)
 
   defp transition(mission, %State{status: :available} = state, %Event{kind: :accept} = event, facts) do
-    if event.contact == mission.accept and Map.get(facts, :pilot_id) == event.pilot_id and
-         eligible?(mission.prerequisite, Map.get(facts, :prerequisite)) do
-      commit(%{state | status: :active}, event, [])
-    else
-      :ignored
+    cond do
+      event.contact != mission.accept -> ignore(:wrong_contact, event)
+      Map.get(facts, :pilot_id) != event.pilot_id -> ignore(:insufficient_facts, event)
+      not eligible?(mission.prerequisite, Map.get(facts, :prerequisite)) ->
+        ignore(:unmet_prerequisite, event)
+      true -> commit(%{state | status: :active}, event, [])
     end
   end
 
   defp transition(mission, %State{status: :active} = state, %Event{kind: :turn_in} = event, _facts) do
-    if event.contact == mission.turn_in and Enum.all?(mission.objectives, &done?(state, &1.id)) do
-      reward = Effect.reward(mission.id, mission.reward_credits, state.funding)
-      commit(%{state | status: :completed}, event, [reward])
-    else
-      :ignored
+    cond do
+      event.contact != mission.turn_in -> ignore(:wrong_contact, event)
+      not Enum.all?(mission.objectives, &done?(state, &1.id)) ->
+        ignore(:outstanding_objectives, event)
+      true ->
+        reward = Effect.reward(mission.id, mission.reward_credits, state.funding)
+        commit(%{state | status: :completed}, event, [reward])
     end
   end
 
@@ -54,16 +58,17 @@ defmodule Sunracer.Quest.Engine do
         objective.contact == event.contact and matches_kind?(objective.event, kind)
       end)
 
-    if objective && not done?(state, objective.id) &&
-         Enum.all?(objective.requires, &done?(state, &1)) do
-      complete_objective(state, event, objective, facts)
-    else
-      :ignored
+    cond do
+      is_nil(objective) -> ignore(:wrong_contact_or_action, event)
+      done?(state, objective.id) -> ignore(:objective_already_completed, event)
+      not Enum.all?(objective.requires, &done?(state, &1)) ->
+        ignore(:objective_dependencies_unmet, event)
+      true -> complete_objective(state, event, objective, facts)
     end
   end
 
   # Offers, previews, declines and all completed instances are read-only.
-  defp transition(_, _, _, _), do: :ignored
+  defp transition(_, _, event, _), do: ignore(:status_or_read_only_action, event)
 
   defp complete_objective(state, event, %{event: "dialogue"} = objective, _facts) do
     commit(mark(state, objective), event, [])
@@ -78,8 +83,21 @@ defmodule Sunracer.Quest.Engine do
         commit(mark(%{state | funding: funding}, objective), event, [fee])
 
       _ ->
-        :ignored
+        ignore(:insufficient_facts, event)
     end
+  end
+
+  # Observability only; no logging result participates in a domain decision.
+  defp ignore(reason, event) do
+    if Application.get_env(:sunracer, :scripted_quests_enabled, false) == true do
+      metadata = if is_struct(event, Event),
+        do: [pilot_id: event.pilot_id, mission_id: event.mission_id, event_kind: event.kind],
+        else: []
+
+      Logger.debug("Quest transition ignored: #{reason}", [quest_reason: reason] ++ metadata)
+    end
+
+    :ignored
   end
 
   defp mark(state, objective) do
