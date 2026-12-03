@@ -347,54 +347,11 @@ defmodule SunracerWeb.WorldChannel do
 
   # Scripted conversation context is server-owned and single use, just like
   # the legacy offer. The adapter rechecks the actual station and NPC.
-  def handle_in("station_talk",
-        %{"attendant_id" => id, "topic" => <<"following_money.", _::binary>> = topic},
-        socket) when is_binary(id) do
-    previous = socket.assigns[:scripted_quest_context]
-    socket = clear_station_offer(socket)
-
-    case Sunracer.Quest.Station.talk(socket.assigns.world_session_id,
-           socket.assigns.current_player_id, id, topic, previous) do
-      {:ok, response, context} ->
-        # Publish only after the station adapter's transaction has returned.
-        # Legacy story_progress stays separate from the scripted HUD.
-        if story = Sunracer.Quest.Station.story_snapshot(socket.assigns.current_player_id) do
-          :ok = push(socket, "story_updated", story)
-        end
-
-        {:reply, {:ok, response}, assign(socket, :scripted_quest_context, context)}
-
-      {:error, reason} ->
-        {:reply, {:error, %{reason: error_reason(reason)}}, socket}
-    end
-  end
-
-  def handle_in("station_talk",
-                %{"attendant_id" => id, "topic" => topic}, socket)
+  def handle_in("station_talk", %{"attendant_id" => id, "topic" => topic}, socket)
       when is_binary(id) and is_binary(topic) do
-    offered = socket.assigns[:station_story_offer]
-    socket = clear_station_offer(socket)
-    result =
-      case topic do
-        "leaked_routes.accept_station_records"
-            when offered == "leaked_routes.offer_station_records" and id == "missions" ->
-          World.accept_station_story(socket.assigns.world_session_id, id)
-        "leaked_routes.accept_follow_copy"
-            when offered == "leaked_routes.offer_follow_copy" and id == "missions" ->
-          World.accept_station_story(socket.assigns.world_session_id, id, :accept_follow_copy)
-        accept when accept in ["leaked_routes.accept_station_records", "leaked_routes.accept_follow_copy"] ->
-          {:error, :station_contact_required}
-        _ -> World.station_talk(socket.assigns.world_session_id, id, topic)
-      end
-
-    case result do
-      {:ok, response} ->
-        offered = if id == "missions" and topic in [
-          "leaked_routes.offer_station_records", "leaked_routes.offer_follow_copy"
-        ], do: topic, else: false
-        {:reply, {:ok, response}, assign(socket, :station_story_offer, offered)}
-      {:error, reason} -> {:reply, {:error, %{reason: error_reason(reason)}}, socket}
-    end
+    if Sunracer.Quest.Station.scripted_topic?(topic),
+      do: scripted_station_talk(id, topic, socket),
+      else: legacy_station_talk(id, topic, socket)
   end
 
   def handle_in("station_talk", _payload, socket),
@@ -1052,4 +1009,49 @@ defmodule SunracerWeb.WorldChannel do
     |> assign(:station_story_offer, false)
     |> assign(:scripted_quest_context, nil)
   end
+  defp scripted_station_talk(id, topic, socket) do
+    previous = socket.assigns[:scripted_quest_context]
+    socket = clear_station_offer(socket)
+
+    case Sunracer.Quest.Station.talk(socket.assigns.world_session_id,
+           socket.assigns.current_player_id, id, topic, previous) do
+      {:ok, response, context} ->
+        # Publish only after the station adapter's transaction has returned.
+        # Legacy story_progress stays separate from the scripted HUD.
+        {story, response} = Map.pop(response, :story)
+        if story, do: push(socket, "story_updated", story)
+
+        {:reply, {:ok, response}, assign(socket, :scripted_quest_context, context)}
+
+      {:error, reason} ->
+        {:reply, {:error, %{reason: error_reason(reason)}}, socket}
+    end
+  end
+
+  defp legacy_station_talk(id, topic, socket) do
+    offered = socket.assigns[:station_story_offer]
+    socket = clear_station_offer(socket)
+    result =
+      case topic do
+        "leaked_routes.accept_station_records"
+            when offered == "leaked_routes.offer_station_records" and id == "missions" ->
+          World.accept_station_story(socket.assigns.world_session_id, id)
+        "leaked_routes.accept_follow_copy"
+            when offered == "leaked_routes.offer_follow_copy" and id == "missions" ->
+          World.accept_station_story(socket.assigns.world_session_id, id, :accept_follow_copy)
+        accept when accept in ["leaked_routes.accept_station_records", "leaked_routes.accept_follow_copy"] ->
+          {:error, :station_contact_required}
+        _ -> World.station_talk(socket.assigns.world_session_id, id, topic)
+      end
+
+    case result do
+      {:ok, response} ->
+        offered = if id == "missions" and topic in [
+          "leaked_routes.offer_station_records", "leaked_routes.offer_follow_copy"
+        ], do: topic, else: false
+        {:reply, {:ok, response}, assign(socket, :station_story_offer, offered)}
+      {:error, reason} -> {:reply, {:error, %{reason: error_reason(reason)}}, socket}
+    end
+  end
+
 end
