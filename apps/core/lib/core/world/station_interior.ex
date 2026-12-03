@@ -52,6 +52,7 @@ defmodule Core.World.StationInterior do
   ]
 
   @doc "Station-owned layout selection; legacy layouts remain unchanged."
+  def rooms("sol:surface:earth:arrival_site"), do: Core.World.EarthArrival.rooms()
   def rooms("sol:base:earth"), do: @refinery_rooms
   def rooms(_), do: @rooms
 
