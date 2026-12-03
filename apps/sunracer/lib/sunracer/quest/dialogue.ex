@@ -7,6 +7,7 @@ defmodule Sunracer.Quest.Dialogue do
   A projected option is not an authorized event or a committed effect.
   """
 
+  require Logger
   alias Sunracer.Quest.{Engine, Registry, State}
 
   def options(mission, state, registry, reply, facts, previous \\ nil)
@@ -51,7 +52,13 @@ defmodule Sunracer.Quest.Dialogue do
          {:ok, definition} <- Registry.topic(registry, reply.station_id, reply.attendant_id, topic) do
       {:ok, Map.put(option, :response, definition.response)}
     else
-      _ -> {:error, :invalid_station_topic}
+      _ ->
+        if Application.get_env(:sunracer, :scripted_quests_enabled, false) == true do
+          Logger.debug("Quest dialogue has no eligible option",
+            quest_reason: :invalid_station_topic, pilot_id: Map.get(facts, :pilot_id),
+            mission_id: mission.id, event_kind: :dialogue)
+        end
+        {:error, :invalid_station_topic}
     end
   end
 
