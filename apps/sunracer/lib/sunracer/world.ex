@@ -613,9 +613,15 @@ defmodule Sunracer.World do
     with {:ok, session} <- SessionManager.fetch(SessionManager, session_id),
          {:ok, navigation} <- SolarNavigation.snapshot(
            Module.concat(SessionManager, SolarNavigation), session.player_id) do
-      Simulation.checkpoint_pose(session_id, fn report ->
-        PilotLocation.save_pose(session.player_id, session.map_id, navigation, report)
-      end)
+      if session.map_id == "sol:earth" do
+        Simulation.checkpoint_pose(session_id, fn report ->
+          PilotLocation.save_pose(session.player_id, session.map_id, navigation, report)
+        end)
+      else
+        with {:ok, report} <- Simulation.ship_condition(session_id) do
+          PilotLocation.save_pose(session.player_id, session.map_id, navigation, report)
+        end
+      end
     else
       :error -> {:error, :session_not_found}
       error -> error
