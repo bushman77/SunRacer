@@ -122,6 +122,121 @@ defmodule Core.Universe.SurfaceCoordinates do
   defp cross({a,b,c}, {x,y,z}), do: {b*z-c*y, c*x-a*z, a*y-b*x}
   defp dot({a,b,c}, {x,y,z}), do: a*x+b*y+c*z
 
+  @doc """
+  Move along a great circle by a local east/north displacement in metres.
+  The address crosses cube faces, the antimeridian and poles without a
+  region wall. Height is retained; terrain authority must sample it again.
+  This is coordinate math, not permission to move or traverse water.
+  """
+  def advance(address, east_m, north_m) do
+    with true <- valid?(address),
+         true <- bounded?(east_m, 40_000_000.0) and bounded?(north_m, 40_000_000.0),
+         {:ok, radius_km} <- Sol.planet_radius_km(address.body_id),
+         {:ok, p} <- cartesian(address) do
+      distance = :math.sqrt(east_m * east_m + north_m * north_m)
+
+      if distance == 0.0 do
+        {:ok, address}
+      else
+        up = normalize({p.x, p.y, p.z})
+        horizontal = :math.sqrt(p.x * p.x + p.y * p.y)
+
+        east =
+          if horizontal > 1.0e-8,
+            do: {-p.y / horizontal, p.x / horizontal, 0.0},
+            else: {0.0, 1.0, 0.0}
+
+        north = cross(up, east)
+        tangent = add(scale(east, east_m / distance), scale(north, north_m / distance))
+        angle = distance / (radius_km * 1_000.0 + address.height_m)
+        target = add(scale(up, :math.cos(angle)), scale(tangent, :math.sin(angle)))
+        from_direction(address.body_id, target, address.height_m)
+      end
+    else
+      _ -> {:error, :invalid_surface_coordinates}
+    end
+  end
+
+  @doc "Great-circle distance along the body's reference sphere, in metres."
+  def distance_m(%{body_id: body} = first, %{body_id: body} = last) do
+    with {:ok, a} <- cartesian(first),
+         {:ok, b} <- cartesian(last),
+         {:ok, radius_km} <- Sol.planet_radius_km(body) do
+      u = normalize({a.x, a.y, a.z})
+      v = normalize({b.x, b.y, b.z})
+      {x, y, z} = cross(u, v)
+      angle = :math.atan2(:math.sqrt(x*x + y*y + z*z), dot(u, v))
+      {:ok, radius_km * 1_000.0 * angle}
+    end
+  end
+
+  def distance_m(_, _), do: {:error, :invalid_surface_coordinates}
+
+  @doc """
+  Conservative spherical-cap tile query at a quadtree level (0..14).
+  Includes all potentially intersecting cells, not merely cells whose
+  centres fall inside the radius. False positives near edges are allowed.
+  Bounded output: callers must choose a coarser level or smaller radius
+  if the explicit budget is exceeded. Never allocates the global grid.
+  Tile keys are {body_id, face, level, i, j}.
+  """
+  def tiles_within(address, radius_m, level, budget \\ 512) do
+    with true <- valid?(address),
+         true <- bounded?(radius_m, 20_000_000.0) and radius_m >= 0,
+         true <- is_integer(level) and level in 0..14,
+         true <- is_integer(budget) and budget in 1..4096,
+         {:ok, p} <- cartesian(address),
+         {:ok, radius_km} <- Sol.planet_radius_km(address.body_id) do
+      centre = normalize({p.x, p.y, p.z})
+      cap = radius_m / (radius_km * 1_000.0)
+      roots = Enum.map(@faces, &{&1, 0, 0, 0})
+      collect_tiles(roots, address.body_id, centre, cap, level, budget, [])
+    else
+      _ -> {:error, :invalid_tile_query}
+    end
+  end
+
+  defp collect_tiles([], _body, _centre, _cap, _target, _remaining, acc),
+    do: {:ok, Enum.reverse(acc)}
+
+  defp collect_tiles([{face, level, i, j} | rest], body, centre, cap, target, remaining, acc) do
+    size = :math.pow(2, level)
+    u = -1.0 + (2.0 * i + 1.0) / size
+    v = -1.0 + (2.0 * j + 1.0) / size
+    tile_centre = normalize(direction(face, u, v))
+    # The normalization map on each face has differential norm <= 1,
+    # hence the angular distance from centre to any tile point is bounded
+    # by the Euclidean half-diagonal in face coordinates.
+    bound = :math.sqrt(2.0) / size
+    threshold = :math.cos(min(:math.pi(), cap + bound + 1.0e-12))
+
+    cond do
+      dot(centre, tile_centre) < threshold ->
+        collect_tiles(rest, body, centre, cap, target, remaining, acc)
+
+      level == target and remaining == 0 ->
+        {:error, :tile_budget_exceeded}
+
+      level == target ->
+        collect_tiles(rest, body, centre, cap, target, remaining - 1,
+          [{body, face, level, i, j} | acc])
+
+      true ->
+        children =
+          for dj <- 0..1, di <- 0..1,
+            do: {face, level + 1, i * 2 + di, j * 2 + dj}
+
+        collect_tiles(children ++ rest, body, centre, cap, target, remaining, acc)
+    end
+  end
+
+  defp normalize({x, y, z}) do
+    scale({x, y, z}, 1.0 / :math.sqrt(x*x + y*y + z*z))
+  end
+
+  defp scale({x,y,z}, n), do: {x*n, y*n, z*n}
+  defp add({a,b,c}, {x,y,z}), do: {a+x,b+y,c+z}
+
   @doc "Stable terrain-cell identity; altitude and within-cell fractions are excluded."
   def chunk_key(address) do
     if valid?(address) do
