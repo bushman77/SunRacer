@@ -309,8 +309,12 @@ class SpaceClient {
         else if (this.docked) this.channel?.push("station_walk", input)
       },
       sendLook: input => {
-        if (this.shipWalkPose) this.shipWalkPose.yaw += input.delta_yaw
-        else if (this.docked) this.channel?.push("station_look", input)
+        if (this.shipWalkPose) {
+          this.shipWalkPose.yaw += input.delta_yaw
+          const limit = 89 * Math.PI / 180
+          this.shipWalkPose.pitch = Math.max(-limit, Math.min(limit,
+            (this.shipWalkPose.pitch || 0) + input.delta_pitch))
+        } else if (this.docked) this.channel?.push("station_look", input)
       },
     }).start()
     this.flightControls = new FlightControls({
