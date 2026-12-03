@@ -36,6 +36,7 @@ defmodule Core.Universe.SurfaceCoordinatesTest do
     assert {:ok, %{face: "nz"}} = Surface.from_lat_lon("earth", -90, 0)
     {:ok, east} = Surface.from_lat_lon("earth", 0, 180)
     {:ok, west} = Surface.from_lat_lon("earth", 0, -180)
+    assert east == west
     {:ok, a} = Surface.cartesian(east)
     {:ok, b} = Surface.cartesian(west)
     assert_in_delta a.x, b.x, 0.00001
@@ -46,6 +47,12 @@ defmodule Core.Universe.SurfaceCoordinatesTest do
     {:ok, p} = Surface.cartesian(start)
     {:ok, q} = Surface.cartesian(moved)
     assert_in_delta q.y-p.y, 1.0, 0.00001
+    assert {:ok, offset} = Surface.local_offset(start, moved)
+    assert_in_delta offset.east_m, 1.0, 0.00001
+    assert_in_delta offset.north_m, 0.0, 0.00001
+    assert {:ok, roundtrip} = Surface.from_cartesian("earth", q)
+    assert {:ok, recovered} = Surface.cartesian(roundtrip)
+    assert_in_delta recovered.y, q.y, 0.00001
   end
 
   test "invalid coordinates and bodies without solid surfaces are rejected" do
