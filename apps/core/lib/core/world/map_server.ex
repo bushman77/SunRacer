@@ -454,7 +454,7 @@ defmodule Core.World.MapServer do
     result =
       with {:ok, ship} <- parked_station_ship(state, session_id, entity_id),
            %{room_id: _, x: _, z: _, yaw: _} = pose <- Map.get(state.station_avatars, entity_id),
-           true <- StationInterior.valid_pose?(pose) do
+           true <- StationInterior.valid_pose?(pose, ship.docked_station_id) do
         {:ok, pose
               |> Map.take([:room_id, :x, :z, :yaw])
               |> Map.put(:station_id, ship.docked_station_id)}
@@ -572,8 +572,8 @@ defmodule Core.World.MapServer do
 
   def handle_call({:restore_station_position, session_id, entity_id, pose},
                   _from, state) do
-    with {:ok, _ship} <- parked_station_ship(state, session_id, entity_id),
-         true <- StationInterior.valid_pose?(pose) do
+    with {:ok, ship} <- parked_station_ship(state, session_id, entity_id),
+         true <- StationInterior.valid_pose?(pose, ship.docked_station_id) do
       updated = %{state | station_avatars: Map.put(state.station_avatars, entity_id, pose)}
       {:reply, :ok, updated}
     else
@@ -1588,7 +1588,8 @@ defmodule Core.World.MapServer do
   defp advance_station_avatars(state) do
     poses = Map.new(state.station_avatars, fn {id, pose} ->
       input = Map.get(state.station_inputs, id, StationInterior.idle())
-      {id, StationInterior.step(pose, input, state.tick_ms / 1_000)}
+      {id, StationInterior.step(pose, input, state.tick_ms / 1_000,
+        berth_station_id(state, id))}
     end)
     %{state | station_avatars: poses}
   end
