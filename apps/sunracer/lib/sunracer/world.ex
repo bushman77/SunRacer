@@ -349,7 +349,7 @@ defmodule Sunracer.World do
             else
               reply
             end
-          {:ok, with_story_topics(reply, session.player_id)}
+          {:ok, with_story_topics(reply, session.player_id, topic)}
         _ -> {:ok, reply}
       end
     end
@@ -372,9 +372,9 @@ defmodule Sunracer.World do
   end
   def accept_station_story(_, _, _), do: {:error, :invalid_station_topic}
 
-  defp with_story_topics(%{attendant_id: id, topics: topics} = reply, player_id) do
+  defp with_story_topics(%{attendant_id: id, topics: topics} = reply, player_id, topic \\ nil) do
     %{reply | topics: topics ++ Story.topics(player_id, id)}
-    |> Sunracer.Quest.Station.attach_topics(player_id)
+    |> Sunracer.Quest.Station.attach_topics(player_id, topic)
   end
 
   @doc "Open the eligible planetary contact without granting any evidence."
@@ -498,7 +498,9 @@ defmodule Sunracer.World do
   end
 
   @doc "Pilot story state for the HUD (join payload and reconnects)."
-  def story_snapshot(player_id), do: Story.snapshot(player_id)
+  def story_snapshot(player_id) do
+    Sunracer.Quest.Station.story_snapshot(player_id) || Story.snapshot(player_id)
+  end
 
   @doc "Read an authenticated pilot's current mission offer from Helios dispatch."
   def dispatcher_offer(session_id) do
