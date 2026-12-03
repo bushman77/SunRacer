@@ -18,7 +18,8 @@ import numpy as np
 import rasterio
 from rasterio.crs import CRS
 from rasterio.transform import Affine
-from rasterio.warp import reproject, Resampling
+from rasterio.warp import reproject, Resampling, transform_bounds
+from rasterio.merge import merge
 
 ROOT = Path(__file__).resolve().parents[1]
 STEP = 50
@@ -61,21 +62,25 @@ def sample_region(paths):
     # Raster pixel centres correspond to exact game-grid vertices.
     crs = CRS.from_string(f"+proj=aeqd +lat_0={LAT} +lon_0={LON} +datum=WGS84 +units=m +no_defs")
     transform = Affine(STEP, 0, -HALF - STEP / 2, 0, -STEP, HALF + STEP / 2)
-    elevations = np.full((SIDE, SIDE), np.nan, dtype=np.float32)
+    # Mosaic the four source tiles before interpolation so their shared
+    # boundaries are sampled as one raster. Crop the mosaic with padding.
     for path in paths:
         with rasterio.open(path) as source:
             if source.count != 1 or source.crs is None or not source.crs.is_geographic:
                 raise ValueError(f"Expected geographic single-band DEM: {path}")
-            layer = np.full_like(elevations, np.nan)
-            reproject(
-                source=rasterio.band(source, 1), destination=layer,
-                src_transform=source.transform, src_crs=CRS.from_epsg(4326),
-                src_nodata=source.nodata if source.nodata is not None else -32767,
-                dst_transform=transform, dst_crs=crs, dst_nodata=np.nan,
-                resampling=Resampling.bilinear,
-            )
-            valid = np.isfinite(layer) & (layer >= -500) & (layer <= 9000)
-            elevations[valid & ~np.isfinite(elevations)] = layer[valid & ~np.isfinite(elevations)]
+    edge = HALF + 200
+    bounds = transform_bounds(crs, CRS.from_epsg(4326), -edge, -edge, edge, edge)
+    mosaic, source_transform = merge(paths, bounds=bounds, nodata=np.nan,
+                                     dtype="float32", target_aligned_pixels=True)
+    source = mosaic[0]
+    source[(source < -500) | (source > 9000)] = np.nan
+    elevations = np.full((SIDE, SIDE), np.nan, dtype=np.float32)
+    reproject(
+        source=source, destination=elevations,
+        src_transform=source_transform, src_crs=CRS.from_epsg(4326),
+        src_nodata=np.nan, dst_transform=transform, dst_crs=crs, dst_nodata=np.nan,
+        resampling=Resampling.bilinear,
+    )
     if not np.isfinite(elevations).all():
         raise ValueError("DEM coverage has missing samples; no output was written")
     return elevations
