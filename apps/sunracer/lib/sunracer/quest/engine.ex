@@ -99,7 +99,8 @@ defmodule Sunracer.Quest.Engine do
   defp matches_kind?("fee_confirmed", :fee_confirmed), do: true
   defp matches_kind?(_, _), do: false
 
-  defp eligible?(
+  @doc "Checks previously read prerequisite facts; not a substitute for transactional authorization."
+  def eligible?(
          requirement,
          %{chapter: chapter, step: 10, skipped: false, flags: flags, receipts: receipts}
        )
@@ -109,5 +110,5 @@ defmodule Sunracer.Quest.Engine do
       Enum.all?(requirement.receipts, &(&1 in receipts))
   end
 
-  defp eligible?(_, _), do: false
+  def eligible?(_, _), do: false
 end
