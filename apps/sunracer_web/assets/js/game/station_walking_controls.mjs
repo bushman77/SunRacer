@@ -19,6 +19,7 @@ export class StationWalkingControls {
     this.sent = ""
     this.lastLookAt = -Infinity
     this.pendingLook = 0
+    this.pendingPitch = 0
   }
 
   start() {
@@ -36,23 +37,27 @@ export class StationWalkingControls {
     })
     this.win.addEventListener("mousemove", e => {
       if (!this.active() || this.win.document?.pointerLockElement !== this.canvas) return
-      const movement = Number(e.movementX) || 0
-      if (!movement) return
+      const dx = Number.isFinite(e.movementX) ? e.movementX : 0
+      const dy = Number.isFinite(e.movementY) ? e.movementY : 0
+      if (!dx && !dy) return
       const now = this.win.performance?.now?.() ?? performance.now()
-      this.pendingLook += movement * 0.0025
+      this.pendingLook += dx * 0.0025
+      this.pendingPitch -= dy * 0.0025
       if (now - this.lastLookAt >= 40) this.flushLook(now)
     })
     return this
   }
 
   flushLook(now) {
-    if (Math.abs(this.pendingLook) < 0.00001) return
+    if (Math.abs(this.pendingLook) < 0.00001 && Math.abs(this.pendingPitch) < 0.00001) return
     const delta = Math.max(-0.35, Math.min(0.35, this.pendingLook))
+    const pitch = Math.max(-0.35, Math.min(0.35, this.pendingPitch))
     // Discard any excess instead of replaying old mouse motion on future
     // frames. The camera stops as soon as the pointer stops moving.
     this.pendingLook = 0
+    this.pendingPitch = 0
     this.lastLookAt = now
-    this.sendLook({delta_yaw: delta})
+    this.sendLook({delta_yaw: delta, delta_pitch: pitch})
   }
 
   key(e, down) {
