@@ -223,4 +223,35 @@ defmodule Sunracer.PilotLocationTest do
     assert {:error, :invalid_checkpoint} =
       PilotLocation.save_navigation(one.id, %{"version" => 99})
   end
+  test "Earth passenger checkpoint restores surface pose and keeps the orbital berth" do
+    account = player_account_fixture()
+    {:ok, ship} = Fleet.get_active_ship(account.id)
+    voyage = idle_at("earth")
+    {:ok, entry} = OrbitalEntry.entry("mars", "earth", account.id, 3)
+    %{position_3d: center, collision_radius_km: radius} = OrbitalEntry.space_base("earth")
+    berth = Core.World.ForwardBaseDocking.berth_pose(
+      %Position{x: center.x + radius + 10.0, y: center.y, z: center.z}, "earth")
+    ground = %{Core.World.EarthArrival.arrival() | x: 125.0, z: -420.0}
+    report = %{ship_instance_id: ship.id, position: berth.position,
+      attitude: berth.attitude, docked: true, station_id: "sol:base:earth",
+      station_position: ground}
+    assert :ok = PilotLocation.save_passenger_pose(account.id, "sol:earth", voyage, report)
+    restored = PilotLocation.restore_entry(account.id, ship.id, entry, 3)
+    assert restored.station_id == "sol:base:earth"
+    assert restored.station_position == ground
+    assert restored.position == berth.position
+    checkpoint = Repo.get_by!(Checkpoint, player_id: account.id)
+    assert checkpoint.pose_position["surface_room"]["room_id"] == "earth_surface"
+    refute Map.has_key?(checkpoint.pose_position, "station_room")
+    assert {:error, :invalid_passenger_checkpoint} =
+      PilotLocation.save_passenger_pose(account.id, "sol:earth", voyage,
+        %{report | station_position: %{ground | x: 9000.0}})
+    assert PilotLocation.restore_entry(account.id, ship.id, entry, 3) == restored
+
+    orbital = Core.World.EarthArrival.orbital_return()
+    assert :ok = PilotLocation.save_passenger_pose(account.id, "sol:earth", voyage,
+      %{report | station_position: orbital})
+    assert PilotLocation.restore_entry(account.id, ship.id, entry, 3).station_position == orbital
+    assert PilotLocation.restore_entry(account.id, ship.id, entry, 4) == entry
+  end
 end
