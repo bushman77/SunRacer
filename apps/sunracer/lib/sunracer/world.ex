@@ -635,7 +635,7 @@ defmodule Sunracer.World do
          {:ok, %{status: :idle, location_id: "earth", tactical_encounter: nil} = navigation} <-
            SolarNavigation.snapshot(Module.concat(SessionManager, SolarNavigation), session.player_id) do
       Simulation.surface_transfer(session_id, attendant_id, topic, fn report ->
-        PilotLocation.save_pose(session.player_id, session.map_id, navigation, report)
+        PilotLocation.save_passenger_pose(session.player_id, session.map_id, navigation, report)
       end)
     else
       false -> {:error, :surface_route_unavailable}
