@@ -49,7 +49,7 @@ defmodule Sunracer.Quest.Codec do
             do: :incompatible_quest_revision,
             else: :invalid_saved_state
 
-        Logger.warning("Quest state cannot be restored",
+        Logger.warning("Quest state cannot be restored: #{reason}",
           pilot_id: row.user_id, mission_id: row.mission_id, quest_reason: reason,
           saved_revision: row.revision, content_revision: mission.revision)
 
