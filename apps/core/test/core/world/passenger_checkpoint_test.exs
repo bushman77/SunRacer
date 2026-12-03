@@ -21,7 +21,7 @@ defmodule Core.World.PassengerCheckpointTest do
     assert {:ok, ^surface} = PassengerCheckpoint.load(surface)
     returning = %{surface | "phase" => "return_transit"}
     assert {:ok, ^returning} = PassengerCheckpoint.load(returning)
-    assert {:error, :surface_service_uncommissioned} =
+    assert {:ok, %{status: :development}} =
       SurfaceTransit.boarding_route(trip["station_id"])
   end
 
