@@ -24,9 +24,9 @@ defmodule Core.World.MercuryForwardBaseDockingIntegrationTest do
     event_sink = fn map, event, payload -> send(owner, {map, event, payload}) end
 
     maps =
-      Enum.filter(OrbitalEntry.planet_maps(), &(&1.id in [@map, @mars_map]))
+      Enum.filter(OrbitalEntry.planet_maps(), &(&1.id in [@map, @mars_map, "sol:earth"]))
 
-    assert length(maps) == 2
+    assert length(maps) == 3
 
     start_supervised!(
       {Supervisor,
@@ -728,5 +728,30 @@ defmodule Core.World.MercuryForwardBaseDockingIntegrationTest do
 
     assert :ok = World.disconnect(green.id, green_opts)
     assert :ok = World.disconnect(mercury.id, ctx.opts)
+  end
+  test "Earth docks into its industrial layout rather than the starbase concourse", ctx do
+    in_mercury_orbit!(@pilot, "earth")
+    %{position_3d: center, collision_radius_km: radius} = OrbitalEntry.space_base("earth")
+    approach = %Position{x: center.x + radius + 10.0, y: center.y, z: center.z}
+    session = connect!(ctx, approach, @pilot, map_id: "sol:earth")
+    assert {:ok, %{docked: true, station_id: "sol:base:earth"}} =
+             World.dock(session.id, ctx.opts)
+
+    assert {:ok, _} = World.station_walk(session.id,
+      %{"forward" => 1, "strafe" => 1, "turn" => 0}, ctx.opts)
+    tick!(ctx, 14, "sol:earth")
+    assert {:ok, %{attendant_id: "transit", station_id: "sol:base:earth"}} =
+             World.station_talk(session.id, "transit", "greeting", ctx.opts)
+    assert {:ok, _} = World.station_walk(session.id,
+      %{"forward" => 0, "strafe" => -1, "turn" => 0}, ctx.opts)
+    tick!(ctx, 10, "sol:earth")
+    assert {:ok, _} = World.station_walk(session.id,
+      %{"forward" => 1, "strafe" => 0, "turn" => 0}, ctx.opts)
+    state = tick!(ctx, 100, "sol:earth")
+    assert [%{room_id: "shuttle_bay", station_id: "sol:base:earth"}] =
+             state.station_avatars
+    assert {:ok, %{docked: false, station_id: "sol:base:earth"}} =
+             World.launch(session.id, ctx.opts)
+    assert :ok = World.disconnect(session.id, ctx.opts)
   end
 end
