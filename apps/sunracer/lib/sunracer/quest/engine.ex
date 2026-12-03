@@ -120,7 +120,7 @@ defmodule Sunracer.Quest.Engine do
   @doc "Checks previously read prerequisite facts; not a substitute for transactional authorization."
   def eligible?(
          requirement,
-         %{chapter: chapter, step: 10, skipped: false, flags: flags, receipts: receipts}
+         %{chapter: chapter, complete: true, skipped: false, flags: flags, receipts: receipts}
        )
        when is_map(flags) and is_list(receipts) do
     chapter == requirement.chapter and
