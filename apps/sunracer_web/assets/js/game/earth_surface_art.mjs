@@ -1,6 +1,7 @@
 // Procedural Earth development terrain. Bounded local tile pool, with
 // vertices and ground sampling matching the authoritative Core height field.
 import {GRID_STEP, terrainVertex, terrainHeight} from "./earth_terrain.mjs"
+import {DEM_SHA256} from "./earth_dem_data.mjs"
 export const SURFACE_ID = "sol:surface:earth:arrival_site"
 export const SURFACE_HALF_M = 8000
 export const TILE_M = 500
@@ -42,7 +43,7 @@ export function terrainTileData(tile) {
       // Blend meadow, soil and exposed rock using the common height field.
       const rock = Math.max(0,Math.min(1,(Math.hypot(dx,dz)-.32)*1.7))
       const shade = .92 + .08*Math.sin(x/19)*Math.cos(z/23)
-      const grass = [.20+.0002*h,.34+.0001*h,.105]
+      const grass = [Math.max(.08,Math.min(.43,.20+.0002*h)),Math.max(.14,Math.min(.48,.34+.0001*h)),.105]
       const stone = [.37,.32,.26]
       for(let c=0;c<3;c++) colors[k+c]=(grass[c]*(1-rock)+stone[c]*rock)*shade
     }
@@ -69,7 +70,7 @@ export function terrainTrees(tile) {
     const forest=.5+.5*Math.sin(x/270)*Math.cos(z/330)
     if((hash%100)/100>forest*.65)continue
     const h=terrainHeight(x,z)
-    if(h>230)continue
+    if(h>230 && !DEM_SHA256)continue
     trees.push({x,z,h,size:11+(hash%13),yaw:(hash%628)/100})
   }
   return trees
