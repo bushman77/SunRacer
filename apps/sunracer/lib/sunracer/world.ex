@@ -610,8 +610,32 @@ defmodule Sunracer.World do
 
   @doc "Periodic server-only pose checkpoint, independent of client input."
   def checkpoint_location(session_id) do
-    with {:ok, report} <- Simulation.ship_condition(session_id) do
-      persist_verified_pose(session_id, report)
+    with {:ok, session} <- SessionManager.fetch(SessionManager, session_id),
+         {:ok, navigation} <- SolarNavigation.snapshot(
+           Module.concat(SessionManager, SolarNavigation), session.player_id) do
+      Simulation.checkpoint_pose(session_id, fn report ->
+        PilotLocation.save_pose(session.player_id, session.map_id, navigation, report)
+      end)
+    else
+      :error -> {:error, :session_not_found}
+      error -> error
+    end
+  end
+
+  @doc "Free, immediate development shuttle; destination is server-owned."
+  def surface_transfer(session_id, attendant_id, topic) do
+    with {:ok, session} <- SessionManager.fetch(SessionManager, session_id),
+         true <- session.map_id == "sol:earth",
+         {:ok, %{status: :idle, location_id: "earth", tactical_encounter: nil} = navigation} <-
+           SolarNavigation.snapshot(Module.concat(SessionManager, SolarNavigation), session.player_id) do
+      Simulation.surface_transfer(session_id, attendant_id, topic, fn report ->
+        PilotLocation.save_pose(session.player_id, session.map_id, navigation, report)
+      end)
+    else
+      false -> {:error, :surface_route_unavailable}
+      :error -> {:error, :session_not_found}
+      {:ok, _} -> {:error, :invalid_passenger_navigation}
+      error -> error
     end
   end
 
