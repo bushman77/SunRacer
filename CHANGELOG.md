@@ -1,3 +1,10 @@
+## 2026-12-02 — Global quests and dynamic world events (quest_engine only)
+
+- Owner reports all sixteen quest engine tests pass after milestone 2A.
+- Owner approved scope-aware and ownership-aware global quests and the ability for quests to trigger world events such as solar flares and pirate raids.
+- Added docs/story/WORLD_EVENTS.md and linked it from QUEST_ENGINE.md. Separate trusted facts from persistent world-event instances; define bidirectional quest/event flows, effect requests, lifecycle/recovery, idempotency, event chains and scope/fairness boundaries. Specific mechanics and balance remain proposals.
+- This is architecture approval, not immediate activation of shared quests or environmental hazards. The Account Holder remains the first playable target. No code, migrations, tests or deployment in this documentation change; no manual verification.
+
 ## 2026-12-02 — Quest engine milestone 2A (quest_engine only)
 
 - Owner reports all eight foundation tests and full umbrella suite passed after the loader test sigil delimiter fix (0560dbb); full-suite counts were not supplied.
