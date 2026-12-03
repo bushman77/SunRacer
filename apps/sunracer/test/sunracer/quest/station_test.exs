@@ -78,19 +78,22 @@ defmodule Sunracer.Quest.StationTest do
 
   test "acceptance requires matching unexpired session-bound offer context", ctx do
     qualify(ctx, 500)
-    assert {:error, :invalid_station_topic} = talk(ctx, ctx.mission.accept)
+    assert {:error, :quest_offer_required} = talk(ctx, ctx.mission.accept)
     assert {:ok, _response, context} = talk(ctx, ctx.mission.offer)
 
     for wrong <- [
           %{context | session_id: @session + 1},
           %{context | pilot_id: ctx.pilot + 1},
           %{context | revision: 2},
-          %{context | expires_at: System.monotonic_time(:second) - 1},
           %{context | contact: ctx.tarek.contact}
         ] do
-      assert {:error, :invalid_station_topic} = talk(ctx, ctx.mission.accept, wrong)
+      assert {:error, :quest_offer_required} = talk(ctx, ctx.mission.accept, wrong)
     end
 
+    assert context.expires_at - System.monotonic_time(:second) in 295..300
+
+    expired = %{context | expires_at: System.monotonic_time(:second) - 1}
+    assert {:error, :quest_offer_expired} = talk(ctx, ctx.mission.accept, expired)
     assert {:ok, %State{status: :available}} = state(ctx)
     assert {:ok, %{quest: %{status: :active}}, nil} = talk(ctx, ctx.mission.accept, context)
     assert {:error, :invalid_station_topic} = talk(ctx, ctx.mission.accept, context)
@@ -101,11 +104,14 @@ defmodule Sunracer.Quest.StationTest do
     accept(ctx)
     assert {:error, :invalid_station_topic} = talk(ctx, ctx.mission.turn_in)
     assert {:ok, _, nil} = talk(ctx, ctx.tarek.contact)
-    assert {:error, :invalid_station_topic} = talk(ctx, ctx.sera.contact)
+    assert {:error, :quest_fee_preview_required} = talk(ctx, ctx.sera.contact)
     assert {:ok, preview, context} = talk(ctx, ctx.sera.fee.preview)
     assert preview.message =~ "Forty credits"
     assert credits(ctx) == 500
-    assert {:error, :invalid_station_topic} = talk(ctx, ctx.sera.contact, %{context | session_id: 999})
+    assert {:error, :quest_fee_preview_required} = talk(ctx, ctx.sera.contact, %{context | session_id: 999})
+    expired = %{context | expires_at: System.monotonic_time(:second) - 1}
+    assert {:error, :quest_fee_preview_expired} = talk(ctx, ctx.sera.contact, expired)
+    assert credits(ctx) == 500
 
     assert {:ok, paid, nil} = talk(ctx, ctx.sera.contact, context)
     assert paid.message =~ "Access fee paid: 40 credits."
@@ -152,6 +158,44 @@ defmodule Sunracer.Quest.StationTest do
     assert [%{id: topic, label: _}] = response.topics -- greeting.topics
     assert topic == ctx.mission.offer.topic
     assert {:ok, %State{status: :available}} = state(ctx)
+  end
+
+  test "scripted HUD and Juno greeting follow durable mission state and actual receipt", ctx do
+    previous = Application.get_env(:sunracer, :scripted_quests_enabled)
+    Application.put_env(:sunracer, :scripted_quests_enabled, true)
+    on_exit(fn -> Application.put_env(:sunracer, :scripted_quests_enabled, previous) end)
+
+    assert Station.story_snapshot(ctx.pilot) == nil
+    qualify(ctx, 39)
+    assert %{chapter: "sol.following_money", step: 1, total_steps: 4,
+      complete: false, can_skip: false, reward: nil} = Station.story_snapshot(ctx.pilot)
+
+    greeting = reply(ctx.mission.offer)
+    assert Station.attach_topics(greeting, ctx.pilot, "greeting").message =~ "lead on the clearing account"
+    accept(ctx)
+    assert %{step: 2, prompt: %{checks: [%{done: false}, %{done: false}]}} =
+             Station.story_snapshot(ctx.pilot)
+
+    assert {:ok, _, nil} = talk(ctx, ctx.tarek.contact)
+    assert %{step: 3, prompt: %{checks: [%{done: true}, %{done: false}]}} =
+             Station.story_snapshot(ctx.pilot)
+
+    assert {:ok, _, context} = talk(ctx, ctx.sera.fee.preview)
+    assert {:ok, _, nil} = talk(ctx, ctx.sera.contact, context)
+    assert %{step: 4, complete: false, prompt: %{objective: objective}} =
+             Station.story_snapshot(ctx.pilot)
+    assert objective =~ "Return to Juno"
+
+    assert {:ok, _, nil} = talk(ctx, ctx.mission.turn_in)
+    assert %{complete: true, reward: %{credits: 260}, prompt: %{action: nil}} =
+             Station.story_snapshot(ctx.pilot)
+
+    final = Station.attach_topics(greeting, ctx.pilot, "contracts")
+    assert final.message =~ "payment is settled"
+    refute Enum.any?(final.topics, &(&1.id == ctx.mission.offer.topic))
+    assert credits(ctx) == 299
+    Application.put_env(:sunracer, :scripted_quests_enabled, false)
+    assert Station.story_snapshot(ctx.pilot) == nil
   end
 
   test "wrong station or contact cannot obtain evidence", ctx do
