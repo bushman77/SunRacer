@@ -178,6 +178,24 @@ defmodule Sunracer.Quest.PersistenceTest do
     assert {:ok, ^state} = Persistence.load(ctx.mission, ctx.pilot)
   end
 
+  test "rolling back an enclosing transaction rolls back quest progress and credits together", ctx do
+    qualify(ctx, 500)
+    accepted = accept(ctx)
+
+    assert {:error, :forced_rollback} =
+             Repo.transaction(fn ->
+               objectives(ctx)
+               assert credits(ctx) == 460
+               assert {:ok, _, [_]} = record(ctx, :turn_in, ctx.mission.turn_in, "finish")
+               assert credits(ctx) == 760
+               Repo.rollback(:forced_rollback)
+             end)
+
+    assert credits(ctx) == 500
+    refute reward(ctx)
+    assert {:ok, ^accepted} = Persistence.load(ctx.mission, ctx.pilot)
+  end
+
   test "codec rejects incompatible revisions, missing evidence and invalid funding", ctx do
     qualify(ctx, 500)
     accept(ctx)
