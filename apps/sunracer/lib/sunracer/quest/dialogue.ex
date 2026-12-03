@@ -28,7 +28,7 @@ defmodule Sunracer.Quest.Dialogue do
         {kind, %{station: ^station, npc: ^npc, topic: topic}} ->
           case Registry.topic(registry, station, npc, topic) do
             {:ok, definition} ->
-              label = if kind == :review_fee, do: "Review the depot record", else: definition.label
+              label = if kind == :review_fee, do: "Review completed record", else: definition.label
               [%{id: topic, label: label, kind: kind}]
 
             :error ->
