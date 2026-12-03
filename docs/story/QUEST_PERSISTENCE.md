@@ -53,3 +53,5 @@ The owner generated 20261203022850_create_quest_instances.exs locally; the branc
 Milestone 3A owner-reported verification passed. Milestone 3B1 adds a pure dialogue projection and canonical Core station_id; live mutation, independent-connection concurrency tests and the other-writer lock-order audit remain pending.
 
 Milestone 3B2 wires the authenticated development-only station adapter. Successful dialogue effects are returned after the persistence call commits; Core proximity is a point-in-time observation, not held across database settlement. Seven adapter tests and one negative channel test added; no local execution claimed. Main story HUD, independent DB concurrency and full writer lock-order audit remain pending. See QUEST_ENGINE.md for activation and verification.
+
+Owner manual verification: direct payment 1,700 -> 1,660 -> 1,960 credits, post-reboot balance unchanged and Juno does not reoffer M1. Presentation now reads persisted state and actual reward receipt; no storage changes. Manual advance and independent-connection concurrency checks remain pending. HUD/dialogue fixes require local retest.
