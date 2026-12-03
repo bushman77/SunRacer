@@ -15,8 +15,9 @@ export function shuttleDirection(pose) {
 export function atlasView(x,z,span) {
   const s=clamp(Number.isFinite(span)?span:ATLAS_MAX_SPAN,ATLAS_MIN_SPAN,ATLAS_MAX_SPAN)
   const limit=HALF-s/2
-  return {x:clamp(Number.isFinite(x)?x:0,-limit,limit),
-    z:clamp(Number.isFinite(z)?z:0,-limit,limit),span:s}
+  // At full extent the only valid center is positive zero on both axes.
+  const center=value=>clamp(Number.isFinite(value)?value:0,-limit,limit) || 0
+  return {x:center(x),z:center(z),span:s}
 }
 export function atlasPoint(view,x,z,size) {
   return {x:(.5+(x-view.x)/view.span)*size,y:(.5+(z-view.z)/view.span)*size}

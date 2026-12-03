@@ -4,6 +4,8 @@ import {atlasView,atlasPoint,atlasWorld,atlasZoom,atlasPan,shuttleDirection} fro
 
 test("full region fits exactly and navigation clamps to verified terrain",()=>{
   assert.deepEqual(atlasView(2000,-1000,16000),{x:0,z:0,span:16000})
+  assert.deepEqual(atlasView(-2000,1000,16000),{x:0,z:0,span:16000})
+  assert.deepEqual(atlasView(-0,-0,4000),{x:0,z:0,span:4000})
   assert.deepEqual(atlasPoint(atlasView(0,0,16000),-8000,-8000,640),{x:0,y:0})
   assert.deepEqual(atlasPoint(atlasView(0,0,16000),8000,8000,640),{x:640,y:640})
   assert.deepEqual(atlasView(9000,-9000,10),{x:7500,z:-7500,span:1000})

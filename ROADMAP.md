@@ -1,3 +1,7 @@
+## 2026-12-03 — Surface atlas signed-zero correction
+
+- Owner ran targeted atlas tests: three passed, full-region clamp failed because JavaScript returned negative zero for a centered coordinate. Canonicalize clamped zero coordinates to positive zero and add opposite-quadrant and negative-zero regression assertions without weakening equality. No coverage or gameplay changes. Full repository tests, Mix precommit and manual atlas verification pending.
+
 ## 2026-12-03 — Clickable Earth surface atlas and shuttle navigation
 
 - Owner verified the compass/minimap visually and requested a scrollable expanded map for exploration and returning to the shuttle. Clicking the minimap opens a native modal, full 16 km local relief extent initially; drag pan, wheel cursor-anchored zoom (1–16 km span), keyboard arrows, zoom buttons, center on pilot/shuttle/full region, Escape close. Live server pose marker and heading, verified return attendant at (0,0), straight-line guide and bearing/distance (also on minimap caption). No claimed safe path or additional invented landmarks. Shares cached 50 m relief raster, no extra terrain requests.
