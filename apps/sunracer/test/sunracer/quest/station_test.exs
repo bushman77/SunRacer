@@ -1,0 +1,172 @@
+defmodule Sunracer.Quest.StationTest do
+  use Sunracer.DataCase
+
+  import Sunracer.AccountsFixtures
+  alias Core.World.StationAttendants
+  alias Sunracer.Accounts.PlayerAccount
+  alias Sunracer.Quest.{Catalog, Persistence, State, Station}
+  alias Sunracer.Story.{Progress, Prologue, Reward}
+
+  @green "sol:starbase:green"
+  @ship %{hull: 205, max_hull: 300, shields: 12, max_shields: 50}
+  @session 1001
+
+  setup do
+    catalog = Catalog.snapshot()
+    pilot = player_account_fixture()
+    [tarek, sera] = catalog.mission.objectives
+    %{catalog: catalog, mission: catalog.mission, pilot: pilot.id, tarek: tarek, sera: sera}
+  end
+
+  defp qualify(ctx, balance) do
+    now = DateTime.utc_now()
+    p = ctx.mission.prerequisite
+
+    Repo.insert!(%Progress{
+      user_id: ctx.pilot, chapter: Prologue.chapter(), step: 10, skipped: false,
+      flags: %{}, step_started_at: now, completed_at: now
+    }, on_conflict: :nothing, conflict_target: [:user_id, :chapter])
+
+    Repo.insert!(%Progress{
+      user_id: ctx.pilot, chapter: p.chapter, step: 10, skipped: false,
+      flags: Map.new(p.flags, &{&1, true}), step_started_at: now, completed_at: now
+    })
+
+    for {id, credits} <- Enum.zip(p.receipts, [200, 400, 600]) do
+      Repo.insert!(%Reward{user_id: ctx.pilot, reward_id: id, credits: credits})
+    end
+
+    Repo.update!(Ecto.Changeset.change(Repo.get!(PlayerAccount, ctx.pilot), credits: balance))
+  end
+
+  defp reply(contact) do
+    npc = Enum.find(StationAttendants.public(contact.station), &(&1.id == contact.npc))
+    pose = %{room_id: npc.room_id, x: npc.x, z: npc.z}
+    assert {:ok, response} = StationAttendants.talk(contact.station, pose, @ship, npc.id, "greeting")
+    response
+  end
+
+  defp talk(ctx, contact, previous \\ nil) do
+    Station.handle(ctx.catalog, @session, ctx.pilot, reply(contact), contact.topic, previous)
+  end
+
+  defp credits(ctx), do: Repo.get!(PlayerAccount, ctx.pilot).credits
+  defp state(ctx), do: Persistence.load(ctx.mission, ctx.pilot)
+  defp reward(ctx), do: Repo.get_by(Reward, user_id: ctx.pilot, reward_id: ctx.mission.id)
+
+  defp accept(ctx) do
+    assert {:ok, offer, context} = talk(ctx, ctx.mission.offer)
+    assert offer.quest.status == :available
+    assert [%{id: id}] = offer.topics
+    assert id == ctx.mission.accept.topic
+    assert {:ok, %State{status: :available}} = state(ctx)
+    assert {:ok, response, nil} = talk(ctx, ctx.mission.accept, context)
+    assert response.quest.status == :active
+  end
+
+  test "supervised catalog has reviewed mission and real NPC identities", ctx do
+    assert ctx.catalog.mission.id == "sol.following_money.account_holder"
+    assert map_size(ctx.catalog.registry) == 4
+    assert map_size(ctx.catalog.index) == 4
+  end
+
+  test "unqualified pilot cannot open the offer", ctx do
+    assert {:error, :invalid_station_topic} = talk(ctx, ctx.mission.offer)
+    assert {:ok, %State{status: :available}} = state(ctx)
+    refute reward(ctx)
+  end
+
+  test "acceptance requires matching unexpired session-bound offer context", ctx do
+    qualify(ctx, 500)
+    assert {:error, :invalid_station_topic} = talk(ctx, ctx.mission.accept)
+    assert {:ok, _response, context} = talk(ctx, ctx.mission.offer)
+
+    for wrong <- [
+          %{context | session_id: @session + 1},
+          %{context | pilot_id: ctx.pilot + 1},
+          %{context | revision: 2},
+          %{context | expires_at: System.monotonic_time(:second) - 1},
+          %{context | contact: ctx.tarek.contact}
+        ] do
+      assert {:error, :invalid_station_topic} = talk(ctx, ctx.mission.accept, wrong)
+    end
+
+    assert {:ok, %State{status: :available}} = state(ctx)
+    assert {:ok, %{quest: %{status: :active}}, nil} = talk(ctx, ctx.mission.accept, context)
+    assert {:error, :invalid_station_topic} = talk(ctx, ctx.mission.accept, context)
+  end
+
+  test "full paid conversation sequence settles once and preserves ordinary topics", ctx do
+    qualify(ctx, 500)
+    accept(ctx)
+    assert {:error, :invalid_station_topic} = talk(ctx, ctx.mission.turn_in)
+    assert {:ok, _, nil} = talk(ctx, ctx.tarek.contact)
+    assert {:error, :invalid_station_topic} = talk(ctx, ctx.sera.contact)
+    assert {:ok, preview, context} = talk(ctx, ctx.sera.fee.preview)
+    assert preview.message =~ "Forty credits"
+    assert credits(ctx) == 500
+    assert {:error, :invalid_station_topic} = talk(ctx, ctx.sera.contact, %{context | session_id: 999})
+
+    assert {:ok, paid, nil} = talk(ctx, ctx.sera.contact, context)
+    assert paid.message =~ "Access fee paid: 40 credits."
+    assert credits(ctx) == 460
+    assert Enum.any?(paid.topics, &(&1.id == ctx.sera.contact.topic))
+    assert {:ok, review, nil} = talk(ctx, ctx.sera.contact)
+    refute review.message =~ "Access fee paid"
+    assert credits(ctx) == 460
+
+    assert {:ok, complete, nil} = talk(ctx, ctx.mission.turn_in)
+    assert complete.quest.status == :completed
+    assert complete.message =~ "credited: 300"
+    assert %Reward{credits: 300} = reward(ctx)
+    assert {:error, :invalid_station_topic} = talk(ctx, ctx.mission.turn_in)
+    assert credits(ctx) == 760
+  end
+
+  test "advance conversation does not debit an insufficient balance", ctx do
+    qualify(ctx, 39)
+    accept(ctx)
+    assert {:ok, _, context} = talk(ctx, ctx.sera.fee.preview)
+    assert {:ok, paid, nil} = talk(ctx, ctx.sera.contact, context)
+    assert paid.message =~ "Helios advanced 40"
+    assert credits(ctx) == 39
+    assert {:ok, _, nil} = talk(ctx, ctx.tarek.contact)
+    assert {:ok, complete, nil} = talk(ctx, ctx.mission.turn_in)
+    assert complete.message =~ "advance offset: 40; credited: 260"
+    assert %Reward{credits: 260} = reward(ctx)
+    assert credits(ctx) == 299
+  end
+
+  test "greeting appends only eligible public topics when enabled", ctx do
+    previous = Application.get_env(:sunracer, :scripted_quests_enabled)
+    on_exit(fn -> Application.put_env(:sunracer, :scripted_quests_enabled, previous) end)
+
+    greeting = reply(ctx.mission.offer)
+    Application.put_env(:sunracer, :scripted_quests_enabled, false)
+    assert Station.attach_topics(greeting, ctx.pilot) == greeting
+    Application.put_env(:sunracer, :scripted_quests_enabled, true)
+    assert Station.attach_topics(greeting, ctx.pilot) == greeting
+    qualify(ctx, 500)
+    response = Station.attach_topics(greeting, ctx.pilot)
+    assert Enum.take(response.topics, length(greeting.topics)) == greeting.topics
+    assert [%{id: topic, label: _}] = response.topics -- greeting.topics
+    assert topic == ctx.mission.offer.topic
+    assert {:ok, %State{status: :available}} = state(ctx)
+  end
+
+  test "wrong station or contact cannot obtain evidence", ctx do
+    qualify(ctx, 500)
+    accept(ctx)
+    wrong = reply(%{station: @green, npc: "missions"})
+    assert {:error, :invalid_station_topic} =
+             Station.handle(ctx.catalog, @session, ctx.pilot, wrong, ctx.tarek.contact.topic, nil)
+
+    mercury = reply(%{station: "sol:base:mercury", npc: "operations"})
+    assert {:error, :invalid_station_topic} =
+             Station.handle(ctx.catalog, @session, ctx.pilot, mercury, ctx.tarek.contact.topic, nil)
+
+    assert {:ok, state} = state(ctx)
+    assert MapSet.size(state.completed) == 0
+    assert credits(ctx) == 500
+  end
+end
