@@ -1,6 +1,7 @@
 // Read-only planetary navigation. Never shares the space minimap's click
 // navigation, or transmits position/heading to the server.
 import {terrainSample, terrainCompatible, TERRAIN_COVERAGE_HALF_M} from "./earth_terrain.mjs"
+import {SurfaceAtlas, shuttleDirection} from "./surface_atlas.mjs"
 
 export const MAP_RADIUS_M = 1000
 const SIZE = 220
@@ -81,7 +82,7 @@ function canvas(doc,w,h,label) {
 }
 
 export class SurfaceNavigationHud {
-  constructor(root) {
+  constructor(root, {onOpen=()=>{},onClose=()=>{}}={}) {
     this.root=root
     const doc=root.ownerDocument
     this.compass=canvas(doc,COMPASS_WIDTH,COMPASS_HEIGHT,"Surface compass")
@@ -91,13 +92,21 @@ export class SurfaceNavigationHud {
     this.map=canvas(doc,SIZE,SIZE,"North-up local surface relief map")
     this.caption=doc.createElement("div")
     this.caption.style.cssText="padding:3px 2px;line-height:1.5;overflow-wrap:anywhere"
-    this.panel.append(this.map,this.caption)
+    this.openButton=doc.createElement("button")
+    this.openButton.type="button"
+    this.openButton.style.cssText="display:block;width:100%;padding:0;border:0;background:none;color:inherit;cursor:pointer;pointer-events:auto;text-align:left;font:inherit"
+    this.openButton.setAttribute("aria-label","Open planetary surface atlas")
+    this.openButton.title="Open planetary surface atlas (release mouse with Esc first)"
+    this.openButton.append(this.map,this.caption)
+    this.panel.append(this.openButton)
     root.append(this.compass,this.panel)
     this.compassCtx=this.compass.getContext("2d")
     this.mapCtx=this.map.getContext("2d")
     this.relief=doc.createElement("canvas")
     this.relief.width=this.relief.height=320
     this.reliefCtx=this.relief.getContext("2d")
+    this.atlas=new SurfaceAtlas(root,this.relief,{onOpen,onClose})
+    this.openButton.addEventListener("click",()=>{if(this.pose&&this.ready)this.atlas.open(this.pose)})
     this.lastDraw=-Infinity
     this.ready=false
     this.setVisible(false)
@@ -111,7 +120,10 @@ export class SurfaceNavigationHud {
   }
   draw(client,time) {
     const pose=surfaceNavigationPose(client)
+    this.pose=pose
     const visible=Boolean(pose&&this.compassCtx&&this.mapCtx&&this.reliefCtx)
+    if(!visible)this.atlas.close(false)
+    if(visible&&this.atlas.isOpen)this.atlas.update(pose,time)
     this.setVisible(visible)
     if(!visible||time-this.lastDraw<100)return
     this.lastDraw=time
@@ -172,6 +184,7 @@ export class SurfaceNavigationHud {
     const scale=500*s/(2*r)
     c.fillStyle="#f5f7ed";c.fillRect(8,s-14,scale,2)
     c.font="10px monospace";c.textAlign="left";c.fillText("500 m",8,s-18)
-    this.caption.textContent="Local relief · 2 km across | E "+Math.round(pose.x)+" m · N "+Math.round(-pose.z)+" m"
+    const home=shuttleDirection(pose)
+    this.caption.textContent="E "+Math.round(pose.x)+" m · N "+Math.round(-pose.z)+" m | Shuttle "+(home.distance/1000).toFixed(2)+" km "+home.bearingText+" · Click for atlas"
   }
 }

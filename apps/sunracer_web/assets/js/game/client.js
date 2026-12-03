@@ -303,12 +303,19 @@ class SpaceClient {
       getDestination: () => this.commandDestination,
     }).start()
     if (this.root.dataset.nativeClient === "true") {
-      this.surfaceNavigation = new SurfaceNavigationHud(this.root)
+      this.surfaceNavigation = new SurfaceNavigationHud(this.root, {
+        onOpen: () => {
+          this.stationWalking?.release()
+          this.exitMouseSteering({silent:true})
+        },
+        onClose: () => this.canvas.focus({preventScroll:true}),
+      })
     }
     // Registered before flight handlers so docked WASD never controls the ship.
     this.stationWalking = new StationWalkingControls({
       active: () => (this.docked || Boolean(this.shipWalkPose && this.canWalkShip())) &&
         terrainCompatible(this.stationPosition) && !this.navComputer?.isOpen &&
+        !this.surfaceNavigation?.atlas.isOpen &&
         !this.stationNpcDialogOpen && !this.dispatchOfferOpen &&
         !this.inventoryPanel?.opened && !this.globalChat?.editing &&
         this.channel?.state === "joined",
@@ -512,6 +519,7 @@ class SpaceClient {
       solarResumeCruise: done => this.solarResumeCruise(done),
       solarHail: (contactId, done) => this.solarHail(contactId, done),
       onOpen: () => {
+        this.surfaceNavigation?.atlas.close(false)
         this.leaveShipWalk()
         this.closeStationNpc({focus: false})
         this.stationWalking?.release()
@@ -2288,7 +2296,7 @@ class SpaceClient {
       return
     }
     if (event.code !== "KeyE" || event.repeat || !this.docked ||
-        this.navComputer?.isOpen || this.channel?.state !== "joined" ||
+        this.navComputer?.isOpen || this.surfaceNavigation?.atlas.isOpen || this.channel?.state !== "joined" ||
         event.target?.closest?.("input,textarea,select,button,[contenteditable='true']")) return
     const npc = this.nearbyStationNpc()
     if (!npc) return
