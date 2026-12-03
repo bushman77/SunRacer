@@ -47,7 +47,7 @@ defmodule Sunracer.Quest.Router do
   def route(_, event, _), do: ignore(:invalid_route_input, event)
 
   defp ignore(reason, event) do
-    if Application.get_env(:sunracer, :scripted_quests_enabled, false) == true do
+    if Sunracer.Quest.Station.enabled?() do
       metadata = if is_struct(event, Event),
         do: [pilot_id: event.pilot_id, mission_id: event.mission_id, event_kind: event.kind],
         else: []
