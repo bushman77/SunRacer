@@ -1,6 +1,6 @@
 # SunRacer quest engine — architecture
 
-**Status:** owner approved per-character .exs authoring and a separate experimental branch, quest_engine. Milestone 1 passed the owner's targeted and umbrella tests. Milestone 2A adds mission definition validation and all sixteen quest tests pass according to the owner; Milestone 2B implements pure mission transitions and indexed routing (owner reports all tests pass); not a playable quest system. Milestone 3A adds the personal persistence adapter and migration (verification pending). Global quest scopes and quest-triggered world events approved as architectural direction; see [WORLD_EVENTS.md](WORLD_EVENTS.md).
+**Status:** owner approved per-character .exs authoring and a separate experimental branch, quest_engine. Milestone 1 passed the owner's targeted and umbrella tests. Milestone 2A adds mission definition validation and all sixteen quest tests pass according to the owner; Milestone 2B implements pure mission transitions and indexed routing (owner reports all tests pass); not a playable quest system. Milestone 3A adds the personal persistence adapter and migration (owner reports everything passes). Milestone 3B1 adds pure dialogue projection and canonical station identity (local verification pending). Global quest scopes and quest-triggered world events approved as architectural direction; see [WORLD_EVENTS.md](WORLD_EVENTS.md).
 
 ## Purpose and boundaries
 
@@ -58,6 +58,12 @@ A fee confirmation also requires the same pilot's locked nonnegative credit bala
 
 The first runtime integration must validate chapter eligibility and accepted offer/fee confirmation context in existing World paths and translate the authoritative interaction into the typed event; then settle the pure result under transaction. Keep legacy First Run and Leaked Routes untouched. Subsequent mission prerequisites and chapter sequencing, real roster validation, durable deduplication, concurrent settlement, recovery and live integration remain pending.
 
+## Milestone 3B1: station dialogue groundwork
+
+Core MapServer already verifies the parked station ship, room and interaction distance. Successful StationAttendants.talk/5 now returns the canonical station_id as an additive field; World must use that value, not a supplied station or a bare NPC ID. Quest.Dialogue.options/6 and resolve/7 are pure projections of eligible content using a validated mission, restored state, NPC registry, authoritative reply and pilot facts. A previous offer or fee-preview contact is required for acceptance/confirmation visibility. Completed objectives expose read-only review actions; both completed objectives expose turn-in. Options never execute effects. The future World/channel adapter must own and consume session-bound context, recheck location and action, validate live roster, settle via Persistence and publish success only after commit. Do not expose internal action kinds or pre-commit response text as success. No runtime callers are wired in 3B1.
+
+Six quest dialogue tests and one Core station provenance test added. Run mix test apps/sunracer/test/sunracer/quest (44 expected), mix test apps/core/test/core/world/station_attendants_test.exs, then mix test and mix precommit. The owner reported milestone 3A everything passes; exact counts and precommit output unavailable. No execution of new tests claimed here.
+
 ## Global quests and world events
 
 Separate geographic scope from progress ownership, activation, lifecycle and visibility. Personal NPC missions remain the first implementation; existing 2A definitions retain their semantics. The engine routes trusted facts by event and active instance, with durable deduplication. World events are server-owned lifecycle instances, not arbitrary script callbacks. Quests may request reviewed world events through committed, idempotent effect intents; actual world transitions generate new trusted facts. Shared event orchestration and persistence remain future work. See [WORLD_EVENTS.md](WORLD_EVENTS.md) for the approved direction, boundaries, proposed layouts and rollout.
@@ -66,7 +72,7 @@ Separate geographic scope from progress ownership, activation, lifecycle and vis
 
 1. Literal NPC scripts, structural validation, immutable lookup, tests (owner reports eight targeted tests and the full umbrella suite passed after the sigil fix).
 2. A: initial single-mission schema, cross-file reference validation and dependency graph (owner reports all sixteen quest tests pass). B: pure event/objective transitions and indexed mission routing (implemented; owner reports the quest tests and umbrella regression suite pass). Multi-mission sequencing and interface with existing Story remain next integration work.
-3. A: transactional persistence/reward adapter as specified in [QUEST_PERSISTENCE.md](QUEST_PERSISTENCE.md) (code and migration committed, local tests pending); B: trusted station event adapter with The Account Holder as the first vertical slice. Preserve all legacy gameplay and prove compatibility.
+3. A: transactional persistence/reward adapter as specified in [QUEST_PERSISTENCE.md](QUEST_PERSISTENCE.md) (owner reports tests pass); B1: station provenance and pure dialogue projection (implemented, verification pending); B2: trusted station event adapter with The Account Holder as the first vertical slice. Preserve all legacy gameplay and prove compatibility.
 4. Mercury and Cinder-04; verify retry, station authority and multiplayer isolation; manual chapter playthrough.
 5. Version-compatible reload/publication and authoring ergonomics only after stable behavior. DSL and graphical editor remain optional.
 
