@@ -1,6 +1,6 @@
 # SunRacer quest engine — architecture
 
-**Status:** owner approved per-character .exs authoring and a separate experimental branch, quest_engine. Milestone 1 is a read-only content foundation; not a playable quest system.
+**Status:** owner approved per-character .exs authoring and a separate experimental branch, quest_engine. Milestone 1 passed the owner's targeted and umbrella tests. Milestone 2A adds mission definition validation; not a playable quest system.
 
 ## Purpose and boundaries
 
@@ -12,7 +12,8 @@ Inspired by EQEmulator's separation of NPC scripts from engine and task machiner
 - apps/sunracer/lib/sunracer/quest/definition.ex — initial NPC schema.
 - apps/sunracer/lib/sunracer/quest/registry.ex — immutable validated lookup snapshot.
 - apps/sunracer/priv/quests/sol/mercury/orin_dask.exs — initial read-only example copied from established dialogue.
-- Later: separate campaign definition files under a distinct campaign subdirectory, with explicit schema dispatch; don't load unsupported campaign files into the NPC loader.
+- apps/sunracer/lib/sunracer/quest/campaign.ex — single-mission schema, reference and dependency validation.
+- apps/sunracer/priv/quests/campaign/sol/following_money/account_holder.exs — first mission definition; NPC scripts for Juno, Tarek and Sera are under sol/green_starbase. Loader.load/1 excludes the root campaign directory; Loader.read_campaign/2 validates an explicitly selected mission against the NPC snapshot.
 - Later: engine, trusted event adapters, transactional effects, versioned persistence and a supervised registry owner.
 
 The existing Core roster remains authoritative for NPC existence, location, room, proximity and services. An authoring file does not create an NPC or confer service authority. The initial registry only verifies structure and uniqueness; checking references against the real roster is required before runtime integration.
@@ -24,6 +25,12 @@ One literal map per .exs file. Use keys npc, station, name, revision and topics.
 Unlike executable EQEmulator scripts, these initial .exs files are parsed as a restricted literal subset of Elixir, not evaluated. No function calls, module definitions, variables, interpolation, aliases, macros, executable expressions, or arbitrary terms. Use existing atoms only; use strings for content identifiers. This is a deliberate safety choice, not a general-purpose Elixir sandbox. A future DSL may produce the same validated data but is deferred. Only trusted, version-controlled content should be deployed. No player upload or remote evaluation endpoint.
 
 Load files from the app's priv/quests directory (or an explicitly supplied directory for tests); return a complete immutable registry or an error. No global mutation occurs while loading. Future supervised publication must validate a full candidate, check active revision compatibility and atomically swap snapshots; on error retain the old one. Never evaluate or read a file per interaction. No live reload endpoint in milestone 1.
+
+## Milestone 2A: campaign content schema
+
+A mission map has id, chapter, revision, title, prerequisite, offer, accept, turn_in, objectives and reward_credits. The prerequisite names the previous chapter, required evidence flags and receipt IDs; checking completion (step 10, not skipped) and all receipts is a future runtime requirement. Each contact reference is a map of station, npc and topic. Each objective has id, evidence, requires (objective IDs), event and contact. Initial event kinds are the strings dialogue and fee_confirmed; the latter also has a fee map with credits, insufficient_funds (advance) and preview contact. Offer and acceptance must refer to the same NPC but distinct topics. All binding topics must be distinct and resolve in the NPC snapshot. Objective IDs and evidence keys must be unique, prerequisites must resolve and form an acyclic graph, and total fees cannot exceed gross reward. Both M1 objectives have no dependencies on one another. This validates authored definitions only, not live roster or event authority. A successful preview is not a payment or acceptance; those need separately verified server actions. Future integration must gate visibility and use the confirmation response only after commit. No mission effects or public topic exposure in 2A.
+
+Mission revision 1 is a runtime content revision, distinct from the narrative document's revision 0.3. Topic IDs for explicit acceptance and fee confirmation are newly assigned stable names; no old runtime IDs are changed. The sample dialogue is adapted from the approved narrative, not a change to its facts. Multiple mission registration, pure transitions, subsequent mission prerequisites and whole-campaign validation remain 2B work.
 
 ## Planned campaign and event model
 
@@ -37,8 +44,8 @@ Following the Money: Tarek and Sera can be visited in either order; Sera's 40-cr
 
 ## Milestones
 
-1. Literal NPC scripts, structural validation, immutable lookup, tests (this change).
-2. Campaign schema, cross-file reference validation, dependency graph and pure event/objective transition tests; settle interface with existing Story.
+1. Literal NPC scripts, structural validation, immutable lookup, tests (owner reports eight targeted tests and the full umbrella suite passed after the sigil fix).
+2. A: initial single-mission schema, cross-file reference validation and dependency graph (code and eight tests added, unverified). B: pure event/objective transition tests and campaign sequencing; settle interface with existing Story.
 3. Trusted station event adapter and transactional persistence/rewards, with The Account Holder as the first vertical slice. Preserve all legacy gameplay and prove compatibility.
 4. Mercury and Cinder-04; verify retry, station authority and multiplayer isolation; manual chapter playthrough.
 5. Version-compatible reload/publication and authoring ergonomics only after stable behavior. DSL and graphical editor remain optional.
@@ -47,6 +54,6 @@ Following the Money: Tarek and Sera can be visited in either order; Sera's 40-cr
 
 From umbrella root: mix test apps/sunracer/test/sunracer/quest/loader_test.exs; then mix test and mix precommit. The new tests are pure ExUnit tests; an isolated run without database dependencies is also possible:
 
-    elixir -r apps/sunracer/lib/sunracer/quest/definition.ex -r apps/sunracer/lib/sunracer/quest/registry.ex -r apps/sunracer/lib/sunracer/quest/loader.ex -e 'ExUnit.start(); Code.require_file("apps/sunracer/test/sunracer/quest/loader_test.exs")'
+    elixir -r apps/sunracer/lib/sunracer/quest/definition.ex -r apps/sunracer/lib/sunracer/quest/registry.ex -r apps/sunracer/lib/sunracer/quest/campaign.ex -r apps/sunracer/lib/sunracer/quest/loader.ex -e 'ExUnit.start(); Code.require_file("apps/sunracer/test/sunracer/quest/loader_test.exs")'
 
-No test execution claimed in the editing environment (Elixir/Mix unavailable). No gameplay/manual verification or deployment in this milestone.
+Milestone 2A: run mix test apps/sunracer/test/sunracer/quest from umbrella root, then mix test and mix precommit. The owner reported all eight milestone 1 tests and the full umbrella suite passed after commit 0560dbb; counts for the umbrella suite were not provided. No milestone 2A test execution claimed in the editing environment (Elixir/Mix unavailable). No gameplay/manual verification or deployment in this milestone.
