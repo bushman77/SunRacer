@@ -7,6 +7,7 @@ defmodule Sunracer.Quest.Station do
   """
 
   import Ecto.Query
+  require Logger
 
   alias Core.World, as: Simulation
   alias Core.World.SessionManager
@@ -37,7 +38,9 @@ defmodule Sunracer.Quest.Station do
             reply
           end
         else
-          _ -> reply
+          {:error, reason} ->
+            warn_load(reason, pilot_id, catalog.mission.id, :attach_topics)
+            reply
         end
       else
         reply
@@ -59,10 +62,30 @@ defmodule Sunracer.Quest.Station do
 
         if state.status != :completed or receipt do
           Presentation.story(catalog.mission, state, catalog.registry, receipt)
+        else
+          warn_load(:inconsistent_reward_receipt, pilot_id, catalog.mission.id, :story_snapshot)
+          nil
         end
       else
-        _ -> nil
+        {:error, reason} ->
+          warn_load(reason, pilot_id, catalog.mission.id, :story_snapshot)
+          nil
+        false ->
+          debug_decline(:unmet_prerequisite, pilot_id, catalog.mission.id, :story_snapshot)
+          nil
       end
+    end
+  end
+
+  defp warn_load(reason, pilot_id, mission_id, event_kind) do
+    Logger.warning("Quest projection unavailable: #{reason}",
+      quest_reason: reason, pilot_id: pilot_id, mission_id: mission_id, event_kind: event_kind)
+  end
+
+  defp debug_decline(reason, pilot_id, mission_id, event_kind) do
+    if enabled?() do
+      Logger.debug("Quest interaction declined: #{reason}",
+        quest_reason: reason, pilot_id: pilot_id, mission_id: mission_id, event_kind: event_kind)
     end
   end
 
@@ -158,6 +181,7 @@ defmodule Sunracer.Quest.Station do
               {:fee_preview, false} -> :quest_fee_preview_required
             end
 
+          debug_decline(reason, pilot_id, mission.id, kind)
           {:error, reason}
         else
           error
