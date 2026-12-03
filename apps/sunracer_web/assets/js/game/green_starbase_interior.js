@@ -434,6 +434,7 @@ export class GreenStarbaseInterior {
   dispose() {
     this.disposed = true
     this.remotePilots.dispose()
+    this.disposeSurface?.()
     this.characterAnimators.forEach(animator => animator.dispose())
     this.characterAnimators = []
     this.importedCharacters.forEach(disposeStationCharacter)
