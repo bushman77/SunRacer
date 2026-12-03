@@ -1,3 +1,5 @@
+import {terrainHeight} from "./earth_terrain.mjs"
+
 // Display-only avatars. Server owns pose, room topology and docking.
 export function stationPilotRows(rows, selfId) {
   const seen = new Set()
@@ -101,7 +103,9 @@ export class StationPilotModels {
         const swing=walking?Math.sin(model.phase)*side*.5:0
         leg.rotation.x=swing;arm.rotation.x=-swing*.7
       }
-      model.root.position.set(model.pose.x,0,model.pose.z)
+      const elevation = model.pose.room_id === "earth_surface" ?
+        terrainHeight(model.pose.x, model.pose.z) : 0
+      model.root.position.set(model.pose.x,elevation,model.pose.z)
       model.root.rotation.y=-model.pose.yaw
     }
     for(const id of this.models.keys())if(!active.has(id))this.remove(id)
