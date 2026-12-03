@@ -20,3 +20,24 @@ Manifest lists format, body, revision, datum, source SHA256, pack sizes and hash
 ## 2026-12-03 — ETOPO compound CRS compatibility
 
 - Owner downloaded the 444 MiB NOAA source but the metadata gate rejected it before conversion. NOAA documents horizontal EPSG:4326 and vertical EPSG:3855; the importer now accepts their compound EPSG:9518 in addition to plain EPSG:4326. The exact local metadata has not yet been inspected, so the suspected CRS mismatch is not confirmed. Raster band count, dimensions and affine geometry checks remain strict; errors now report actual CRS, dimensions, transform and bounds. Added metadata self-test for both valid CRSs and invalid CRS/shape/transform. No changes to tile format, datum, existing assets or runtime. Real import and repository tests remain pending.
+
+## 2026-12-03 — Verified coarse terrain pack snapshot
+
+- Owner reported the corrected importer self-test and real NOAA import succeeded: 8,190 tiles, 36 packs, 35,675,640 raw bytes, zero no-data samples; revision etopo2022-v1-60s-cube-bilinear-v1-9d27d4b8ea8e76977e2988bca667d7c8fa68b927355feffcddd6b4875a7fd08e.
+- Added Core.World.TerrainPacks and SunracerWeb.TerrainPackLoader. The explicit loader uses existing Jason, validates complete manifests, fixed filenames, sizes and SHA256 before publishing a shared immutable binary snapshot. Hard 64 MiB raw payload budget; levels above 5 exceed it and are refused. Lookup slices verified binaries by tile offset without disk or network I/O; no per-pilot copy intended. This is a coarse dataset snapshot, not the future high-resolution dynamic tile cache. No automatic startup integration, route, rendering, collision, migration or new dependency.
+- Three Core tests authored for offsets, pure lookup after file deletion, bad coordinates, corruption, missing pack, invalid manifests and budget. Tests and mix precommit not executed here; local real pack load and manual playthrough pending. Next: verify pack samples on owner machine, then connect supervised shared snapshot and bounded tile delivery to client. Preserve all local Copernicus/Mara assets.
+
+### Explicit real pack smoke test
+
+From the umbrella root, after compiling:
+
+    mix run --no-start -e '
+      {:ok, store} = SunracerWeb.TerrainPackLoader.open(Path.expand("~/.cache/sunracer/terrain/etopo2022-l5"))
+      IO.inspect({store.max_level, store.bytes, map_size(store.packs)}, label: "pack snapshot")
+      for {name, lat, lon} <- [{"Arrival", 45.0, -110.0}, {"Ottawa", 45.42, -75.70}, {"Pacific", 0.0, -150.0}] do
+        {:ok, address} = Core.Universe.SurfaceCoordinates.from_lat_lon("earth", lat, lon)
+        IO.inspect(Core.World.TerrainPacks.sample(store, address, 5), label: name)
+      end
+    '
+
+These samples are coarse EGM2008 elevations; negative bathymetry is not a water classification. This command does not start Phoenix or modify the arrival region.
