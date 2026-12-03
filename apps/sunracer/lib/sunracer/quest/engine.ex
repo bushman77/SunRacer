@@ -1,0 +1,111 @@
+defmodule Sunracer.Quest.Engine do
+  @moduledoc """
+  Pure transitions over a validated mission and server-owned state.
+
+  The caller supplies verified Event structs and fresh authoritative facts.
+  No IO, processes, account updates, or runtime authorization happens here.
+  A successful result is only a proposal until atomically persisted.
+  """
+
+  import Kernel, except: [apply: 3]
+
+  alias Sunracer.Quest.{Effect, Event, State}
+
+  def apply(mission, state, event, facts \\ %{})
+
+  def apply(
+        %{id: id, revision: revision} = mission,
+        %State{mission_id: id, revision: revision} = state,
+        %Event{} = event,
+        facts
+      )
+      when is_map(facts) do
+    if State.matches?(state, event) and not MapSet.member?(state.processed, event.id) do
+      transition(mission, state, event, facts)
+    else
+      :ignored
+    end
+  end
+
+  def apply(_, _, _, _), do: :ignored
+
+  defp transition(mission, %State{status: :available} = state, %Event{kind: :accept} = event, facts) do
+    if event.contact == mission.accept and eligible?(mission.prerequisite, Map.get(facts, :prerequisite)) do
+      commit(%{state | status: :active}, event, [])
+    else
+      :ignored
+    end
+  end
+
+  defp transition(mission, %State{status: :active} = state, %Event{kind: :turn_in} = event, _facts) do
+    if event.contact == mission.turn_in and Enum.all?(mission.objectives, &done?(state, &1.id)) do
+      reward = Effect.reward(mission.id, mission.reward_credits, state.funding)
+      commit(%{state | status: :completed}, event, [reward])
+    else
+      :ignored
+    end
+  end
+
+  defp transition(mission, %State{status: :active} = state, %Event{kind: kind} = event, facts)
+       when kind in [:dialogue, :fee_confirmed] do
+    objective =
+      Enum.find(mission.objectives, fn objective ->
+        objective.contact == event.contact and matches_kind?(objective.event, kind)
+      end)
+
+    if objective && not done?(state, objective.id) &&
+         Enum.all?(objective.requires, &done?(state, &1)) do
+      complete_objective(state, event, objective, facts)
+    else
+      :ignored
+    end
+  end
+
+  # Offers, previews, declines and all completed instances are read-only.
+  defp transition(_, _, _, _), do: :ignored
+
+  defp complete_objective(state, event, %{event: "dialogue"} = objective, _facts) do
+    commit(mark(state, objective), event, [])
+  end
+
+  defp complete_objective(state, event, %{event: "fee_confirmed"} = objective, facts) do
+    case Map.get(facts, :credit_balance) do
+      balance when is_integer(balance) and balance >= 0 ->
+        fee = Effect.fee(objective.id, objective.fee.credits, balance)
+        funding = Map.put(state.funding, objective.id, %{mode: fee.mode, credits: fee.credits})
+        commit(mark(%{state | funding: funding}, objective), event, [fee])
+
+      _ ->
+        :ignored
+    end
+  end
+
+  defp mark(state, objective) do
+    %{
+      state
+      | completed: MapSet.put(state.completed, objective.id),
+        evidence: MapSet.put(state.evidence, objective.evidence)
+    }
+  end
+
+  defp commit(state, event, effects),
+    do: {:ok, %{state | processed: MapSet.put(state.processed, event.id)}, effects}
+
+  defp done?(state, id), do: MapSet.member?(state.completed, id)
+
+  defp matches_kind?("dialogue", :dialogue), do: true
+  defp matches_kind?("fee_confirmed", :fee_confirmed), do: true
+  defp matches_kind?(_, _), do: false
+
+  defp eligible?(
+         requirement,
+         %{chapter: chapter, step: 10, skipped: false, flags: flags, receipts: receipts}
+       )
+       when is_map(flags) and is_list(receipts) do
+    chapter == requirement.chapter and
+      Enum.all?(requirement.flags, &(Map.get(flags, &1) == true)) and
+      Enum.all?(requirement.receipts, &(&1 in receipts))
+  end
+
+  defp eligible?(_, _), do: false
+end
