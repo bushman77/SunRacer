@@ -1,0 +1,76 @@
+defmodule Sunracer.Quest.CatalogTest do
+  use ExUnit.Case, async: true
+
+  alias Sunracer.Quest.{Catalog, Loader}
+
+  @root Path.expand("../../../priv/quests", __DIR__)
+  @mission "campaign/sol/following_money/account_holder.exs"
+
+  setup do
+    root = Path.join(System.tmp_dir!(), "quest-catalog-#{System.unique_integer([:positive])}")
+    on_exit(fn -> File.rm_rf!(root) end)
+    %{root: root}
+  end
+
+  test "invalid content while disabled leaves its supervised process alive and unpublished", %{root: root} do
+    File.mkdir_p!(root)
+    File.write!(Path.join(root, "bad.exs"), "%{")
+    key = {__MODULE__, make_ref()}
+    on_exit(fn -> :persistent_term.erase(key) end)
+
+    log = ExUnit.CaptureLog.capture_log(fn ->
+      assert {:ok, pid} = GenServer.start_link(Catalog, {root, false, key})
+      assert Process.alive?(pid)
+      assert :persistent_term.get(key, nil) == nil
+      GenServer.stop(pid)
+    end)
+
+    assert log =~ "Quest catalog validation failed"
+  end
+
+  test "discovers distinct missions and rejects topic reuse or duplicate identity", %{root: root} do
+    File.cp_r!(@root, root)
+    assert {:ok, original} = Catalog.build(root)
+    [mission] = original.missions
+
+    # Make a second valid mission using separate topic IDs at the same posts.
+    for path <- Path.wildcard(Path.join(root, "sol/**/*.exs")) do
+      assert {:ok, npc} = Loader.read(path)
+      copied = Enum.map(npc.topics, &%{&1 | id: "quest.second." <> &1.id})
+      File.write!(path, inspect(%{npc | topics: npc.topics ++ copied}, limit: :infinity, printable_limit: :infinity))
+    end
+
+    contact = fn ref -> %{ref | topic: "quest.second." <> ref.topic} end
+
+    objectives =
+      Enum.map(mission.objectives, fn objective ->
+        objective = %{objective | contact: contact.(objective.contact)}
+
+        case objective do
+          %{fee: fee} -> %{objective | fee: %{fee | preview: contact.(fee.preview)}}
+          _ -> objective
+        end
+      end)
+
+    second = %{mission | id: mission.chapter <> ".second", title: "Second assignment",
+      offer: contact.(mission.offer), accept: contact.(mission.accept),
+      turn_in: contact.(mission.turn_in), objectives: objectives}
+
+    path = Path.join(root, "campaign/sol/following_money/second.exs")
+    write = fn candidate ->
+      File.write!(path, inspect(candidate, limit: :infinity, printable_limit: :infinity))
+    end
+
+    write.(second)
+    assert {:ok, catalog} = Catalog.build(root)
+    assert length(catalog.missions) == 2
+    assert map_size(catalog.index) == 8
+    assert catalog.topics[mission.offer.topic] == mission
+    assert catalog.topics[second.offer.topic] == second
+
+    write.(%{second | id: mission.id})
+    assert {:error, :duplicate_mission_revision} = Catalog.build(root)
+    write.(%{mission | id: second.id})
+    assert {:error, {:duplicate_mission_topic, _}} = Catalog.build(root)
+  end
+end
