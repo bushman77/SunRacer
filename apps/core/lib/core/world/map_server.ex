@@ -1647,7 +1647,9 @@ defmodule Core.World.MapServer do
   end
 
   defp with_ground_elevation(%{room_id: "earth_surface"} = pose),
-    do: Map.put(pose, :elevation_m, Core.World.EarthArrival.elevation(pose))
+    do: pose
+      |> Map.put(:elevation_m, Core.World.EarthArrival.elevation(pose))
+      |> Map.put(:terrain_data_id, Core.World.EarthTerrain.data_id())
 
   defp with_ground_elevation(pose), do: pose
 
