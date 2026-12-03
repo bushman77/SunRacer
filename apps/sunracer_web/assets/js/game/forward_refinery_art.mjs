@@ -155,7 +155,7 @@ export function buildForwardRefinery(interior) {
   sign("PROCESSING", -8,7,-84,10,Math.PI/2)
   sign("TRANSIT OFFICE",8,7,-84,11,-Math.PI/2)
   sign("SHUTTLE BAY",0,8,-100.8,12)
-  sign("BOARDING CLOSED",0,7,-125.8,18)
+  sign("BOARD AT TRANSIT DESK",0,7,-125.8,22)
   // Place visual equipment beyond the walkable perimeter, behind glass.
   for(const z of [-49,-59,-78,-89]){
     tube(2.7,12,beam,-40,1.25,z)
