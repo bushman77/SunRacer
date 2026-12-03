@@ -1,3 +1,10 @@
+## 2026-12-03 — Research, technology and planetary development design (quest_engine)
+
+- Owner approved formalizing the research direction; [Research and technology](docs/story/RESEARCH_AND_TECHNOLOGY.md) revision 0.1 defines evidence-driven research, a validated technology dependency graph, facilities, blueprint entitlements, planetary capability restrictions and eventual persistent construction.
+- Proposed first research vertical slice: an optional thermal protection project based on Mercury-related observations and laboratory validation, without requiring surface gameplay. Exact resource quantities, licenses, facility content and first landing region remain open.
+- Preserve the existing campaign and player progress. Research is not a route unlock or replacement for the Mercury Ledger. Reusable on-foot movement and entity-driven scripting remain foundational engine work; complete the current quest regression gate before approving additional runtime milestones.
+- Documentation only; no runtime changes, migrations, test additions, gameplay verification or deployment. Future test gates are specified in the design document. `mix precommit` cannot be run without the Elixir/Mix toolchain in the editing environment.
+
 ## 2026-12-02 — External quest-engine review corrections (quest_engine only)
 
 - Baseline owner verification before this review: Core 377, Sunracer 165, SunracerWeb 121, JavaScript 627; all 1,290 passed, with completed Account Holder HUD, both checks, 300-credit receipt, updated Juno greeting and footer shown in the desktop client.
