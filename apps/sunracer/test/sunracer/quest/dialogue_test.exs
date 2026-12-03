@@ -19,7 +19,7 @@ defmodule Sunracer.Quest.DialogueTest do
       credit_balance: 500,
       prerequisite: %{
         chapter: mission.prerequisite.chapter,
-        step: 10,
+        complete: true,
         skipped: false,
         flags: Map.new(mission.prerequisite.flags, &{&1, true}),
         receipts: mission.prerequisite.receipts
