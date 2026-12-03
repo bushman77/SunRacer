@@ -18,6 +18,9 @@ defmodule Sunracer.Quest.Loader do
   end
 
   def read(path) do
+    # Load the schema first so its key atoms exist in a fresh release VM.
+    Code.ensure_loaded!(Definition)
+
     with {:ok, source} <- File.read(path),
          {:ok, ast} <- Code.string_to_quoted(source, existing_atoms_only: true),
          {:ok, definition} <- literal(ast),
