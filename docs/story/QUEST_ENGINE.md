@@ -1,6 +1,6 @@
 # SunRacer quest engine — architecture
 
-**Status:** owner approved per-character .exs authoring and a separate experimental branch, quest_engine. Milestone 1 passed the owner's targeted and umbrella tests. Milestone 2A adds mission definition validation and all sixteen quest tests pass according to the owner; Milestone 2B implements pure mission transitions and indexed routing (owner reports all tests pass); not a playable quest system. Global quest scopes and quest-triggered world events approved as architectural direction; see [WORLD_EVENTS.md](WORLD_EVENTS.md).
+**Status:** owner approved per-character .exs authoring and a separate experimental branch, quest_engine. Milestone 1 passed the owner's targeted and umbrella tests. Milestone 2A adds mission definition validation and all sixteen quest tests pass according to the owner; Milestone 2B implements pure mission transitions and indexed routing (owner reports all tests pass); not a playable quest system. Milestone 3A adds the personal persistence adapter and migration (verification pending). Global quest scopes and quest-triggered world events approved as architectural direction; see [WORLD_EVENTS.md](WORLD_EVENTS.md).
 
 ## Purpose and boundaries
 
@@ -15,7 +15,8 @@ Inspired by EQEmulator's separation of NPC scripts from engine and task machiner
 - apps/sunracer/lib/sunracer/quest/campaign.ex — single-mission schema, reference and dependency validation.
 - apps/sunracer/priv/quests/campaign/sol/following_money/account_holder.exs — first mission definition; NPC scripts for Juno, Tarek and Sera are under sol/green_starbase. Loader.load/1 excludes the root campaign directory; Loader.read_campaign/2 validates an explicitly selected mission against the NPC snapshot.
 - apps/sunracer/lib/sunracer/quest/{engine,event,state,effect,router}.ex — pure mission execution, typed internal events, per-pilot state, economic effect intents and indexed routing.
-- Later: trusted event adapters, transactional effects, versioned persistence and a supervised registry owner.
+- apps/sunracer/lib/sunracer/quest/{instance,codec,persistence}.ex — personal Ecto instance, explicit state encoding and transactional settlement; see [QUEST_PERSISTENCE.md](QUEST_PERSISTENCE.md).
+- Later: trusted event adapters, post-commit publication and a supervised registry owner.
 
 The existing Core roster remains authoritative for NPC existence, location, room, proximity and services. An authoring file does not create an NPC or confer service authority. The initial registry only verifies structure and uniqueness; checking references against the real roster is required before runtime integration.
 
@@ -65,7 +66,7 @@ Separate geographic scope from progress ownership, activation, lifecycle and vis
 
 1. Literal NPC scripts, structural validation, immutable lookup, tests (owner reports eight targeted tests and the full umbrella suite passed after the sigil fix).
 2. A: initial single-mission schema, cross-file reference validation and dependency graph (owner reports all sixteen quest tests pass). B: pure event/objective transitions and indexed mission routing (implemented; owner reports the quest tests and umbrella regression suite pass). Multi-mission sequencing and interface with existing Story remain next integration work.
-3. A: transactional persistence/reward adapter as specified in [QUEST_PERSISTENCE.md](QUEST_PERSISTENCE.md); B: trusted station event adapter with The Account Holder as the first vertical slice. Preserve all legacy gameplay and prove compatibility.
+3. A: transactional persistence/reward adapter as specified in [QUEST_PERSISTENCE.md](QUEST_PERSISTENCE.md) (code and migration committed, local tests pending); B: trusted station event adapter with The Account Holder as the first vertical slice. Preserve all legacy gameplay and prove compatibility.
 4. Mercury and Cinder-04; verify retry, station authority and multiplayer isolation; manual chapter playthrough.
 5. Version-compatible reload/publication and authoring ergonomics only after stable behavior. DSL and graphical editor remain optional.
 
