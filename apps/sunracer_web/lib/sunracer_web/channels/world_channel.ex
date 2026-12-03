@@ -881,7 +881,12 @@ defmodule SunracerWeb.WorldChannel do
     # A legacy completion notification must not replace a newer scripted HUD.
     story =
       if story.chapter == "sol.leaked_routes" and story.complete do
-        Sunracer.Quest.Station.story_snapshot(player_id) || story
+        case Sunracer.Quest.Station.story_snapshot(player_id) do
+          nil -> story
+          scripted ->
+            # Preserve the existing one-shot legacy radio scene if present.
+            if scene = Map.get(story, :scene), do: Map.put(scripted, :scene, scene), else: scripted
+        end
       else
         story
       end
