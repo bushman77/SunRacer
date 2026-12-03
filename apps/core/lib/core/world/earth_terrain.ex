@@ -1,0 +1,46 @@
+defmodule Core.World.EarthTerrain do
+  @moduledoc """
+  Revision-one fictional Earth arrival terrain, in local metres.
+  Global grid vertices and a fixed diagonal define the same triangular
+  surface on Core and Three.js. Replace the vertex source with versioned
+  DEM tiles in a later revision; no real geography is claimed here.
+  """
+  @step 10
+  @max_grade 0.8
+  def grid_step, do: @step
+
+  def vertex(x, z) do
+    # A level 140 m square around the return terminal, blended into rolling
+    # foothills and longer ridgelines. All coordinates are region-local.
+    t = max(0.0, min(1.0, (max(abs(x), abs(z)) - 70.0) / 330.0))
+    blend = t * t * (3.0 - 2.0 * t)
+    broad = 45.0 + 35.0 * :math.sin(x / 310.0) * :math.cos(z / 380.0)
+    detail = 8.0 * :math.sin((x + z) / 63.0) + 5.0 * :math.cos((x - z) / 39.0)
+    ridge = 220.0 * :math.exp(-:math.pow((z + 930.0 + 180.0 * :math.sin(x / 480.0)) / 260.0, 2))
+    hill = 95.0 * :math.exp(-(:math.pow((x - 520.0) / 280.0, 2) +
+      :math.pow((z - 340.0) / 410.0, 2)))
+    blend * (broad + detail + ridge + hill)
+  end
+
+  @doc "Exact height on the rendered triangle, not a second smooth surface."
+  def height(x, z) when is_number(x) and is_number(z) do
+    x0 = floor(x / @step) * @step
+    z0 = floor(z / @step) * @step
+    u = (x - x0) / @step
+    v = (z - z0) / @step
+    a = vertex(x0, z0)
+    b = vertex(x0 + @step, z0)
+    c = vertex(x0, z0 + @step)
+    d = vertex(x0 + @step, z0 + @step)
+
+    if u + v <= 1.0,
+      do: a + u * (b - a) + v * (c - a),
+      else: d + (1.0 - u) * (c - d) + (1.0 - v) * (b - d)
+  end
+
+  @doc "Ground movement cannot climb or descend overly steep grades."
+  def walkable_step?(x, z, next_x, next_z) do
+    distance = :math.sqrt(:math.pow(next_x - x, 2) + :math.pow(next_z - z, 2))
+    distance == 0.0 or abs(height(next_x, next_z) - height(x, z)) <= @max_grade * distance
+  end
+end
