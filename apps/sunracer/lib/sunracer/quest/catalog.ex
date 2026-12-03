@@ -6,13 +6,21 @@ defmodule Sunracer.Quest.Catalog do
   alias Core.World.StationAttendants
   alias Sunracer.Quest.{Loader, Router}
 
+  @snapshot_key {__MODULE__, :snapshot}
+
   def start_link(_opts) do
     root = Application.app_dir(:sunracer, "priv/quests")
     enabled = Application.get_env(:sunracer, :scripted_quests_enabled, false) == true
-    GenServer.start_link(__MODULE__, {root, enabled}, name: __MODULE__)
+    GenServer.start_link(__MODULE__, {root, enabled, @snapshot_key}, name: __MODULE__)
   end
 
-  def snapshot, do: GenServer.call(__MODULE__, :snapshot)
+  def snapshot do
+    case :persistent_term.get(@snapshot_key, nil) do
+      {owner, snapshot} ->
+        if Process.whereis(__MODULE__) == owner, do: snapshot
+      nil -> nil
+    end
+  end
 
   @doc "Load and validate a candidate without publishing it."
   def build(root) do
@@ -62,27 +70,45 @@ defmodule Sunracer.Quest.Catalog do
 
         keys = Enum.map(contacts, & &1.topic) |> Enum.uniq()
 
-        case Enum.find(keys, &Map.has_key?(topics, &1)) do
-          nil -> {:cont, {:ok, Enum.reduce(keys, topics, &Map.put(&2, &1, mission))}}
-          topic -> {:halt, {:error, {:duplicate_mission_topic, topic}}}
+        cond do
+          Enum.any?(keys, &(not scripted_namespace?(&1, mission))) ->
+            {:halt, {:error, {:invalid_topic_namespace, mission.id}}}
+          duplicate = Enum.find(keys, &Map.has_key?(topics, &1)) ->
+            {:halt, {:error, {:duplicate_mission_topic, duplicate}}}
+          true ->
+            {:cont, {:ok, Enum.reduce(keys, topics, &Map.put(&2, &1, mission))}}
         end
       end)
     end
   end
 
+  # Existing chapter topics remain wire compatible. New content may use
+  # quest.*; ordinary station and legacy story actions cannot be shadowed.
+  defp scripted_namespace?(topic, mission) do
+    String.starts_with?(topic, "quest.") or
+      (mission.chapter == "sol.following_money" and String.starts_with?(topic, "following_money."))
+  end
+
   @impl true
-  def init({root, enabled}) do
+  def init({root, enabled, key}) do
+    :persistent_term.erase(key)
+
     case build(root) do
-      {:ok, snapshot} -> {:ok, snapshot}
+      {:ok, snapshot} ->
+        :persistent_term.put(key, {self(), snapshot})
+        {:ok, key}
       {:error, reason} ->
         Logger.error("Quest catalog validation failed: #{inspect(reason, limit: 10, printable_limit: 160)}",
           quest_reason: :invalid_quest_catalog)
-        if enabled, do: {:stop, {:invalid_quest_catalog, reason}}, else: {:ok, nil}
+        if enabled, do: {:stop, {:invalid_quest_catalog, reason}}, else: {:ok, key}
     end
   end
 
   @impl true
-  def handle_call(:snapshot, _from, snapshot), do: {:reply, snapshot, snapshot}
+  def terminate(_reason, key) do
+    :persistent_term.erase(key)
+    :ok
+  end
 
   defp validate_roster(registry) do
     Enum.reduce_while(registry, :ok, fn {{station, npc}, definition}, :ok ->
