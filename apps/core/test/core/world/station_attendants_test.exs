@@ -76,7 +76,7 @@ defmodule Core.World.StationAttendantsTest do
     assert text =~ "No credits"
   end
 
-  test "Earth transit enquiries are local, read-only and do not permit boarding" do
+  test "Earth transit enquiries are local and boarding requires a separate service" do
     assert [desk] = StationAttendants.public("sol:base:earth")
     assert desk.id == "transit"
     assert StationInterior.room_at(desk.x, desk.z) == desk.room_id
@@ -87,7 +87,11 @@ defmodule Core.World.StationAttendantsTest do
     assert Enum.any?(topics, &(&1.id == "surface_taxi"))
     assert {:ok, %{message: message}} =
       StationAttendants.talk("sol:base:earth", pose, @ship, desk.id, "surface_taxi")
-    assert message =~ "Boarding is unavailable"
+    assert message =~ "complimentary"
+    assert Enum.any?(topics, &(&1.id == "board_surface"))
+    assert {:ok, %{message: boarding}} =
+      StationAttendants.talk("sol:base:earth", pose, @ship, desk.id, "board_surface")
+    assert boarding =~ "authorized passenger transfer service"
 
     assert {:error, :invalid_station_topic} =
       StationAttendants.talk("sol:base:earth", pose, @ship, desk.id, "board")
