@@ -5,6 +5,7 @@ defmodule Sunracer.Quest.Persistence do
   No World/Channel integration or post-commit publication is provided here.
   """
   import Ecto.Query
+  require Logger
 
   alias Sunracer.Accounts.PlayerAccount
   alias Sunracer.Quest.{Codec, Engine, Event, Instance, Router, State}
@@ -19,10 +20,20 @@ defmodule Sunracer.Quest.Persistence do
       case Repo.transaction(fn -> settle(index, mission, event) end) do
         {:ok, :ignored} -> :ignored
         {:ok, result} -> result
-        {:error, reason} -> {:error, reason}
+        {:error, reason} ->
+          label = if is_atom(reason), do: reason, else: :transaction_failure
+          Logger.warning("Quest transaction rolled back: #{label}",
+            quest_reason: label, pilot_id: event.pilot_id,
+            mission_id: event.mission_id, event_kind: event.kind)
+          {:error, reason}
       end
     else
-      _ -> :ignored
+      _ ->
+        if Application.get_env(:sunracer, :scripted_quests_enabled, false) == true do
+          Logger.debug("Quest event not routed for settlement", quest_reason: :invalid_event_or_index_miss,
+            pilot_id: event.pilot_id, mission_id: event.mission_id, event_kind: event.kind)
+        end
+        :ignored
     end
   end
 
