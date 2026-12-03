@@ -17,7 +17,8 @@ export const REFINERY_ROOMS = Object.freeze([
 ].map(Object.freeze))
 
 export const stationLayout = stationId =>
-  stationId === "sol:base:earth" ? "refinery" : "starbase"
+  stationId === "sol:surface:earth:arrival_site" ? "surface" :
+    stationId === "sol:base:earth" ? "refinery" : "starbase"
 
 export function refineryRoomAt(x, z) {
   return REFINERY_ROOMS.find(([, l, r, b, f]) =>
