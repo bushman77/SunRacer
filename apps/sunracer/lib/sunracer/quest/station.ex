@@ -20,30 +20,35 @@ defmodule Sunracer.Quest.Station do
       is_map(Catalog.snapshot())
   end
 
+  @doc "Content-driven dispatch hint only; actual contact and eligibility are checked again."
+  def scripted_topic?(topic) when is_binary(topic) do
+    enabled?() and Map.has_key?(Catalog.snapshot().topics, topic)
+  end
+
   @doc "Append eligible choices to an already validated ordinary conversation."
   def attach_topics(%{topics: topics} = reply, pilot_id, topic \\ nil) do
     if enabled?() do
       catalog = Catalog.snapshot()
+      entries = entries(catalog, pilot_id, nil, &mission_contact?(&1, reply))
 
-      if mission_contact?(catalog.mission, reply) do
-        with {:ok, state} <- Persistence.load(catalog.mission, pilot_id) do
-          facts = facts(catalog.mission, pilot_id, state)
-          options = Dialogue.options(catalog.mission, state, catalog.registry, reply, facts)
-          reply = %{reply | topics: topics ++ public_options(options)}
+      options =
+        Enum.flat_map(entries, fn {mission, state, facts} ->
+          Dialogue.options(mission, state, catalog.registry, reply, facts)
+        end)
 
-          if topic in ["greeting", "contracts"] and reply.attendant_id == catalog.mission.offer.npc and
-               reply.station_id == catalog.mission.offer.station and visible?(catalog.mission, state, facts) do
-            %{reply | message: Presentation.greeting(catalog.mission, state)}
-          else
-            reply
-          end
-        else
-          {:error, reason} ->
-            warn_load(reason, pilot_id, catalog.mission.id, :attach_topics)
-            reply
-        end
-      else
-        reply
+      reply = %{reply | topics: topics ++ public_options(options)}
+
+      greeting =
+        entries
+        |> Enum.filter(fn {mission, _, _} ->
+          reply.attendant_id == mission.offer.npc and reply.station_id == mission.offer.station
+        end)
+        |> preferred()
+
+      case {topic, greeting} do
+        {topic, {mission, state, _facts}} when topic in ["greeting", "contracts"] ->
+          %{reply | message: Presentation.greeting(mission, state)}
+        _ -> reply
       end
     else
       reply
@@ -52,28 +57,64 @@ defmodule Sunracer.Quest.Station do
 
   @doc "Read-only HUD projection; absent/ineligible scripted assignments leave the legacy HUD intact."
   def story_snapshot(pilot_id) do
-    if enabled?() do
-      catalog = Catalog.snapshot()
+    if enabled?(), do: project_story(Catalog.snapshot(), pilot_id, nil)
+  end
 
-      with {:ok, state} <- Persistence.load(catalog.mission, pilot_id),
-           true <- visible?(catalog.mission, state, facts(catalog.mission, pilot_id, state)) do
-        receipt = if state.status == :completed,
-          do: Persistence.reward_receipt(catalog.mission, pilot_id)
+  # Prefer an active assignment, then an eligible offer, then a completed
+  # assignment. The catalog is sorted by stable ID for deterministic ties.
+  # Explicit campaign sequencing is a separate content contract.
+  defp preferred(entries) do
+    Enum.min_by(entries, fn {mission, state, _facts} ->
+      priority = case state.status do
+        :active -> 0
+        :available -> 1
+        :completed -> 2
+      end
+      {priority, mission.id}
+    end, fn -> nil end)
+  end
+
+  defp entries(catalog, pilot_id, override, filter) do
+    catalog.missions
+    |> Enum.filter(filter)
+    |> Enum.flat_map(fn mission ->
+      loaded =
+        case override do
+          {id, state, facts} when id == mission.id -> {:ok, state, facts}
+          _ ->
+            case Persistence.load(mission, pilot_id) do
+              {:ok, state} -> {:ok, state, facts(mission, pilot_id, state)}
+              error -> error
+            end
+        end
+
+      case loaded do
+        {:ok, state, facts} ->
+          if visible?(mission, state, facts) do
+            [{mission, state, facts}]
+          else
+            debug_decline(:unmet_prerequisite, pilot_id, mission.id, :projection)
+            []
+          end
+        {:error, reason} ->
+          warn_load(reason, pilot_id, mission.id, :projection)
+          []
+      end
+    end)
+  end
+
+  defp project_story(catalog, pilot_id, override) do
+    case preferred(entries(catalog, pilot_id, override, fn _ -> true end)) do
+      nil -> nil
+      {mission, state, _facts} ->
+        receipt = if state.status == :completed, do: Persistence.reward_receipt(mission, pilot_id)
 
         if state.status != :completed or receipt do
-          Presentation.story(catalog.mission, state, catalog.registry, receipt)
+          Presentation.story(mission, state, catalog.registry, receipt)
         else
-          warn_load(:inconsistent_reward_receipt, pilot_id, catalog.mission.id, :story_snapshot)
+          warn_load(:inconsistent_reward_receipt, pilot_id, mission.id, :story_snapshot)
           nil
         end
-      else
-        {:error, reason} ->
-          warn_load(reason, pilot_id, catalog.mission.id, :story_snapshot)
-          nil
-        false ->
-          debug_decline(:unmet_prerequisite, pilot_id, catalog.mission.id, :story_snapshot)
-          nil
-      end
     end
   end
 
@@ -114,13 +155,18 @@ defmodule Sunracer.Quest.Station do
   # Internal seam for tests using the real Core roster. Never expose as a
   # client endpoint: the reply and identities must have been verified.
   def handle(catalog, session_id, pilot_id, reply, topic, previous) do
-    mission = catalog.mission
+    case Map.fetch(catalog.topics, topic) do
+      {:ok, mission} -> handle_mission(catalog, mission, session_id, pilot_id, reply, topic, previous)
+      :error -> {:error, :invalid_station_topic}
+    end
+  end
 
+  defp handle_mission(catalog, mission, session_id, pilot_id, reply, topic, previous) do
     with {:ok, state} <- Persistence.load(mission, pilot_id),
          facts <- facts(mission, pilot_id, state),
          {:ok, option} <-
-           resolve(catalog, state, reply, facts, previous, session_id, pilot_id, topic),
-         {:ok, next, effects} <- execute(catalog, pilot_id, reply, state, option) do
+           resolve(catalog, mission, state, reply, facts, previous, session_id, pilot_id, topic),
+         {:ok, next, effects} <- execute(catalog, mission, pilot_id, reply, state, option) do
       context = context_for(option, session_id, pilot_id, mission, reply)
       next_previous = previous_contact(context, session_id, pilot_id, mission, reply)
 
@@ -141,13 +187,13 @@ defmodule Sunracer.Quest.Station do
         |> Map.put(:topics, topics)
         |> Map.put(:message, message(option.response, effects))
         |> Map.put(:quest, snapshot(mission, next))
+        |> Map.put(:story, project_story(catalog, pilot_id, {mission.id, next, facts}))
 
       {:ok, response, context}
     end
   end
 
   defp resolve(catalog, state, reply, facts, previous, session_id, pilot_id, topic) do
-    mission = catalog.mission
     current = previous_contact(previous, session_id, pilot_id, mission, reply)
 
     case Dialogue.resolve(mission, state, catalog.registry, reply, facts, current, topic) do
@@ -191,9 +237,8 @@ defmodule Sunracer.Quest.Station do
     end
   end
 
-  defp execute(catalog, pilot_id, reply, _state, %{kind: kind, id: topic})
+  defp execute(catalog, mission, pilot_id, reply, _state, %{kind: kind, id: topic})
        when kind in @mutation_kinds do
-    mission = catalog.mission
     [system | _] = String.split(reply.station_id, ":", parts: 2)
 
     event = %Event{
@@ -213,7 +258,7 @@ defmodule Sunracer.Quest.Station do
     end
   end
 
-  defp execute(_catalog, _pilot_id, _reply, state, _option), do: {:ok, state, []}
+  defp execute(_catalog, _mission, _pilot_id, _reply, state, _option), do: {:ok, state, []}
 
   defp facts(mission, pilot_id, %State{status: :available}),
     do: %{pilot_id: pilot_id, prerequisite: Persistence.prerequisite(mission, pilot_id)}
