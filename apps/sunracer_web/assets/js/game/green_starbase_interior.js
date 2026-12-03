@@ -1,5 +1,6 @@
 import {StationPilotModels} from "./station_pilot_models.mjs"
 import {stationInteriorVisible} from "./green_starbase_interior_state.mjs"
+import {buildEarthSurface} from "./earth_surface_art.mjs"
 import {buildForwardRefinery} from "./forward_refinery_art.mjs"
 import {buildGreenStarbaseArt} from "./green_starbase_art.mjs"
 import {
@@ -33,7 +34,8 @@ export class GreenStarbaseInterior {
     this.lastUpdatedAt = null
     this.attendantsLoaded = false
     this.signTexts = []
-    if (this.layout === "refinery") buildForwardRefinery(this)
+    if (this.layout === "surface") buildEarthSurface(this)
+    else if (this.layout === "refinery") buildForwardRefinery(this)
     else this.build()
     this.remotePilots = new StationPilotModels(THREE, this.node)
   }
@@ -412,6 +414,7 @@ export class GreenStarbaseInterior {
 
   // Door movement and NPCs remain presentation-only, never authoritative.
   update(pose, time, attendants = [], pilots = [], selfId = null) {
+    this.updateSurface?.(pose)
     this.buildAttendants(attendants)
     this.requestCharacterModel(attendants)
     const near = [pose, ...pilots].some(p => p && Number.isFinite(p.x) &&
