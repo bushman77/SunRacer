@@ -121,3 +121,21 @@ test("the headset payload (prompt without action) still yields the HUD line", ()
   assert.equal(model.stepLabel, "LEAKED ROUTES · COMPLETE")
   assert.equal(model.reward, "+600 credits")
 })
+
+
+test("scripted mission title and actual credited reward do not inherit the prologue license", () => {
+  const mission = story({
+    chapter: "sol.following_money",
+    chapter_title: "Following the Money · The Account Holder",
+    step: 4, total_steps: 4, complete: true, can_skip: false,
+    reward: {credits: 260}, prompt: {objective: "Await the next assignment", checks: [
+      {label: "Tarek Sol", done: true}, {label: "Sera Vale", done: true}
+    ], action: null}
+  })
+  const model = storyHudModel(mission)
+  assert.equal(model.stepLabel, "FOLLOWING THE MONEY · THE ACCOUNT HOLDER · COMPLETE")
+  assert.equal(model.reward, "+260 credits")
+  assert.equal(model.canSkip, false)
+  assert.equal(model.action, null)
+  assert.equal(model.checks.every(check => check.done), true)
+})
