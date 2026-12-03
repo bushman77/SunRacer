@@ -23,6 +23,7 @@ import {AmbientRefineryTraffic} from "./ambient_refinery_traffic.mjs"
 import {GreenStarbaseVisual} from "./green_starbase_visual.js"
 import {GreenStarbaseInterior, stationInteriorVisible} from "./green_starbase_interior.js"
 import {stationBanner} from "./station_identity.mjs"
+import {stationLayout} from "./forward_refinery_art.mjs"
 import {EncounterShipVisual} from "./encounter_ship.js"
 import {SpaceEnvironmentVisual} from "./space_environment_visual.js"
 import {helmetHudLines, HMD_HUD_PAGES} from "./helmet_hud_pages.mjs"
@@ -168,6 +169,7 @@ export class StereoSpaceView {
       // client; the paired SBS display fetches it once as a static file.
       loadGltf: url => new GLTFLoader().loadAsync(url),
     })
+    this.interiorStationId = null
     this.interiorActive = false
     this.stationViewPose = null
     this.stationLastFrameAt = null
@@ -1118,6 +1120,17 @@ export class StereoSpaceView {
       client.dockingStationId || client.dockedStationId)
     this.interiorActive = docked
     if (docked) {
+      const stationId = client.dockedStationId || client.stationPosition?.station_id || null
+      if (stationId !== this.interiorStationId) {
+        this.hangar.dispose()
+        this.hangar = new GreenStarbaseInterior(THREE, this.hangarScene, {
+          layout: stationLayout(stationId), loadGltf: url => new GLTFLoader().loadAsync(url),
+        })
+        this.interiorStationId = stationId
+        this.stationViewPose = null
+        this.stationLastFrameAt = null
+        this.hangarScene.background.set(stationLayout(stationId) === "refinery" ? 0x151719 : 0x03140e)
+      }
       this.hangar.update(client.stationPosition, time, client.stationAttendants,
         client.stationPilots || [], client.selfId)
       // Station camera is an anchored viewpoint inside the actual hangar.
