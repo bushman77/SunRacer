@@ -1,6 +1,6 @@
 defmodule Core.World.EarthTerrain do
   @moduledoc """
-  Revision-one fictional Earth arrival terrain, in local metres.
+  Revision-two fictional Earth arrival terrain, in local metres.
   Global grid vertices and a fixed diagonal define the same triangular
   surface on Core and Three.js. Replace the vertex source with versioned
   DEM tiles in a later revision; no real geography is claimed here.
