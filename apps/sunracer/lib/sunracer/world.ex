@@ -372,8 +372,10 @@ defmodule Sunracer.World do
   end
   def accept_station_story(_, _, _), do: {:error, :invalid_station_topic}
 
-  defp with_story_topics(%{attendant_id: id, topics: topics} = reply, player_id),
-    do: %{reply | topics: topics ++ Story.topics(player_id, id)}
+  defp with_story_topics(%{attendant_id: id, topics: topics} = reply, player_id) do
+    %{reply | topics: topics ++ Story.topics(player_id, id)}
+    |> Sunracer.Quest.Station.attach_topics(player_id)
+  end
 
   @doc "Open the eligible planetary contact without granting any evidence."
   def local_story_contact(session_id) do
