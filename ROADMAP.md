@@ -1,3 +1,8 @@
+## 2026-12-03 — Surface compass and local relief minimap
+
+- Added a native-only, read-only Earth surface HUD: EQ-inspired scrolling compass (15-degree ticks, cardinal/intercardinal headings, fixed center and numeric bearing), north-up player-centered 2 km-wide relief minimap, heading arrow, 500 m grid/scale, actual local east/north offsets and arrival pad marker. Uses verified server-owned pose, matching terrain fingerprint and the same local elevation sampler. No water classification or invented roads/points of interest. One cached 320-square 50 m relief raster and 10 Hz canvas draw; no extra requests or movement commands. Hide outside joined Earth surface or while Atlas open. Existing space minimap and SBS phone unchanged.
+- Four Node tests authored for yaw convention/wrap, projection, surface/connection/fingerprint gates and missing relief data. No repository tests or Mix precommit executed here. Native visual placement, performance and manual surface/orbit transition require verification. No change to gameplay coverage, terrain source or collision.
+
 ## 2026-12-03 — Adjustable local planetary surface view distance
 
 - Owner reported insufficient forward visibility on Earth. Existing surface fog was opaque at 1,450 m, camera far at 3,000, and tile pool radius three 500 m cells. Added native Earth arrival Surface view distance preference (Short 1.5 km, Medium 2.5 km default, Long 4 km), synchronized camera far/fog/ring, device-local persistence and low-power short fallback. Restore orbital/interior far 3,000 and preserve near 0.1; no server authority, terrain source, travel boundary, or orbital rendering changes.

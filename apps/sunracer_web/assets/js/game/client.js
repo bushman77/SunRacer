@@ -24,6 +24,7 @@ import {CockpitWindowManager} from "./cockpit_window_manager.mjs"
 import {advanceCabinPose, canWalkInTransit, cabinRoom, CABIN_START, EMPTY_WALK} from "./ship_cabin.mjs"
 import {FloatingHud} from "./floating_hud.mjs"
 import {MinimapRenderer} from "./minimap_renderer.mjs"
+import {SurfaceNavigationHud} from "./surface_navigation_hud.mjs"
 import {PointerNavigation} from "./pointer_navigation.mjs"
 import {StereoSpaceView} from "./stereo_view.js"
 import {StoryHud} from "./story_hud.mjs"
@@ -301,6 +302,9 @@ class SpaceClient {
       getSelfId: () => this.selfId,
       getDestination: () => this.commandDestination,
     }).start()
+    if (this.root.dataset.nativeClient === "true") {
+      this.surfaceNavigation = new SurfaceNavigationHud(this.root)
+    }
     // Registered before flight handlers so docked WASD never controls the ship.
     this.stationWalking = new StationWalkingControls({
       active: () => (this.docked || Boolean(this.shipWalkPose && this.canWalkShip())) &&
@@ -2698,6 +2702,7 @@ class SpaceClient {
     this.spaceLaser?.update(time)
     this.draw(time)
     this.minimap?.draw(time)
+    this.surfaceNavigation?.draw(this, time)
     this.refreshStationPilots(time)
     this.refreshAtlasPilots(time)
     this.navComputer?.draw(time)
