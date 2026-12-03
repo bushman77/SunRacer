@@ -30,7 +30,8 @@ defmodule Sunracer.Quest.Engine do
   def apply(_, _, _, _), do: :ignored
 
   defp transition(mission, %State{status: :available} = state, %Event{kind: :accept} = event, facts) do
-    if event.contact == mission.accept and eligible?(mission.prerequisite, Map.get(facts, :prerequisite)) do
+    if event.contact == mission.accept and Map.get(facts, :pilot_id) == event.pilot_id and
+         eligible?(mission.prerequisite, Map.get(facts, :prerequisite)) do
       commit(%{state | status: :active}, event, [])
     else
       :ignored
@@ -69,8 +70,9 @@ defmodule Sunracer.Quest.Engine do
   end
 
   defp complete_objective(state, event, %{event: "fee_confirmed"} = objective, facts) do
-    case Map.get(facts, :credit_balance) do
-      balance when is_integer(balance) and balance >= 0 ->
+    case {Map.get(facts, :pilot_id), Map.get(facts, :credit_balance)} do
+      {pilot_id, balance}
+      when pilot_id == event.pilot_id and is_integer(balance) and balance >= 0 ->
         fee = Effect.fee(objective.id, objective.fee.credits, balance)
         funding = Map.put(state.funding, objective.id, %{mode: fee.mode, credits: fee.credits})
         commit(mark(%{state | funding: funding}, objective), event, [fee])
