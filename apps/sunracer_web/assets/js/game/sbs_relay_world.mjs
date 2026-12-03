@@ -116,7 +116,7 @@ export function projectSbsRelayWorld(map, visualPose = null) {
   }
   if (Array.isArray(map.station_avatars)) {
     result.station_avatars = map.station_avatars.slice(0, 64).map(avatar => {
-      const row = object(avatar, ["player_id","heading","room_id","x","y","z"])
+      const row = object(avatar, ["player_id","heading","room_id","x","y","z","yaw","station_id"])
       if (!row) return {}
       const position = object(avatar.position, ["x","y","z","room_id"])
       if (position) row.position = position
@@ -130,7 +130,7 @@ export function projectSbsRelayWorld(map, visualPose = null) {
   if (Array.isArray(map.station_attendants)) {
     result.station_attendants = map.station_attendants.slice(0, 64)
       .map(npc => object(npc, ["id","name","display_name","room_id",
-        "x","y","z","role","station_id"]) || {})
+        "x","y","z","role","station_id","color"]) || {})
   }
   const visual = projectLocalVisualPose(map, visualPose)
   if (visual) result.visual_pose = visual
