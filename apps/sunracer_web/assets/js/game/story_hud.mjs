@@ -31,7 +31,8 @@ export function storyHudModel(story) {
         .map(check => ({label: check.label, done: check.done === true}))
     : []
   const objective = text(prompt.objective)
-  const chapterLabel = story.chapter === "sol.leaked_routes" ? "LEAKED ROUTES" : "FIRST RUN"
+  const chapterLabel = text(story.chapter_title,
+    story.chapter === "sol.leaked_routes" ? "LEAKED ROUTES" : "FIRST RUN").toUpperCase()
 
   return {
     visible: true,
@@ -47,7 +48,7 @@ export function storyHudModel(story) {
     canSkip: story.complete !== true && story.can_skip !== false,
     license: story.license === true,
     reward: story.reward && Number.isInteger(story.reward.credits)
-      ? `+${story.reward.credits} credits` + (story.chapter === "sol.leaked_routes" ? "" : " · Helios courier license")
+      ? `+${story.reward.credits} credits` + (!story.chapter || story.chapter === "prologue" ? " · Helios courier license" : "")
       : null,
     stereoLine: objective
       ? (story.complete ? "STORY · " : "OBJ · ") + objective.toUpperCase().slice(0, 58)
