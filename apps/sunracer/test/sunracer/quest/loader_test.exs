@@ -78,6 +78,18 @@ defmodule Sunracer.Quest.LoaderTest do
     assert {:ok, @definition} == Registry.fetch(old, "sol:base:mercury", "operations")
   end
 
+  test "unknown literal keys are reported by name without interning arbitrary atoms", %{root: root} do
+    path = Path.join(root, "bad.exs")
+    File.write!(path, inspect(Map.put(@definition, :effect, "pay")))
+    assert {:error, {^path, {:unknown_content_key, :effect}}} = Loader.read(path)
+
+    key = "quest_unknown_" <> Integer.to_string(System.unique_integer([:positive]))
+    File.write!(path, "%{" <> key <> ": 1}")
+    assert {:error, {^path, reason}} = Loader.read(path)
+    assert inspect(reason) =~ key
+    assert_raise ArgumentError, fn -> String.to_existing_atom(key) end
+  end
+
   test "empty directory does not publish an empty candidate", %{root: root} do
     assert {:error, :no_definitions} = Loader.load(root)
   end
