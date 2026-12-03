@@ -1033,6 +1033,8 @@ defmodule SunracerWeb.WorldChannel do
     socket = clear_station_offer(socket)
     result =
       case topic do
+        transfer when transfer in ["board_surface", "return_orbit"] ->
+          World.surface_transfer(socket.assigns.world_session_id, id, transfer)
         "leaked_routes.accept_station_records"
             when offered == "leaked_routes.offer_station_records" and id == "missions" ->
           World.accept_station_story(socket.assigns.world_session_id, id)
