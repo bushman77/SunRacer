@@ -15,20 +15,24 @@ defmodule Sunracer.Quest.Station do
   @context_seconds 300
   @mutation_kinds [:accept, :dialogue, :fee_confirmed, :turn_in]
 
-  def enabled? do
-    Application.get_env(:sunracer, :scripted_quests_enabled, false) == true and
-      is_map(Catalog.snapshot())
+  def enabled?, do: is_map(active_catalog())
+
+  defp active_catalog do
+    if Application.get_env(:sunracer, :scripted_quests_enabled, false) == true,
+      do: Catalog.snapshot()
   end
 
   @doc "Content-driven dispatch hint only; actual contact and eligibility are checked again."
   def scripted_topic?(topic) when is_binary(topic) do
-    enabled?() and Map.has_key?(Catalog.snapshot().topics, topic)
+    case active_catalog() do
+      %{topics: topics} -> Map.has_key?(topics, topic)
+      _ -> false
+    end
   end
 
   @doc "Append eligible choices to an already validated ordinary conversation."
   def attach_topics(%{topics: topics} = reply, pilot_id, topic \\ nil) do
-    if enabled?() do
-      catalog = Catalog.snapshot()
+    if catalog = active_catalog() do
       entries = entries(catalog, pilot_id, nil, &mission_contact?(&1, reply))
 
       options =
@@ -57,7 +61,7 @@ defmodule Sunracer.Quest.Station do
 
   @doc "Read-only HUD projection; absent/ineligible scripted assignments leave the legacy HUD intact."
   def story_snapshot(pilot_id) do
-    if enabled?(), do: project_story(Catalog.snapshot(), pilot_id, nil)
+    if catalog = active_catalog(), do: project_story(catalog, pilot_id, nil)
   end
 
   # Prefer an active assignment, then an eligible offer, then a completed
@@ -137,10 +141,10 @@ defmodule Sunracer.Quest.Station do
 
   @doc "Only invoked by the authenticated world channel with its own previous context."
   def talk(session_id, pilot_id, npc, topic, previous) do
-    if enabled?() do
+    if catalog = active_catalog() do
       with {:ok, %{player_id: ^pilot_id}} <- SessionManager.fetch(SessionManager, session_id),
            {:ok, reply} <- Simulation.station_talk(session_id, npc, "greeting") do
-        handle(Catalog.snapshot(), session_id, pilot_id, reply, topic, previous)
+        handle(catalog, session_id, pilot_id, reply, topic, previous)
       else
         :error -> {:error, :session_not_found}
         {:ok, _} -> {:error, :session_mismatch}
@@ -193,8 +197,10 @@ defmodule Sunracer.Quest.Station do
     end
   end
 
-  defp resolve(catalog, state, reply, facts, previous, session_id, pilot_id, topic) do
-    current = previous_contact(previous, session_id, pilot_id, mission, reply)
+  defp resolve(catalog, mission, state, reply, facts, previous, session_id, pilot_id, topic) do
+    binding = context_binding(previous, session_id, pilot_id, mission, reply)
+    now = System.monotonic_time(:second)
+    current = live_contact(binding, now)
 
     case Dialogue.resolve(mission, state, catalog.registry, reply, facts, current, topic) do
       {:error, :invalid_station_topic} = error ->
@@ -214,10 +220,11 @@ defmodule Sunracer.Quest.Station do
         if expected && current != expected &&
              match?({:ok, _}, Dialogue.resolve(mission, state, catalog.registry, reply, facts, expected, topic)) do
           {kind, _} = expected
-          expired? = is_map(previous) and is_integer(Map.get(previous, :expires_at)) and
-            previous.expires_at <= System.monotonic_time(:second) and
-            previous_contact(Map.put(previous, :expires_at, System.monotonic_time(:second) + 10),
-              session_id, pilot_id, mission, reply) == expected
+          expired? =
+            case binding do
+              {^expected, expires_at} -> expires_at <= now
+              _ -> false
+            end
 
           reason =
             case {kind, expired?} do
@@ -274,7 +281,16 @@ defmodule Sunracer.Quest.Station do
 
   defp context_for(_, _, _, _, _), do: nil
 
-  defp previous_contact(
+  defp previous_contact(previous, session_id, pilot_id, mission, reply) do
+    previous
+    |> context_binding(session_id, pilot_id, mission, reply)
+    |> live_contact(System.monotonic_time(:second))
+  end
+
+  defp live_contact({contact, expires_at}, now) when expires_at > now, do: contact
+  defp live_contact(_, _), do: nil
+
+  defp context_binding(
          %{session_id: session_id, pilot_id: pilot_id, mission_id: id,
            revision: revision, kind: kind, contact: %{station: station, npc: npc} = contact,
            expires_at: expires_at},
@@ -282,10 +298,10 @@ defmodule Sunracer.Quest.Station do
          %{station_id: station, attendant_id: npc}
        )
        when kind in [:offer, :fee_preview] and is_integer(expires_at) do
-    if System.monotonic_time(:second) < expires_at, do: {kind, contact}, else: nil
+    {{kind, contact}, expires_at}
   end
 
-  defp previous_contact(_, _, _, _, _), do: nil
+  defp context_binding(_, _, _, _, _), do: nil
 
   defp contact(reply, topic),
     do: %{station: reply.station_id, npc: reply.attendant_id, topic: topic}
