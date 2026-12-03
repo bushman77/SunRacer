@@ -13,12 +13,12 @@ defmodule Core.Universe.SurfaceTransitTest do
     end
   end
 
-  test "only Earth has a planned route and it cannot be boarded" do
+  test "only Earth has a registered development route" do
     assert {:ok, %{body_id: "earth", station_id: "sol:base:earth",
-      destination_id: "sol:surface:earth:arrival_site", status: :uncommissioned}} =
+      destination_id: "sol:surface:earth:arrival_site", status: :development}} =
       SurfaceTransit.route_from("sol:base:earth")
 
-    assert {:error, :surface_service_uncommissioned} =
+    assert {:ok, %{status: :development}} =
       SurfaceTransit.boarding_route("sol:base:earth")
 
     for station <- ["sol:base:mercury", "sol:base:venus", "sol:base:uranus",
