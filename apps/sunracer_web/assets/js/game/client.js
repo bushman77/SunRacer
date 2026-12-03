@@ -2116,6 +2116,7 @@ class SpaceClient {
   setDocked(docked, stationId = null) {
     if (!docked) this.closeStationNpc({focus: false})
     const wasDocked = this.docked
+    const previousLocation = this.dockedStationId
     if (wasDocked && !docked) this.stationWalking?.release()
     this.docked = Boolean(docked)
     // Keep the last known berth if a snapshot omits it, so the panel never
@@ -2123,6 +2124,13 @@ class SpaceClient {
     this.dockedStationId = this.docked
       ? (stationId || this.dockedStationId)
       : null
+    if (this.docked && previousLocation !== this.dockedStationId) {
+      this.stationWalking?.release()
+      this.closeStationNpc({focus: false})
+      this.stationPilots = []
+      this.stationPilotRequest = null
+      this.lastStationPilotPoll = -Infinity
+    }
     if (this.docked) this.clientLedCamera.reset()
     if (!this.docked) {
       this.stationPosition = null
@@ -2167,6 +2175,7 @@ class SpaceClient {
         industrial_spine: "Industrial Corridor", operations_control: "Operations Control",
         cargo_control: "Cargo Control", processing_deck: "Processing Deck",
         transit_office: "Transit Office", shuttle_bay: "Shuttle Bay",
+        earth_surface: "Earth Surface — Arrival Site",
       }
       display.textContent = "Current area: " +
         (names[this.stationPosition?.room_id] || "Main Hangar")
@@ -2263,6 +2272,12 @@ class SpaceClient {
       repair ? {} : {attendant_id: id, topic}, 5000)
       .receive("ok", response => {
         if (this.channel !== channel) return
+        if (response.passenger_transferred === true) {
+          this.closeStationNpc({focus: false})
+          this.setCombatMessage(response.station_id === "sol:surface:earth:arrival_site" ?
+            "EARTH · SURFACE ARRIVAL" : "EARTH FORWARD BASE · RETURNED")
+          return
+        }
         // The service can complete even if the player closes the dialogue.
         if (repair && this.docked) this.applyShipConditionHud(response.repair)
         if (!this.stationNpcDialogOpen || seq !== this.stationNpcRequestSeq) return
@@ -2419,7 +2434,10 @@ class SpaceClient {
     const title = this.root.querySelector("#starbase-docked-title")
     if (title) title.textContent = (stationBanner(this.dockedStationId) || "STATION")
     const launch = this.root.querySelector("#starbase-launch")
-    if (launch) launch.textContent = stationLaunchLabel(this.dockedStationId)
+    if (launch) {
+      launch.textContent = stationLaunchLabel(this.dockedStationId)
+      launch.disabled = this.dockedStationId === "sol:surface:earth:arrival_site"
+    }
     const intro = this.root.querySelector("#starbase-docked-intro")
     if (intro) intro.textContent = stationArrivalGuidance(this.dockedStationId)
     const services = this.root.querySelector("#starbase-station-services")
@@ -2429,7 +2447,8 @@ class SpaceClient {
     const forward = this.root.querySelector("#starbase-forward-base-notice")
     if (forward) {
       forward.hidden = !this.docked ||
-        this.dockedStationId === "sol:starbase:green" || !name
+        this.dockedStationId === "sol:starbase:green" ||
+        this.dockedStationId === "sol:surface:earth:arrival_site" || !name
     }
   }
 
