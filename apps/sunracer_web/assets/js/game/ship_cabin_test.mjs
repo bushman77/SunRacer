@@ -23,3 +23,11 @@ test("walking uses local orientation, normalized diagonal speed and bounded cabi
   assert.equal(cabinRoom(0),"Crew quarters")
   assert.equal(cabinRoom(8),"Engineering")
 })
+
+test("cabin walking preserves vertical view without changing movement", () => {
+  const level = {x:0,z:0,yaw:0}
+  const pitched = {...level, pitch:0.8}
+  const axes = {forward:1,strafe:0,turn:0}
+  assert.deepEqual(advanceCabinPose(pitched,axes,.1),
+    {...advanceCabinPose(level,axes,.1),pitch:0.8})
+})
