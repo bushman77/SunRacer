@@ -1129,7 +1129,10 @@ export class StereoSpaceView {
         this.interiorStationId = stationId
         this.stationViewPose = null
         this.stationLastFrameAt = null
-        this.hangarScene.background.set(stationLayout(stationId) === "refinery" ? 0x151719 : 0x03140e)
+        const layout = stationLayout(stationId)
+        this.hangarScene.background.set(layout === "surface" ? 0x92c9ed :
+          layout === "refinery" ? 0x151719 : 0x03140e)
+        this.hangarScene.fog = layout === "surface" ? new THREE.Fog(0x92c9ed, 800, 2400) : null
       }
       // A docking event can precede its first map snapshot. Never populate a
       // new interior from the previous station\'s roster.
