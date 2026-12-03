@@ -4,6 +4,7 @@
 export const STATION_NAMES = {
   "sol:starbase:green": "Green Starbase",
   "sol:base:mercury": "Mercurial Forward Base",
+  "sol:base:earth": "Earth Forward Base",
 }
 
 const FORWARD_BASE = /^sol:base:[a-z0-9_-]+$/
@@ -54,6 +55,10 @@ export function stationArrivalGuidance(stationId) {
   if (stationId === "sol:starbase:green") {
     return "Your ship is secure. Walk to the small illuminated door at the " +
       "back of the hangar to enter the station."
+  }
+  if (stationId === "sol:base:earth") {
+    return "Your ship is secure. Visit the Earth Transit Desk in the hangar " +
+      "with E for surface taxi information. Boarding is not commissioned yet."
   }
   if (stationName(stationId)) {
     return "Your ship is secure. The hangar is open to walk, and station " +
