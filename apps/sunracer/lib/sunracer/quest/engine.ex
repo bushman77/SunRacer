@@ -3,7 +3,8 @@ defmodule Sunracer.Quest.Engine do
   Pure transitions over a validated mission and server-owned state.
 
   The caller supplies verified Event structs and fresh authoritative facts.
-  No IO, processes, account updates, or runtime authorization happens here.
+  No database or simulation I/O, account updates, or runtime authorization
+  happens here. Optional diagnostic logging does not affect transitions.
   A successful result is only a proposal until atomically persisted.
   """
 
@@ -89,7 +90,7 @@ defmodule Sunracer.Quest.Engine do
 
   # Observability only; no logging result participates in a domain decision.
   defp ignore(reason, event) do
-    if Application.get_env(:sunracer, :scripted_quests_enabled, false) == true do
+    if Sunracer.Quest.Station.enabled?() do
       metadata = if is_struct(event, Event),
         do: [pilot_id: event.pilot_id, mission_id: event.mission_id, event_kind: event.kind],
         else: []
