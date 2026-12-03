@@ -3,6 +3,8 @@
 **Revision:** 0.1 · 2026-12-03  
 **Status:** Owner requires a genuinely massive Earth and surface access from the Earth Forward Refinery. Planet-wide addressing, a planned port anchor and the passenger checkpoint contract are implemented in Core. Terrain generation, persistence writer, simulation and passenger boarding are not yet live.
 
+> **Later implementation update — 2026-12-03:** The first development shuttle is implemented in code: direct free outbound/return transfer, one active playable avatar, separate versioned surface pose within the existing berth checkpoint, and a 16 km square flat outdoor arrival region with local tile pooling. No full spherical terrain streaming, transit phase/cinematic, new migration or production commissioning. The earlier plan below is retained as design context; the latest milestone supersedes statements that boarding is unavailable. See ROADMAP.md for remaining gates and limitations.
+
 Related: [Planetary transit](PLANETARY_TRANSIT.md) · [Forward refinery](FORWARD_REFINERY_BASE.md) · [Research and technology](RESEARCH_AND_TECHNOLOGY.md).
 
 ## 1. Scale is not loaded world size
