@@ -444,7 +444,9 @@ defmodule Core.World.MapServer do
                   _from, state) do
     with {:ok, %{status: :alive} = ship} <- parked_station_ship(state, session_id, entity_id),
          %{room_id: _} = pose <- Map.get(state.station_avatars, entity_id),
+         {:ok, _route} <- Core.Universe.SurfaceTransit.boarding_route(ship.docked_station_id),
          location <- Core.World.EarthArrival.location(ship.docked_station_id, pose),
+         true <- StationInterior.valid_pose?(pose, location),
          {:ok, _} <- StationAttendants.talk(location, pose, ship, attendant_id, "greeting"),
          {:ok, destination} <- Core.World.EarthArrival.destination(location, attendant_id, topic) do
       updated = %{state |
