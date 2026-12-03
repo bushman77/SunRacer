@@ -1,3 +1,12 @@
+## 2026-12-02 — Quest engine 3B1 verification and 3B2 development station integration
+
+- Owner reports everything passes after the 3B1 quest suite (44 expected) and umbrella regression instructions. Exact counts and precommit output not supplied.
+- Added supervised Quest.Catalog: loads the reviewed mission and NPC registry once at application startup, validates all authored contacts against Core's actual roster, builds immutable routing snapshot, fails startup on invalid content.
+- Added Quest.Station: obtains authenticated session and fresh authoritative Core greeting; projects eligible authored dialogue, binds offer/fee preview to session, pilot, revision and exact contact for 60 seconds, generates server event IDs, and returns successful fee/reward messages only after transactional settlement. Existing channel consumes context before each dialogue; walking, closing, launch and dock clear it. A completed record is read-only. Closing or returning to greeting declines an offer/preview.
+- Wired ordinary World dialogue projection and authenticated WorldChannel following_money topics. Opt-in only for development startup with SUNRACER_SCRIPTED_QUESTS=1; production is disabled by runtime configuration. Existing story routing and NPC services remain intact. Registry starts even when the feature is off.
+- Seven new quest adapter tests exercise the reviewed definition, real Core roster replies and database settlement, both funding paths, context mismatch/expiry and wrong contact. One channel test rejects forged interactions from open space. Expected quest suite 51 tests plus one new channel test. New tests and compilation not executed here; no migration added or deployment made.
+- Deliberate integration decisions: a server-verified greeting is a point-in-time interaction fact, not a map lock held during database settlement. No database work runs inside the physics process. The client-facing response includes quest status and dialogue receipt text; the main story HUD/journal and positive end-to-end channel playthrough are not yet verified or integrated. Independent-connection concurrency and full account writer lock-order audit remain outstanding. Do not enable production until these gates and manual verification pass.
+
 ## 2026-12-02 — Quest engine 3A verification and 3B1 station dialogue groundwork
 
 - Owner reports everything passes after the requested milestone 3A migration/quest suite (38 expected) and umbrella regression run. Exact suite counts, migration output and precommit were not provided.
