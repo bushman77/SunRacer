@@ -1,3 +1,9 @@
+## 2026-12-02 — Quest engine 2B verification and 3A persistence design
+
+- Owner reports everything passes following the requested quest test suite (28 expected) and full umbrella regression run. Exact umbrella count and precommit status not supplied; no independent execution claimed.
+- Inspected existing Story progress/reward settlement, PlayerAccount and pure engine. Added docs/story/QUEST_PERSISTENCE.md: proposed personal mission instance table with stable pilot/mission identity, revision pinning and JSON state; reuse existing unique story reward receipts; preserve legacy prologue-first lock order, recheck authoritative facts under lock and commit state/credits/receipts together.
+- Next: migration generation with Mix, state codec/schema, transactional adapter and DB tests, then verified station integration. No gameplay code, migration, live data or deployment changed in this design step. Specific storage design pending review.
+
 ## 2026-12-02 — Quest engine milestone 2B (quest_engine only)
 
 - Added pure Sunracer.Quest.Engine, Event, State, Effect and Router modules. Router validates definitions and indexes targeted event bindings; personal state pins revision, scope and owner. Explicit acceptance requires completed unskipped prior chapter, flags and receipts. Parallel/ordered objectives, exact contact matching, read-only previews, event/objective replay rejection and once-only transition to completed.
