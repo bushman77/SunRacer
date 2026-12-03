@@ -1,3 +1,9 @@
+## 2026-12-03 — Earth industrial refinery interior (quest_engine)
+
+- Owner approved a distinct forward refinery base. [FORWARD_REFINERY_BASE.md](docs/story/FORWARD_REFINERY_BASE.md) revision 0.1 records the Earth-first room graph, dimensions and verification plan. Previous Earth berth regression passed per owner; owner observed shared Green Starbase geometry in-game.
+- Earth selects an independent server-side industrial layout and matching Three.js builder: hangar, corridor, operations, cargo, processing, transit office and shuttle bay. Preserved existing spawn and transit contact, isolated old incompatible saved interior poses to the default hangar spawn; docked ship, space collision, campaign, Mercury and Green Starbase unchanged. Industrial scenery only, no boarding or machinery simulation. Client scene switching clears previous geometry/camera state and filters foreign attendants.
+- Two additional Core tests and three JS tests authored, including layout parity and Earth dock/walk/launch integration. Tests not executed; Mix unavailable and full repo not mounted locally. Desktop playthrough required; SBS relay compatibility not verified. No migrations or deployment. Mercury migration and functional taxi remain separate next milestones.
+
 ## 2026-12-03 — Earth forward-base berth and taxi preparation (quest_engine)
 
 - Owner selected Earth rather than Mercury for the first passenger surface route. Opened Earth in the canonical dockable station list, preserving Mercury, all other closed berths, existing collision/damage, five-second hold and launch geometry. Reused existing interior geometry and added a local Earth Transit Desk at x=14, z=30 in the main hangar; enquiries only, no boarding/fees or starbase kiosk authority. Updated desktop station name and arrival guidance.
