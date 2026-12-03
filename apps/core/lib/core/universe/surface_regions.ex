@@ -13,7 +13,7 @@ defmodule Core.Universe.SurfaceRegions do
     # This does not claim an accurate real-world elevation or settlement.
     with {:ok, anchor} <- SurfaceCoordinates.from_lat_lon("earth", 45.0, -110.0) do
       {:ok, %{id: @earth_arrival, body_id: "earth", anchor: anchor,
-        status: :development_ready, terrain_revision: 1,
+        status: :development_ready, terrain_revision: 2,
         initial_content_radius_m: 8_000}}
     end
   end
