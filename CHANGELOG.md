@@ -1,3 +1,9 @@
+## 2026-12-03 — Earth forward-base berth and taxi preparation (quest_engine)
+
+- Owner selected Earth rather than Mercury for the first passenger surface route. Opened Earth in the canonical dockable station list, preserving Mercury, all other closed berths, existing collision/damage, five-second hold and launch geometry. Reused existing interior geometry and added a local Earth Transit Desk at x=14, z=30 in the main hangar; enquiries only, no boarding/fees or starbase kiosk authority. Updated desktop station name and arrival guidance.
+- Added Core.Universe.SurfaceTransit with solid-body capability and one planned, uncommissioned Earth route. It refuses boarding and does not activate a transfer. The endpoint is a proposed identifier, not a live map. Durable pilot location, passenger lifecycle, surface scene and actual return trip remain unimplemented.
+- Updated station catalog, attendant and client identity tests; added two route tests and one desk test. No migration, production deployment or manual gameplay verification. Elixir/Mix unavailable; tests and precommit not run. Owner should run umbrella and client tests and verify Earth docking, desk proximity, reconnect and launch. Search for further Earth-undockable assumptions in the full checkout if regression failures occur.
+
 ## 2026-12-03 — Planetary transit design
 
 - Added [PLANETARY_TRANSIT.md](docs/story/PLANETARY_TRANSIT.md) revision 0.1: forward mining base passenger taxis, physical body restrictions, durable pilot location separate from ship berth, recovery and return transit, preserved fatal personal-ship collisions and staged Mercury vertical slice.
