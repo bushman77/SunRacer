@@ -33,6 +33,23 @@ defmodule Core.World.EarthTerrainTest do
       assert EarthTerrain.height(x,z) == 0.0
     end
   end
+  test "authoritative terrain sampling rejects unsupported coordinates" do
+    half = EarthTerrain.coverage_half_m()
+
+    for {x, z} <- [{0, 0}, {half, half}, {-half, -half}] do
+      assert {:ok, height} = EarthTerrain.sample(x, z)
+      assert height == EarthTerrain.height(x, z)
+    end
+
+    for {x, z} <- [{half + 0.1, 0}, {0, -half - 0.1}, {nil, 0}] do
+      assert {:error, :terrain_unavailable} = EarthTerrain.sample(x, z)
+      refute EarthTerrain.walkable_step?(0, 0, x, z)
+    end
+
+    refute EarthTerrain.walkable_step?(half + 1, 0, half + 1, 0)
+    assert EarthTerrain.walkable_step?(half, 0, half, 0)
+  end
+
   test "signed DEM grid uses the same triangular interpolation, including its boundaries" do
     samples = for j <- 0..322, i <- 0..322, into: <<>> do
       <<(i + 2*j - 483)::little-signed-integer-size(16)>>

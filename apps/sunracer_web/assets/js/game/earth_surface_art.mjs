@@ -1,9 +1,9 @@
 // Procedural Earth development terrain. Bounded local tile pool, with
 // vertices and ground sampling matching the authoritative Core height field.
-import {GRID_STEP, terrainVertex, terrainHeight} from "./earth_terrain.mjs"
+import {GRID_STEP, terrainVertex, terrainHeight, TERRAIN_COVERAGE_HALF_M} from "./earth_terrain.mjs"
 import {DEM_SHA256} from "./earth_dem_data.mjs"
 export const SURFACE_ID = "sol:surface:earth:arrival_site"
-export const SURFACE_HALF_M = 8000
+export const SURFACE_HALF_M = TERRAIN_COVERAGE_HALF_M
 export const TILE_M = 500
 const GRID = SURFACE_HALF_M * 2 / TILE_M
 const RING = 3

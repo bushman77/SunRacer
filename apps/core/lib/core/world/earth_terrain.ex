@@ -7,9 +7,22 @@ defmodule Core.World.EarthTerrain do
   """
   @step 10
   @max_grade 0.8
+  @coverage_half_m 8_000
   def grid_step, do: @step
 
   def data_id, do: Core.World.EarthDem.id()
+  def coverage_half_m, do: @coverage_half_m
+
+  @doc "Local playable coverage; the DEM halo is reserved for mesh sampling."
+  def covered?(x, z) when is_number(x) and is_number(z),
+    do: abs(x) <= @coverage_half_m and abs(z) <= @coverage_half_m
+
+  def covered?(_, _), do: false
+
+  @doc "Authoritative local ground sample; outside coverage is not elevation."
+  def sample(x, z) do
+    if covered?(x, z), do: {:ok, height(x, z)}, else: {:error, :terrain_unavailable}
+  end
 
   def vertex(x, z) do
     case Core.World.EarthDem.sample(x, z) do
@@ -52,7 +65,12 @@ defmodule Core.World.EarthTerrain do
 
   @doc "Ground movement cannot climb or descend overly steep grades."
   def walkable_step?(x, z, next_x, next_z) do
-    distance = :math.sqrt(:math.pow(next_x - x, 2) + :math.pow(next_z - z, 2))
-    distance == 0.0 or abs(height(next_x, next_z) - height(x, z)) <= @max_grade * distance
+    with {:ok, from_height} <- sample(x, z),
+         {:ok, to_height} <- sample(next_x, next_z) do
+      distance = :math.sqrt(:math.pow(next_x - x, 2) + :math.pow(next_z - z, 2))
+      distance == 0.0 or abs(to_height - from_height) <= @max_grade * distance
+    else
+      _ -> false
+    end
   end
 end

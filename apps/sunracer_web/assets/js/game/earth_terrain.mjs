@@ -19,6 +19,15 @@ export function terrainCompatible(pose) {
   return pose?.room_id !== "earth_surface" ||
     (pose.terrain_data_id || "procedural-v2") === TERRAIN_DATA_ID
 }
+// Playable local coverage is separate from the DEM sampling halo.
+export const TERRAIN_COVERAGE_HALF_M = 8000
+export function terrainCovered(x,z) {
+  return Number.isFinite(x) && Number.isFinite(z) &&
+    Math.abs(x) <= TERRAIN_COVERAGE_HALF_M && Math.abs(z) <= TERRAIN_COVERAGE_HALF_M
+}
+export function terrainSample(x,z) {
+  return terrainCovered(x,z) ? terrainHeight(x,z) : null
+}
 export const GRID_STEP = 10
 export function terrainVertex(x,z) {
   if (!dem) return proceduralVertex(x,z)

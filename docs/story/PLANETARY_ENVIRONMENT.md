@@ -64,3 +64,8 @@ Core tests: existing station and orbital collision regressions; blocked trunk/bo
 Run focused Core and JS suites and the repository's `mix precommit` before declaring a runtime milestone complete; update ROADMAP.md, CHANGELOG.md and architecture notes at each milestone with actual results and limitations.
 
 Design-only review: remote source inspected; local changes, actual global traversal, tests and manual playthrough not verified. No runtime edits, schema changes, downloads, dependencies or deployment in this document commit.
+
+## 2026-12-03 — Explicit local terrain coverage (planetary-environment)
+
+- Owner's local grep confirmed the original 16 km footprint and local tile renderer. Added explicit EarthTerrain.sample/2 and mirrored terrainSample client contract; unsupported locations return terrain_unavailable (Core) or null (JS). Earth walking now checks both endpoints before grade evaluation; room and render extent derive from each side's local coverage constant. Retained the DEM interpolation halo and existing raw interpolation semantics for mesh normals. This is a local safety prerequisite, not global elevation, new traversal, or object collision.
+- Added one Core and one JavaScript regression test for supported edges, unsupported coordinates, and zero-distance out-of-coverage walking. Tests and mix precommit not executed in the editing environment; owner verification pending. Generated DEM payloads and unrelated assets unchanged. Next: canonical-address global provider and verified data coverage, then spatial obstacle collision.

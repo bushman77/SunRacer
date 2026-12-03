@@ -4,7 +4,7 @@ import {DEM_BASE64, DEM_SHA256, DEM_DATUM_M, DEM_ATTRIBUTION} from "./earth_dem_
 import test from "node:test"
 import assert from "node:assert/strict"
 import {surfaceTiles, terrainTileData, terrainTrees, TILE_M, SURFACE_HALF_M, SURFACE_ID} from "./earth_surface_art.mjs"
-import {terrainHeight, proceduralVertex, sampleDem, terrainCompatible, TERRAIN_DATA_ID, GRID_STEP} from "./earth_terrain.mjs"
+import {terrainHeight, proceduralVertex, sampleDem, terrainCompatible, TERRAIN_DATA_ID, GRID_STEP, terrainSample, terrainCovered} from "./earth_terrain.mjs"
 import {stationLayout} from "./forward_refinery_art.mjs"
 
 test("Earth surface has a bounded local terrain pool and a separate scene", () => {
@@ -90,5 +90,16 @@ test("generated client and Core payloads have byte-identical data and fingerprin
     assert.equal(createHash("sha256").update(data).digest("hex"),DEM_SHA256)
     assert.ok(Number.isFinite(DEM_DATUM_M))
     assert.match(DEM_ATTRIBUTION,/Copernicus WorldDEM-30/)
+  }
+})
+
+test("authoritative coverage contract distinguishes missing terrain from height", () => {
+  for (const [x,z] of [[0,0],[SURFACE_HALF_M,SURFACE_HALF_M],[-SURFACE_HALF_M,-SURFACE_HALF_M]]) {
+    assert.equal(terrainCovered(x,z),true)
+    assert.equal(terrainSample(x,z),terrainHeight(x,z))
+  }
+  for (const [x,z] of [[SURFACE_HALF_M+0.1,0],[0,-SURFACE_HALF_M-0.1],[NaN,0],[null,0]]) {
+    assert.equal(terrainCovered(x,z),false)
+    assert.equal(terrainSample(x,z),null)
   }
 })

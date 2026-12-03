@@ -16,7 +16,10 @@ defmodule Core.World.EarthArrival do
 
   def station_id, do: @station
   def region_id, do: @region
-  def rooms, do: [{"earth_surface", -8_000.0, 8_000.0, -8_000.0, 8_000.0}]
+  def rooms do
+    half = Core.World.EarthTerrain.coverage_half_m() * 1.0
+    [{"earth_surface", -half, half, -half, half}]
+  end
   def arrival, do: %{room_id: "earth_surface", x: 0.0, z: 8.0, yaw: 0.0}
   def orbital_return, do: %{room_id: "main_hangar", x: 10.0, z: 34.0, yaw: 0.0}
 
