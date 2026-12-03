@@ -80,6 +80,8 @@ While away, forbid launch, undock, flight inputs, ship travel, remote station tr
 
 ## 5. Surface simulation and scripting
 
+Earth now has a separate industrial refinery interior implementation awaiting playtest; see [FORWARD_REFINERY_BASE.md](FORWARD_REFINERY_BASE.md). The shuttle bay is scenery only and boarding remains closed. Mercury retains its legacy interior until reviewed.
+
 Use a reusable character controller for both station and surface walking. A first surface is a bounded terrain region with a protected landing pad/habitat, a departure terminal and one useful interaction. It can be independently supervised and share region definition, collision, avatar movement, server-verified proximity and entity scripting contracts with interiors. Client prediction is visual only; the server authorizes all interactions. Avoid increasing the entire orbital simulation tick rate to compensate for character latency.
 
 A confirmed transfer publishes trusted facts such as passenger_departed and surface_arrived after actual transition; mission, research and NPC script systems may subscribe to them. A proposed ticket is not arrival proof. Do not grant an objective merely because a client loaded the scene. NPCs may expose a taxi offer through the generic entity-driven scripting layer once implemented, but the transit service remains authoritative independently of quests. The initial terminal can use an explicitly authorized service without depending on a new campaign or generic scripting runtime.
