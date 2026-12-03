@@ -8,6 +8,7 @@ import {
 test("canonical identifiers map to pilot-facing station names", () => {
   assert.equal(stationName("sol:starbase:green"), "Green Starbase")
   assert.equal(stationName("sol:base:mercury"), "Mercurial Forward Base")
+  assert.equal(stationName("sol:base:earth"), "Earth Forward Base")
   // An undockable refinery has no station name of its own yet.
   assert.equal(stationName("sol:base:mars"), null)
   assert.equal(stationName("sol:refinery:mercury"), null)
@@ -19,6 +20,7 @@ test("canonical identifiers map to pilot-facing station names", () => {
 test("banners name known stations and fall back to the refinery wording", () => {
   assert.equal(stationBanner("sol:starbase:green"), "GREEN STARBASE")
   assert.equal(stationBanner("sol:base:mercury"), "MERCURIAL FORWARD BASE")
+  assert.equal(stationBanner("sol:base:earth"), "EARTH FORWARD BASE")
   assert.equal(stationBanner("sol:base:mars"), "REFINERY")
   assert.equal(stationBanner("sol:base:pluto"), "REFINERY")
   assert.equal(stationBanner("sol:refinery:mars"), null)
@@ -30,6 +32,7 @@ test("launch labels name the station being left", () => {
   assert.equal(stationLaunchLabel("sol:starbase:green"), "Launch from Green Starbase")
   assert.equal(stationLaunchLabel("sol:base:mercury"),
     "Launch from Mercurial Forward Base")
+  assert.equal(stationLaunchLabel("sol:base:earth"), "Launch from Earth Forward Base")
   assert.equal(stationLaunchLabel(null), "Launch from station")
 })
 
@@ -73,6 +76,8 @@ test("arrival guidance does not send a pilot to an unstaffed concourse", () => {
   const forward = stationArrivalGuidance("sol:base:mercury")
   assert.doesNotMatch(forward, /illuminated door/)
   assert.match(forward, /spoken to with E/)
+  assert.match(stationArrivalGuidance("sol:base:earth"), /Earth Transit Desk/)
+  assert.match(stationArrivalGuidance("sol:base:earth"), /Boarding is not commissioned yet/)
   // Nothing is promised about a station the client cannot name.
   assert.equal(stationArrivalGuidance("sol:base:mars"), "Your ship is secure.")
   assert.equal(stationArrivalGuidance(null), "Your ship is secure.")
