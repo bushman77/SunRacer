@@ -1,3 +1,10 @@
+## 2026-12-02 — Quest engine milestone 3A (quest_engine only)
+
+- Populated the owner-generated migration 20261203022850_create_quest_instances.exs; personal instance identity is unique by pilot/mission, revision pinned, active/completed status and scope constrained, account deletion cascades to owned instances.
+- Added Quest.Instance, Codec and Persistence: explicit JSON encoding and strict consistency checks, server-owned router index, prologue/prior/account/instance locking, authoritative prerequisite and balance reads, atomic state/debit/advance/reward settlement with existing Story.Reward receipts. An inconsistent receipt fails closed.
+- Ten SQL sandbox tests added for restoration, eligibility, fees (0/39/40/500 credits), duplicate payouts, pilot isolation, corrupt state and enclosing transaction rollback. Expected quest suite 38 tests; not compiled, migrated or run in editing environment. Independent-connection concurrency tests and other writer lock-order audit remain pending.
+- No legacy gameplay changes, live station integration, public event endpoint, production deployment or manual verification. Back up the local generated blank migration before pulling the committed populated version. Next: local migration and regression tests, then trusted station integration.
+
 ## 2026-12-02 — Quest engine 2B verification and 3A persistence design
 
 - Owner reports everything passes following the requested quest test suite (28 expected) and full umbrella regression run. Exact umbrella count and precommit status not supplied; no independent execution claimed.
