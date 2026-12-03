@@ -1,4 +1,5 @@
 import {terrainCompatible, DEM_DATUM_M, DEM_ATTRIBUTION} from "./earth_terrain.mjs"
+import {EarthTerrainPreview} from "./earth_terrain_preview.mjs"
 import {Socket, Presence} from "phoenix"
 import * as THREE from "three"
 import {SolarOrrery} from "./solar_orrery.mjs"
@@ -901,6 +902,7 @@ class SpaceClient {
   }
 
   joinSector(mapId, retry = 0) {
+    this.terrainPreview?.setAvailable(false)
     // Map identity comes from an authenticated region redirect/arrival event,
     // never from browser-provided world coordinates.
     if (!validOrbitalMapId(mapId)) {
@@ -2139,6 +2141,7 @@ class SpaceClient {
     }
     if (this.docked) this.clientLedCamera.reset()
     if (!this.docked) {
+      this.terrainPreview?.setAvailable(false)
       this.stationPosition = null
       this.stationPilots = []
       this.stationPilotRequest = null
@@ -2171,6 +2174,14 @@ class SpaceClient {
       avatar => entityKey(avatar.player_id) === this.selfId)
     this.stationPosition = this.docked && pose || null
     if (!terrainCompatible(this.stationPosition)) this.stationWalking?.release()
+    if (this.root.dataset.nativeClient === "true") {
+      const anchor = this.root.querySelector("#starbase-current-room")
+      if (anchor && !this.terrainPreview) {
+        this.terrainPreview = new EarthTerrainPreview(THREE, anchor, () => this.channel)
+      }
+      this.terrainPreview?.setAvailable(this.stationPosition?.room_id === "earth_surface" &&
+        this.channel?.state === "joined")
+    }
     const attribution = this.root.querySelector("#earth-terrain-attribution")
     if (attribution) {
       attribution.hidden = this.stationPosition?.room_id !== "earth_surface" || !DEM_ATTRIBUTION
