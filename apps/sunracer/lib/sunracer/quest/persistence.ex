@@ -9,7 +9,7 @@ defmodule Sunracer.Quest.Persistence do
 
   alias Sunracer.Accounts.PlayerAccount
   alias Sunracer.Quest.{Codec, Engine, Event, Instance, Router, State}
-  alias Sunracer.Repo
+  alias Sunracer.{Repo, Story}
   alias Sunracer.Story.{Progress, Prologue, Reward}
 
   def record(index, %Event{} = event) when is_map(index) do
@@ -67,13 +67,7 @@ defmodule Sunracer.Quest.Persistence do
       facts = %{
         pilot_id: pilot_id,
         credit_balance: account.credits,
-        prerequisite: %{
-          chapter: prior.chapter,
-          step: prior.step,
-          skipped: prior.skipped,
-          flags: prior.flags || %{},
-          receipts: prerequisite_receipts(pilot_id, mission.prerequisite.receipts)
-        }
+        prerequisite: prerequisite_facts(prior, pilot_id, mission.prerequisite)
       }
 
       with {:ok, ^mission, ^state} <- Router.route(index, event, %{State.key(state) => state}),
@@ -87,6 +81,27 @@ defmodule Sunracer.Quest.Persistence do
     else
       _ -> :ignored
     end
+  end
+
+  @doc "Read-only eligibility facts; settlement always recomputes them under the existing locks."
+  def prerequisite(mission, pilot_id) do
+    requirement = mission.prerequisite
+    prior = Repo.get_by(Progress, user_id: pilot_id, chapter: requirement.chapter)
+    prerequisite_facts(prior, pilot_id, requirement)
+  end
+
+  @doc "Read the actual immutable mission payout, not the authored gross amount."
+  def reward_receipt(mission, pilot_id),
+    do: Repo.get_by(Reward, user_id: pilot_id, reward_id: mission.id)
+
+  defp prerequisite_facts(nil, _pilot_id, _requirement), do: nil
+
+  defp prerequisite_facts(prior, pilot_id, requirement) do
+    public = Story.public(prior)
+
+    %{chapter: prior.chapter, complete: public.chapter == prior.chapter and public.complete,
+      skipped: prior.skipped, flags: prior.flags || %{},
+      receipts: prerequisite_receipts(pilot_id, requirement.receipts)}
   end
 
   defp lock_progress(pilot_id, chapter) do
