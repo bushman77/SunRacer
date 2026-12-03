@@ -6,14 +6,11 @@ defmodule Sunracer.Quest.Station do
   no client-provided context, event identity, station or credits are accepted.
   """
 
-  import Ecto.Query
   require Logger
 
   alias Core.World, as: Simulation
   alias Core.World.SessionManager
   alias Sunracer.Quest.{Catalog, Dialogue, Engine, Event, Persistence, Presentation, State}
-  alias Sunracer.Repo
-  alias Sunracer.Story.{Progress, Reward}
 
   @context_seconds 300
   @mutation_kinds [:accept, :dialogue, :fee_confirmed, :turn_in]
@@ -61,7 +58,7 @@ defmodule Sunracer.Quest.Station do
       with {:ok, state} <- Persistence.load(catalog.mission, pilot_id),
            true <- visible?(catalog.mission, state, facts(catalog.mission, pilot_id, state)) do
         receipt = if state.status == :completed,
-          do: Repo.get_by(Reward, user_id: pilot_id, reward_id: catalog.mission.id)
+          do: Persistence.reward_receipt(catalog.mission, pilot_id)
 
         if state.status != :completed or receipt do
           Presentation.story(catalog.mission, state, catalog.registry, receipt)
@@ -218,24 +215,8 @@ defmodule Sunracer.Quest.Station do
 
   defp execute(_catalog, _pilot_id, _reply, state, _option), do: {:ok, state, []}
 
-  defp facts(mission, pilot_id, %State{status: :available}) do
-    requirement = mission.prerequisite
-    prior = Repo.get_by(Progress, user_id: pilot_id, chapter: requirement.chapter)
-
-    prerequisite =
-      if prior do
-        ids = requirement.receipts
-
-        receipts =
-          Repo.all(from r in Reward,
-            where: r.user_id == ^pilot_id and r.reward_id in ^ids, select: r.reward_id)
-
-        %{chapter: prior.chapter, step: prior.step, skipped: prior.skipped,
-          flags: prior.flags || %{}, receipts: receipts}
-      end
-
-    %{pilot_id: pilot_id, prerequisite: prerequisite}
-  end
+  defp facts(mission, pilot_id, %State{status: :available}),
+    do: %{pilot_id: pilot_id, prerequisite: Persistence.prerequisite(mission, pilot_id)}
 
   defp facts(_mission, pilot_id, _state), do: %{pilot_id: pilot_id}
 
