@@ -22,6 +22,7 @@ defmodule Sunracer.Application do
 
     children = [
       Sunracer.Repo,
+      Sunracer.Quest.Catalog,
       {DNSCluster, query: Application.get_env(:sunracer, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: Sunracer.PubSub},
       {Core.World.Supervisor, world_options}
