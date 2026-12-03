@@ -65,7 +65,7 @@ defmodule Sunracer.Quest.Dialogue do
   end
 
   defp debug(reason, mission, facts) do
-    if Application.get_env(:sunracer, :scripted_quests_enabled, false) == true do
+    if Sunracer.Quest.Station.enabled?() do
       pilot_id = if is_map(facts), do: Map.get(facts, :pilot_id)
       mission_id = if is_map(mission), do: Map.get(mission, :id)
       Logger.debug("Quest dialogue declined: #{reason}",
