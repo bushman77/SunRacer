@@ -1,3 +1,11 @@
+## 2026-12-02 — Quest engine milestone 2B (quest_engine only)
+
+- Added pure Sunracer.Quest.Engine, Event, State, Effect and Router modules. Router validates definitions and indexes targeted event bindings; personal state pins revision, scope and owner. Explicit acceptance requires completed unskipped prior chapter, flags and receipts. Parallel/ordered objectives, exact contact matching, read-only previews, event/objective replay rejection and once-only transition to completed.
+- Fee and reward intents implement the approved Account Holder economics: full 40-credit debit or advance, 300 gross, 40 advance offset only when needed. Effects are proposals, not executed transactions. Server adapters must provide verified events and locked facts, then atomically persist state/effects.
+- Twelve pure ExUnit tests added using the authored mission; expected quest suite 28 tests including the sixteen owner-reported passing tests. Not compiled or run here (Elixir/Mix unavailable); umbrella regression and precommit also pending. No gameplay/manual verification or deployment.
+- Decisions: explicit internal event envelope, once-only state identity excludes revision, system scope derived from chapter with optional station/global scope; only personal ownership and targeted interactions implemented. Global quest execution, durable deduplication, chapter sequencing, roster validation and world effects remain future work.
+- No changes to existing gameplay, database schemas, or follow_the_copy. Next: local test gate, then trusted station adapter and transactional persistence/reward settlement for The Account Holder.
+
 ## 2026-12-02 — Global quests and dynamic world events (quest_engine only)
 
 - Owner reports all sixteen quest engine tests pass after milestone 2A.
