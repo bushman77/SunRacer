@@ -124,7 +124,10 @@ defmodule Sunracer.PilotLocation do
         if Core.World.EarthArrival.surface?(berth, station_position) do
           case StationInterior.dump(station_position, Core.World.EarthArrival.region_id()) do
             nil -> location
-            room -> Map.put(location, "surface_room", room)
+            room -> location
+              |> Map.put("surface_region_id", Core.World.EarthArrival.region_id())
+              |> Map.put("surface_revision", 1)
+              |> Map.put("surface_room", room)
           end
         else
           case StationInterior.dump(station_position, berth) do
@@ -180,7 +183,8 @@ defmodule Sunracer.PilotLocation do
 
                 saved_room =
                   if berth == Core.World.EarthArrival.station_id() and
-                       Map.has_key?(position_data, "surface_room") do
+                       position_data["surface_region_id"] == Core.World.EarthArrival.region_id() and
+                       position_data["surface_revision"] == 1 do
                     StationInterior.from_saved(Map.get(position_data, "surface_room"),
                       Core.World.EarthArrival.region_id())
                   else
