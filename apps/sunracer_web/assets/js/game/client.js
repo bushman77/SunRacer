@@ -1,3 +1,4 @@
+import {terrainCompatible, DEM_DATUM_M, DEM_ATTRIBUTION} from "./earth_terrain.mjs"
 import {Socket, Presence} from "phoenix"
 import * as THREE from "three"
 import {SolarOrrery} from "./solar_orrery.mjs"
@@ -299,7 +300,8 @@ class SpaceClient {
     }).start()
     // Registered before flight handlers so docked WASD never controls the ship.
     this.stationWalking = new StationWalkingControls({
-      active: () => (this.docked || Boolean(this.shipWalkPose && this.canWalkShip())) && !this.navComputer?.isOpen &&
+      active: () => (this.docked || Boolean(this.shipWalkPose && this.canWalkShip())) &&
+        terrainCompatible(this.stationPosition) && !this.navComputer?.isOpen &&
         !this.stationNpcDialogOpen && !this.dispatchOfferOpen &&
         !this.inventoryPanel?.opened && !this.globalChat?.editing &&
         this.channel?.state === "joined",
@@ -2168,6 +2170,12 @@ class SpaceClient {
     const pose = map.station_avatars?.find(
       avatar => entityKey(avatar.player_id) === this.selfId)
     this.stationPosition = this.docked && pose || null
+    if (!terrainCompatible(this.stationPosition)) this.stationWalking?.release()
+    const attribution = this.root.querySelector("#earth-terrain-attribution")
+    if (attribution) {
+      attribution.hidden = this.stationPosition?.room_id !== "earth_surface" || !DEM_ATTRIBUTION
+      attribution.textContent = DEM_ATTRIBUTION || ""
+    }
     const display = this.root.querySelector("#starbase-current-room")
     if (display) {
       const names = {
@@ -2184,7 +2192,10 @@ class SpaceClient {
       display.textContent = "Current area: " +
         (names[this.stationPosition?.room_id] || "Main Hangar")
       if (Number.isFinite(this.stationPosition?.elevation_m)) {
-        display.textContent += " · Elevation " + this.stationPosition.elevation_m.toFixed(0) + " m (local)"
+        const offset = terrainCompatible(this.stationPosition) && Number.isFinite(DEM_DATUM_M) ? DEM_DATUM_M : 0
+        display.textContent += " · Elevation " + (this.stationPosition.elevation_m + offset).toFixed(0) +
+          (offset ? " m (EGM2008, graded)" : " m (local)")
+        if (!terrainCompatible(this.stationPosition)) display.textContent += " · TERRAIN MISMATCH — rebuild client and server"
       }
     }
     if (this.stationNpcDialogOpen &&
