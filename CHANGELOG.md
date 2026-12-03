@@ -1,3 +1,8 @@
+## 2026-12-03 — Research and technology design
+
+- Added [RESEARCH_AND_TECHNOLOGY.md](docs/story/RESEARCH_AND_TECHNOLOGY.md) revision 0.1: evidence-led research progression, technology dependencies, independent research/fabrication/operation rights, planetary landing and construction constraints, facility capabilities, declarative authoring, persistent settlement and staged surface/base integration.
+- Design-only milestone on quest_engine. No implemented gameplay, new tests, migrations or deployment. Existing lore and campaign order unchanged; balance, licensing, first landing region and implementation order beyond existing gates remain subject to review. No runtime tests or manual verification performed; Mix unavailable in editing environment.
+
 ## 2026-12-02 — External quest-engine review corrections (quest_engine only)
 
 - Baseline owner verification before this review: Core 377, Sunracer 165, SunracerWeb 121, JavaScript 627; all 1,290 passed, with completed Account Holder HUD, both checks, 300-credit receipt, updated Juno greeting and footer shown in the desktop client.
