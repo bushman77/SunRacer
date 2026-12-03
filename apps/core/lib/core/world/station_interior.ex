@@ -1,6 +1,6 @@
 defmodule Core.World.StationInterior do
   @moduledoc """
-  Server-authoritative room topology for SunRacer's first starbase.
+  Server-authoritative room topology for station interiors.
 
   Positions are shared Three.js X/Z coordinates. A pilot must enter through
   physically connected door openings; the client submits only movement axes.
@@ -34,39 +34,63 @@ defmodule Core.World.StationInterior do
     {"communications", 11.0, 21.0, -189.0, -181.0}
   ]
 
-  @doc "Initial first-person position, facing the small hangar services door."
+  # Earth commissions the industrial archetype first. The arrival pose and
+  # transit contact are unchanged; Mercury retains its tested quest layout.
+  @refinery_rooms [
+    {"main_hangar", -25.0, 25.0, -35.0, 60.0},
+    {"industrial_spine", -8.0, 8.0, -101.0, -35.0},
+    {"operations_control", -36.0, -10.0, -65.0, -40.0},
+    {"cargo_control", 10.0, 36.0, -65.0, -40.0},
+    {"processing_deck", -36.0, -10.0, -96.0, -71.0},
+    {"transit_office", 10.0, 36.0, -96.0, -71.0},
+    {"shuttle_bay", -22.0, 22.0, -126.0, -103.0},
+    {"operations_control", -10.5, -7.5, -57.0, -47.0},
+    {"cargo_control", 7.5, 10.5, -57.0, -47.0},
+    {"processing_deck", -10.5, -7.5, -89.0, -79.0},
+    {"transit_office", 7.5, 10.5, -89.0, -79.0},
+    {"shuttle_bay", -6.0, 6.0, -104.0, -100.0}
+  ]
+
+  @doc "Station-owned layout selection; legacy layouts remain unchanged."
+  def rooms("sol:base:earth"), do: @refinery_rooms
+  def rooms(_), do: @rooms
+
+  @doc "Initial first-person position, shared by both interior archetypes."
   def initial, do: %{room_id: @entry_room, x: 0.0, z: 43.0, yaw: 0.0}
 
   @doc "The room label must agree with authoritative walkable geometry."
-  def valid_pose?(%{room_id: name, x: x, z: z, yaw: yaw})
+  def valid_pose?(pose, station_id \\ nil)
+  def valid_pose?(%{room_id: name, x: x, z: z, yaw: yaw}, station_id)
       when is_binary(name) and is_number(x) and is_number(z) and
            is_number(yaw) do
     finite?(x) and finite?(z) and finite?(yaw) and
-      abs(yaw) <= 2 * @pi and room_at(x, z) == name
+      abs(yaw) <= 2 * @pi and room_at(x, z, station_id) == name
   end
-  def valid_pose?(_), do: false
+  def valid_pose?(_, _), do: false
 
-  def from_saved(%{"room_id" => name, "x" => x, "z" => z, "yaw" => yaw}) do
+  def from_saved(saved, station_id \\ nil)
+  def from_saved(%{"room_id" => name, "x" => x, "z" => z, "yaw" => yaw}, station_id) do
     pose = %{room_id: name, x: x, z: z, yaw: yaw}
-    if valid_pose?(pose), do: {:ok, pose}, else: :error
+    if valid_pose?(pose, station_id), do: {:ok, pose}, else: :error
   end
-  def from_saved(_), do: :error
+  def from_saved(_, _), do: :error
 
-  def dump(pose) do
-    if valid_pose?(pose) do
+  def dump(pose, station_id \\ nil) do
+    if valid_pose?(pose, station_id) do
       %{"room_id" => pose.room_id, "x" => pose.x, "z" => pose.z, "yaw" => pose.yaw}
     end
   end
 
   @doc "Resolve a coordinate to one recognized station room or reject it."
-  def room_at(x, z) when is_number(x) and is_number(z) do
+  def room_at(x, z, station_id \\ nil)
+  def room_at(x, z, station_id) when is_number(x) and is_number(z) do
     if finite?(x) and finite?(z) do
-      Enum.find_value(@rooms, fn {id, min_x, max_x, min_z, max_z} ->
+      Enum.find_value(rooms(station_id), fn {id, min_x, max_x, min_z, max_z} ->
         if x >= min_x and x <= max_x and z >= min_z and z <= max_z, do: id
       end)
     end
   end
-  def room_at(_, _), do: nil
+  def room_at(_, _, _), do: nil
 
   def controls(%{"forward" => forward, "strafe" => strafe, "turn" => turn})
       when is_number(forward) and is_number(strafe) and is_number(turn) do
@@ -96,7 +120,7 @@ defmodule Core.World.StationInterior do
   Move with swept substeps and axis sliding so even a long tick cannot cross
   an interior wall or enter a locked service area through its side.
   """
-  def step(pose, input, elapsed) when is_number(elapsed) and elapsed > 0 do
+  def step(pose, input, elapsed, station_id \\ nil) when is_number(elapsed) and elapsed > 0 do
     dt = min(elapsed, 0.2)
     yaw = wrap(pose.yaw + input.turn * @turn_speed * dt)
     magnitude = max(1.0, :math.sqrt(input.forward * input.forward +
@@ -112,13 +136,13 @@ defmodule Core.World.StationInterior do
     {x, z} =
       Enum.reduce(1..count, {pose.x, pose.z}, fn _, {x, z} ->
         next_x = x + dx / count
-        x = if room_at(next_x, z), do: next_x, else: x
+        x = if room_at(next_x, z, station_id), do: next_x, else: x
         next_z = z + dz / count
-        z = if room_at(x, next_z), do: next_z, else: z
+        z = if room_at(x, next_z, station_id), do: next_z, else: z
         {x, z}
       end)
 
-    %{pose | x: x, z: z, yaw: yaw, room_id: room_at(x, z) || pose.room_id}
+    %{pose | x: x, z: z, yaw: yaw, room_id: room_at(x, z, station_id) || pose.room_id}
   end
 
   defp wrap(value), do: :math.atan2(:math.sin(value), :math.cos(value))
