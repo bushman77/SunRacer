@@ -2,19 +2,20 @@
 // vertices and ground sampling matching the authoritative Core height field.
 import {GRID_STEP, terrainVertex, terrainHeight, TERRAIN_COVERAGE_HALF_M} from "./earth_terrain.mjs"
 import {DEM_SHA256} from "./earth_dem_data.mjs"
+import {surfaceViewSpec} from "./surface_view_distance.mjs"
 export const SURFACE_ID = "sol:surface:earth:arrival_site"
 export const SURFACE_HALF_M = TERRAIN_COVERAGE_HALF_M
 export const TILE_M = 500
 const GRID = SURFACE_HALF_M * 2 / TILE_M
 const RING = 3
 
-export function surfaceTiles(x, z) {
-  if (!Number.isFinite(x) || !Number.isFinite(z)) return []
+export function surfaceTiles(x, z, ring = RING) {
+  if (!Number.isFinite(x) || !Number.isFinite(z) || !Number.isInteger(ring) || ring < 3 || ring > 8) return []
   const cell = value => Math.max(0, Math.min(GRID - 1,
     Math.floor((value + SURFACE_HALF_M) / TILE_M)))
   const cx = cell(x), cz = cell(z), tiles = []
-  for (let j = Math.max(0, cz - RING); j <= Math.min(GRID - 1, cz + RING); j++) {
-    for (let i = Math.max(0, cx - RING); i <= Math.min(GRID - 1, cx + RING); i++) {
+  for (let j = Math.max(0, cz - ring); j <= Math.min(GRID - 1, cz + ring); j++) {
+    for (let i = Math.max(0, cx - ring); i <= Math.min(GRID - 1, cx + ring); i++) {
       tiles.push({i, j, x: -SURFACE_HALF_M + (i + .5) * TILE_M,
         z: -SURFACE_HALF_M + (j + .5) * TILE_M})
     }
@@ -97,14 +98,16 @@ export function buildEarthSurface(interior) {
   const steel = material(0x455a65)
   const blue = material(0x357ea5)
   const ground = -4.75
-  const pool = Array.from({length:49},()=>{
+  const pool = []
+  const addSlot = () => {
     const geometry = new T.BufferGeometry()
-    interior.geometries.push(geometry)
     const mesh = new T.Mesh(geometry,terrainMaterial)
     mesh.visible = false
     group.add(mesh)
-    return {mesh,key:null}
-  })
+    const slot = {mesh,key:null}
+    pool.push(slot)
+    return slot
+  }
   const trunkMaterial = material(0x69533c)
   const pineMaterial = material(0x315c31)
   const trunkGeometry = new T.CylinderGeometry(.13,.22,1,5)
@@ -121,7 +124,11 @@ export function buildEarthSurface(interior) {
   }
   const transform = new T.Object3D()
   // Instance buffers need explicit disposal in addition to geometry/materials.
-  interior.disposeSurface = () => {trunks.dispose();crowns.dispose()}
+  interior.disposeSurface = () => {
+    trunks.dispose();crowns.dispose()
+    for (const slot of pool) slot.mesh.geometry.dispose()
+    pool.length = 0
+  }
   const box = (w,h,d,m,x,y,z) => {
     const g = new T.BoxGeometry(w,h,d)
     const mesh = new T.Mesh(g,m)
@@ -163,9 +170,14 @@ export function buildEarthSurface(interior) {
     interior.scene.add(light); interior.lights.push(light)
   }
   let previous = null
+  let ring = 3
+  interior.setSurfaceViewDistance = value => {
+    ring = surfaceViewSpec(value, interior.lowPower).ring
+  }
   interior.updateSurface = pose => {
-    const tiles = surfaceTiles(pose?.x ?? 0, pose?.z ?? 0)
-    const key = tiles.map(t=>t.i+":"+t.j).join(",")
+    const x = pose?.x ?? 0, z = pose?.z ?? 0
+    const tiles = surfaceTiles(x,z,ring)
+    const key = ring+":"+tiles.map(t=>t.i+":"+t.j).join(",")
     if (key === previous) return
     previous = key
     const wanted = new Set(tiles.map(t=>t.i+":"+t.j))
@@ -175,7 +187,7 @@ export function buildEarthSurface(interior) {
     for(const tile of tiles){
       const id=tile.i+":"+tile.j
       if(pool.some(slot=>slot.key===id))continue
-      const slot=pool.find(slot=>slot.key===null)
+      const slot=pool.find(slot=>slot.key===null) || addSlot()
       const data=terrainTileData(tile)
       const geometry=slot.mesh.geometry
       // Keep a fixed allocation per mesh; update existing buffers on reuse.
@@ -190,8 +202,18 @@ export function buildEarthSurface(interior) {
       slot.mesh.position.set(tile.x,ground,tile.z)
       slot.mesh.visible=true
     }
+    // Release unused GPU buffers when the view distance is reduced or the
+    // pilot approaches the edge of the verified local terrain.
+    for(let i=pool.length-1;i>=0;i--){
+      const slot=pool[i]
+      if(slot.key!==null)continue
+      group.remove(slot.mesh)
+      slot.mesh.geometry.dispose()
+      pool.splice(i,1)
+    }
     let count=0
-    for(const tile of tiles)for(const tree of terrainTrees(tile)){
+    // Preserve the existing nearby vegetation budget, independent of terrain range.
+    for(const tile of surfaceTiles(x,z))for(const tree of terrainTrees(tile)){
       if(interior.lowPower && count>=1000)break
       const {x,z,h,size,yaw}=tree
       transform.rotation.set(0,yaw,0)

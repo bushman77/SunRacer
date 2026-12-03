@@ -1,3 +1,9 @@
+## 2026-12-03 — Adjustable local planetary surface view distance
+
+- Owner reported insufficient forward visibility on Earth. Existing surface fog was opaque at 1,450 m, camera far at 3,000, and tile pool radius three 500 m cells. Added native Earth arrival Surface view distance preference (Short 1.5 km, Medium 2.5 km default, Long 4 km), synchronized camera far/fog/ring, device-local persistence and low-power short fallback. Restore orbital/interior far 3,000 and preserve near 0.1; no server authority, terrain source, travel boundary, or orbital rendering changes.
+- On-demand same-resolution terrain pool capped at 49/121/289 tiles, disposes unused geometry when range shrinks or local coverage ends. Nearby vegetation budget remains 49 tiles; distant terrain is ground only. Longer range can increase GPU/CPU load; no mixed LOD or global terrain integration. Existing 16 km square verified coverage still limits scenery near edges. No new assets or dependencies.
+- Three Node tests authored for presets/coverage, preferences and clip restoration. No test suite or Mix precommit executed here; live native desktop/SBS performance and visuals require manual verification.
+
 ## 2026-12-03 — Planet-specific research expansion (planetary-environment)
 
 - Owner requested expanding the existing research specification with independent Mercury, Mars and Venus technology and manufactured equipment requirements, treacherous expedition hazards and reusable expansion technologies. [Research and technology](docs/story/RESEARCH_AND_TECHNOLOGY.md) revision 0.2 preserves the original ten foundation nodes and adds 78 proposed dependency nodes (88 total), covering shared planetary engineering, mobility, rescue, solid bodies, remote giant-planet operations, industry, habitats, medicine, agriculture and defense.

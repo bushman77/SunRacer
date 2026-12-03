@@ -1,5 +1,6 @@
 import {terrainCompatible, DEM_DATUM_M, DEM_ATTRIBUTION} from "./earth_terrain.mjs"
 import {EarthTerrainPreview} from "./earth_terrain_preview.mjs"
+import {SURFACE_VIEW_OPTIONS, readSurfaceView, saveSurfaceView} from "./surface_view_distance.mjs"
 import {Socket, Presence} from "phoenix"
 import * as THREE from "three"
 import {SolarOrrery} from "./solar_orrery.mjs"
@@ -175,6 +176,7 @@ class SpaceClient {
         ? window.__TAURI__?.core?.invoke : null,
     })
     this.docked = false
+    this.surfaceViewDistance = readSurfaceView(localStorage)
     // Canonical identifier of the station this pilot is moored at, and of
     // the one an automatic docking hold is counting down for. Both come
     // from the server; neither is ever derived from a position.
@@ -903,6 +905,7 @@ class SpaceClient {
 
   joinSector(mapId, retry = 0) {
     this.terrainPreview?.setAvailable(false)
+    if (this.surfaceViewControl) this.surfaceViewControl.hidden = true
     // Map identity comes from an authenticated region redirect/arrival event,
     // never from browser-provided world coordinates.
     if (!validOrbitalMapId(mapId)) {
@@ -2142,6 +2145,7 @@ class SpaceClient {
     if (this.docked) this.clientLedCamera.reset()
     if (!this.docked) {
       this.terrainPreview?.setAvailable(false)
+      if (this.surfaceViewControl) this.surfaceViewControl.hidden = true
       this.stationPosition = null
       this.stationPilots = []
       this.stationPilotRequest = null
@@ -2179,8 +2183,30 @@ class SpaceClient {
       if (anchor && !this.terrainPreview) {
         this.terrainPreview = new EarthTerrainPreview(THREE, anchor, () => this.channel)
       }
-      this.terrainPreview?.setAvailable(this.stationPosition?.room_id === "earth_surface" &&
-        this.channel?.state === "joined")
+      const onSurface = this.stationPosition?.room_id === "earth_surface" &&
+        this.channel?.state === "joined"
+      this.terrainPreview?.setAvailable(onSurface)
+      if (anchor && !this.surfaceViewControl) {
+        const control = document.createElement("label")
+        control.className = "mt-2 text-xs text-emerald-200"
+        control.textContent = "Surface view distance "
+        const select = document.createElement("select")
+        select.className = "rounded border border-emerald-700 bg-slate-900 px-2 py-1 text-xs"
+        for (const spec of SURFACE_VIEW_OPTIONS) {
+          const option = document.createElement("option")
+          option.value = spec.id
+          option.textContent = spec.label
+          select.append(option)
+        }
+        select.value = this.surfaceViewDistance
+        select.addEventListener("change", () => {
+          this.surfaceViewDistance = saveSurfaceView(localStorage, select.value)
+        })
+        control.append(select)
+        anchor.after(control)
+        this.surfaceViewControl = control
+      }
+      if (this.surfaceViewControl) this.surfaceViewControl.hidden = !onSurface
     }
     const attribution = this.root.querySelector("#earth-terrain-attribution")
     if (attribution) {

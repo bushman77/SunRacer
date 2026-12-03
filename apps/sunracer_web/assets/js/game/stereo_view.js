@@ -1,4 +1,5 @@
 import {terrainHeight} from "./earth_terrain.mjs"
+import {surfaceViewSpec, applyViewFar} from "./surface_view_distance.mjs"
 import {alignRemotePlayerModel} from "./atlas_pilot_markers.mjs"
 import {createCabinScene} from "./ship_cabin.mjs"
 import * as THREE from "three"
@@ -1133,7 +1134,21 @@ export class StereoSpaceView {
         const layout = stationLayout(stationId)
         this.hangarScene.background.set(layout === "surface" ? 0x92c9ed :
           layout === "refinery" ? 0x151719 : 0x03140e)
-        this.hangarScene.fog = layout === "surface" ? new THREE.Fog(0x92c9ed, 950, 1450) : null
+        this.hangarScene.fog = null
+      }
+      const surface = stationLayout(stationId) === "surface"
+      if (surface) {
+        const spec = surfaceViewSpec(client.surfaceViewDistance, this.hangar.lowPower)
+        applyViewFar(this.camera, spec)
+        this.hangar.setSurfaceViewDistance?.(spec.id)
+        const fog = this.hangarScene.fog
+        if (fog) {
+          fog.near = spec.fogNear
+          fog.far = spec.fogFar
+        } else this.hangarScene.fog = new THREE.Fog(0x92c9ed, spec.fogNear, spec.fogFar)
+      } else {
+        applyViewFar(this.camera)
+        this.hangarScene.fog = null
       }
       // A docking event can precede its first map snapshot. Never populate a
       // new interior from the previous station\'s roster.
@@ -1173,6 +1188,7 @@ export class StereoSpaceView {
       this.camera.rotation.set(this.stationViewPose.pitch, -this.stationViewPose.yaw, 0, "YXZ")
       this.camera.updateMatrixWorld(true)
     } else {
+      applyViewFar(this.camera)
       this.hangar.remotePilots.dispose()
       this.stationViewPose = null
       this.stationLastFrameAt = null
