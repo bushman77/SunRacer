@@ -11,6 +11,10 @@ config :sunracer, :scripted_quests_enabled,
 # any compile-time configuration in here, as it won't be applied.
 # The block below contains prod specific runtime configuration.
 
+# Coarse global terrain is opt-in; an unset directory leaves delivery disabled.
+config :sunracer_web, :terrain_pack_directory,
+  if(config_env() != :test, do: System.get_env("SUNRACER_TERRAIN_PACK_DIR"), else: nil)
+
 # Local Phoenix listens on TCP 4000. Production supports HTTPS via Caddy
 # on 443, or optional direct Phoenix TLS on 4000.
 

@@ -53,6 +53,24 @@ defmodule SunracerWeb.WorldChannel do
     end
   end
 
+  # Coarse public geographic data only. This request never changes pilot
+  # position, grants surface access, or accepts client collision claims.
+  def handle_in("terrain_tiles", payload, socket) do
+    now = System.monotonic_time(:millisecond)
+    last = socket.assigns[:terrain_tiles_at]
+
+    if is_integer(last) and now - last < 500 do
+      {:reply, {:error, %{reason: "rate_limited"}}, socket}
+    else
+      socket = assign(socket, :terrain_tiles_at, now)
+
+      case SunracerWeb.TerrainStore.request(payload) do
+        {:ok, result} -> {:reply, {:ok, result}, socket}
+        {:error, reason} -> {:reply, {:error, %{reason: error_reason(reason)}}, socket}
+      end
+    end
+  end
+
   # Death is map-verified from the authenticated session. Client-supplied
   # coordinates, ship IDs, and map names have no authority over respawn.
   def handle_in("respawn", _payload, socket) do

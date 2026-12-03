@@ -41,3 +41,22 @@ From the umbrella root, after compiling:
     '
 
 These samples are coarse EGM2008 elevations; negative bathymetry is not a water classification. This command does not start Phoenix or modify the arrival region.
+
+## 2026-12-03 — Optional supervised coarse terrain delivery
+
+- Owner verified actual pack snapshot {5, 35675640, 36}, EGM2008 arrival 2383.21 m, Ottawa 69.24 m, Everest 6215.92 m and Pacific -4449.71 m. Coarse interpolation is not summit-grade elevation or walking collision.
+- Added optional SunracerWeb.TerrainStore supervisor child, enabled via SUNRACER_TERRAIN_PACK_DIR (ignored in test). Failed load logs and leaves terrain disabled without preventing ordinary gameplay. The existing authenticated WorldChannel terrain_tiles request provides info or version-checked batches of up to eight explicit public Earth tile keys, base64 encoding, 500 ms per-channel rate limit and no runtime disk access. Public elevation queries grant no movement permissions. Rate limit is per channel, not a production per-account/global egress quota; before public deployment add shared rate limits and measure load. Client renderer not wired; no automatic proximity selection yet.
+- Three Web tests authored for disabled store, encoding, stale/invalid/oversized/duplicate requests. New tests, channel integration, Mix precommit and live client delivery not verified here. No asset, migration or movement boundary changes. Next: exercise supervised store with actual packs, test channel transport and build Three.js spherical mesh and bounded visual cache.
+
+### Opt-in server delivery smoke test
+
+    SUNRACER_TERRAIN_PACK_DIR="$HOME/.cache/sunracer/terrain/etopo2022-l5" iex -S mix phx.server
+
+In IEx:
+
+    {:ok, info} = SunracerWeb.TerrainStore.request(%{"op" => "info"})
+    IO.inspect(info)
+    {:ok, result} = SunracerWeb.TerrainStore.request(%{"op" => "tiles", "revision" => info.revision, "keys" => [["pz", 5, 0, 21]]})
+    IO.inspect(byte_size(Base.decode64!(hd(result.tiles).samples)))
+
+Expected 4356 bytes. The same payload is accepted by the authenticated world channel's terrain_tiles event (with a 500 ms per-channel cooldown). No renderer or walking changes yet.
