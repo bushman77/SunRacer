@@ -196,13 +196,61 @@ defmodule Sunracer.Quest.PersistenceTest do
     assert {:ok, ^accepted} = Persistence.load(ctx.mission, ctx.pilot)
   end
 
-  test "codec rejects incompatible revisions, missing evidence and invalid funding", ctx do
+  test "forward revision survives available, active and completed state without a second reward", ctx do
+    qualify(ctx, 500)
+    revised = %{ctx.mission | revision: 2}
+    assert {:ok, %State{revision: 2, status: :available}} = Persistence.load(revised, ctx.pilot)
+    accept(ctx)
+    {paid, _fee} = objectives(ctx)
+    assert {:ok, upgraded} = Persistence.load(revised, ctx.pilot)
+    assert upgraded == %{paid | revision: 2}
+    assert row(ctx).revision == 1
+
+    assert {:ok, registry} = Loader.load(@root)
+    assert {:ok, index} = Router.new([revised], registry)
+    finish = %{event(ctx, :turn_in, ctx.mission.turn_in, "finish-v2") | revision: 2}
+    assert {:ok, complete, [_]} = Persistence.record(index, finish)
+    assert complete.revision == 2
+    assert row(ctx).revision == 2
+    assert credits(ctx) == 760
+    assert {:ok, restored} = Persistence.load(%{revised | revision: 3}, ctx.pilot)
+    assert restored == %{complete | revision: 3}
+    assert credits(ctx) == 760
+    assert :ignored = Persistence.record(index, finish)
+  end
+
+  test "incompatible saved objective facts produce a named logged revision error", ctx do
+    qualify(ctx, 500)
+    accept(ctx)
+    {_state, _fee} = objectives(ctx)
+    changed = %{ctx.tarek | evidence: "different_evidence"}
+    revised = %{ctx.mission | revision: 2, objectives: [changed, ctx.sera]}
+
+    log = ExUnit.CaptureLog.capture_log(fn ->
+      assert {:error, :incompatible_quest_revision} = Persistence.load(revised, ctx.pilot)
+    end)
+    assert log =~ "Quest state cannot be restored"
+    assert credits(ctx) == 460
+    assert row(ctx).revision == 1
+  end
+
+  test "codec accepts additional consumed events while retaining minimum history", ctx do
+    qualify(ctx, 500)
+    accepted = accept(ctx)
+    saved = row(ctx)
+    data = Map.update!(saved.data, "processed", &["future-event" | &1])
+    assert {:ok, restored} = Codec.decode(%{saved | data: data}, ctx.mission)
+    assert restored.processed == MapSet.put(accepted.processed, "future-event")
+  end
+
+  test "codec rejects corrupt evidence and funding", ctx do
     qualify(ctx, 500)
     accept(ctx)
     {state, _fee} = objectives(ctx)
     saved = row(ctx)
     assert {:ok, ^state} = Codec.decode(saved, ctx.mission)
-    assert {:error, :invalid_saved_state} = Codec.decode(saved, %{ctx.mission | revision: 2})
+    assert {:ok, upgraded} = Codec.decode(saved, %{ctx.mission | revision: 2})
+    assert upgraded == %{state | revision: 2}
     assert {:error, :invalid_saved_state} =
              Codec.decode(%{saved | data: Map.put(saved.data, "evidence", [])}, ctx.mission)
     assert {:error, :invalid_saved_state} =
