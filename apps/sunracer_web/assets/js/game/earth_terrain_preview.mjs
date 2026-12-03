@@ -8,10 +8,10 @@ const ARRIVAL=[45,-110]
 // Visual-only static preview in the native Earth arrival HUD. A separate
 // short-lived renderer never changes the player's authoritative camera or pose.
 export class EarthTerrainPreview {
-  constructor(THREE, anchor, getChannel) {
+  constructor(THREE, anchor, getChannel, stream=new TerrainTileStream()) {
     this.T=THREE
     this.getChannel=getChannel
-    this.stream=new TerrainTileStream()
+    this.stream=stream
     this.generation=0
     this.meshes=[]
     this.button=document.createElement("button")

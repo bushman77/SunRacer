@@ -82,7 +82,7 @@ function canvas(doc,w,h,label) {
 }
 
 export class SurfaceNavigationHud {
-  constructor(root, {onOpen=()=>{},onClose=()=>{}}={}) {
+  constructor(root, {onOpen=()=>{},onClose=()=>{},getChannel=()=>null,stream=null}={}) {
     this.root=root
     const doc=root.ownerDocument
     this.compass=canvas(doc,COMPASS_WIDTH,COMPASS_HEIGHT,"Surface compass")
@@ -105,7 +105,7 @@ export class SurfaceNavigationHud {
     this.relief=doc.createElement("canvas")
     this.relief.width=this.relief.height=320
     this.reliefCtx=this.relief.getContext("2d")
-    this.atlas=new SurfaceAtlas(root,this.relief,{onOpen,onClose})
+    this.atlas=new SurfaceAtlas(root,this.relief,{onOpen,onClose,getChannel,stream})
     this.openButton.addEventListener("click",()=>{if(this.pose&&this.ready)this.atlas.open(this.pose)})
     this.lastDraw=-Infinity
     this.ready=false

@@ -1,3 +1,9 @@
+## 2026-12-03 — Global Earth surface atlas
+
+- Owner requested panning across the entire globe, after excessive local pan exposed blank space. Local atlas opens near pilot at 8 km span; edge margin capped at 5% per axis, full region reset retained. Added World map mode and zoom-out transition at local maximum span. Global equirectangular map wraps longitude, bounds latitude, and supports pan/zoom, approximate geographic pilot marker and shuttle; Center on me / Shuttle return to detailed local relief. Explicit mode transition, not continuous high-detail globe zoom.
+- Loads 24 verified L1 ETOPO tiles using existing authenticated, serial rate-limited terrain stream shared with the temporary preview. Cached 720x360 elevation-only raster, no extra requests while panning. Cancel on local transition/close, retry on failure, channel-scoped cache. Global coverage is coarse visual geography, not a water mask or authoritative movement terrain. Local-to-global marker uses approximate spherical inverse from existing 45N/110W anchor; no change to server coverage, collision, routes, or assets.
+- Updated local pan regression and authored four global map math/raster tests; no repository suite, Mix precommit or native visual test executed here. Requires configured global terrain packs at level 1 or higher.
+
 ## 2026-12-03 — Grab-and-drag surface atlas at every zoom
 
 - Owner requested free click-and-drag map panning. Changed the visual camera center bounds from whole-viewport containment to center-within-coverage, allowing panning even at the initial 16 km full-region zoom. Outside the verified terrain raster remains blank with a coverage outline; full-region reset still fits the complete map. Window-level drag move/release and guarded pointer capture support native WebKit; cancellation, blur and modal close release the gesture. No movement or terrain authorization changes.

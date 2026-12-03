@@ -25,6 +25,7 @@ import {advanceCabinPose, canWalkInTransit, cabinRoom, CABIN_START, EMPTY_WALK} 
 import {FloatingHud} from "./floating_hud.mjs"
 import {MinimapRenderer} from "./minimap_renderer.mjs"
 import {SurfaceNavigationHud} from "./surface_navigation_hud.mjs"
+import {TerrainTileStream} from "./terrain_tile_stream.mjs"
 import {PointerNavigation} from "./pointer_navigation.mjs"
 import {StereoSpaceView} from "./stereo_view.js"
 import {StoryHud} from "./story_hud.mjs"
@@ -303,8 +304,12 @@ class SpaceClient {
       getDestination: () => this.commandDestination,
     }).start()
     if (this.root.dataset.nativeClient === "true") {
+      this.surfaceTerrainStream = new TerrainTileStream()
       this.surfaceNavigation = new SurfaceNavigationHud(this.root, {
+        getChannel: () => this.channel,
+        stream: this.surfaceTerrainStream,
         onOpen: () => {
+          this.terrainPreview?.close()
           this.stationWalking?.release()
           this.exitMouseSteering({silent:true})
         },
@@ -2193,7 +2198,7 @@ class SpaceClient {
     if (this.root.dataset.nativeClient === "true") {
       const anchor = this.root.querySelector("#starbase-current-room")
       if (anchor && !this.terrainPreview) {
-        this.terrainPreview = new EarthTerrainPreview(THREE, anchor, () => this.channel)
+        this.terrainPreview = new EarthTerrainPreview(THREE, anchor, () => this.channel, this.surfaceTerrainStream)
       }
       const onSurface = this.stationPosition?.room_id === "earth_surface" &&
         this.channel?.state === "joined"
