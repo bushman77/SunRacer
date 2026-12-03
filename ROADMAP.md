@@ -1,5 +1,12 @@
 ## 2026-12-03 — Globe-wide traversal foundation (quest_engine)
 
+## 2026-12-03 — Client spherical terrain geometry foundation
+
+- Owner verified the running TerrainStore request returns 4,356 decoded bytes. This is a direct GenServer smoke test, not yet a native channel/playtest. Added planetary_terrain.mjs: validated little-endian tile decode, shared triangle sampler, cube-sphere vertex projection, camera-relative east/up/south frame, outward triangle winding and Three.js BufferGeometry adapter. Same-level seam vertices use the same projection; radial normals are approximate. Treat EGM2008 elevation as radial offset for visual preview only until datum policy is implemented.
+- Added conservative radius query (levels 0–5, explicit tile budget) and bounded revision-scoped LRU for decoded samples (default 64 entries, max 512). No network scheduler, active GPU mesh pool, mixed-LOD stitching, land/water classification, collision integration or live scene changes. Existing local terrain and all generated assets remain untouched.
+- Five Node tests authored for signed decoding/interpolation, shared tile/face seams, local frames and outward winding, radius bounds and LRU revision/batch behavior. Tests not executed here; user verification pending. Next: wire channel request scheduling and render a visual-only terrain preview before surface movement integration.
+
+
 ## 2026-12-03 — Optional supervised coarse terrain delivery
 
 - Owner verified actual pack snapshot {5, 35675640, 36}, EGM2008 arrival 2383.21 m, Ottawa 69.24 m, Everest 6215.92 m and Pacific -4449.71 m. Coarse interpolation is not summit-grade elevation or walking collision.
