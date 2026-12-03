@@ -66,7 +66,7 @@
       <p class="mt-2 text-xs text-emerald-300">W/S walk · A/D strafe · arrows turn · click hangar for mouse-look · Esc releases mouse</p>
       <p id="starbase-current-room" class="mt-3 rounded border border-emerald-700/50 px-3 py-2 text-xs text-emerald-200" role="status">Current area: Main Hangar</p>
       <%!-- Services belong to the station that hosts them. A forward base
-           reuses this interior geometry for now and has no attendants, so
+           reuses this interior geometry without the starbase's service authority, so
            the client hides the directory rather than offering kiosks the
            server will refuse. --%>
       <div id="starbase-station-services" class="mt-4 text-xs text-slate-400">
@@ -77,7 +77,7 @@
       </div>
       <div id="starbase-forward-base-notice" hidden class="mt-4 text-xs text-slate-400">
         <p class="font-bold tracking-wider text-emerald-300">FORWARD BASE</p>
-        <p class="mt-2">A working refinery berth. Operations keeps a post in the hangar; press E nearby to talk. The concourse is open to walk, but its service rooms are unstaffed: repairs, outfitting and trade remain at Green Starbase.</p>
+        <p class="mt-2">A working refinery berth. Local personnel keep a post in the hangar; press E nearby to talk. The concourse is open to walk, but its service rooms are unstaffed: repairs, outfitting and trade remain at Green Starbase.</p>
       </div>
       <p id="starbase-launch-feedback" role="status" aria-live="polite" class="mt-6 text-xs text-emerald-300">Ready for departure.</p>
       <button id="starbase-launch" type="button" class="nav-button nav-primary mt-3 w-full">Launch from Green Starbase</button>
