@@ -22,7 +22,7 @@ defmodule Core.World.PassengerCheckpoint do
          true <- is_binary(trip) and byte_size(trip) in 1..96,
          true <- phase in @phases,
          {:ok, route} <- SurfaceTransit.route_from(station),
-         true <- route.id == route_id and route.revision == revision and
+         true <- route.id == route_id and route.revision === revision and
            route.destination_id == region,
          :ok <- validate_address(phase, address, route.body_id) do
       {:ok, data}
