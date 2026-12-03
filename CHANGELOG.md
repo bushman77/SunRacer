@@ -1,3 +1,11 @@
+## 2026-12-02 — Quest engine 3A verification and 3B1 station dialogue groundwork
+
+- Owner reports everything passes after the requested milestone 3A migration/quest suite (38 expected) and umbrella regression run. Exact suite counts, migration output and precommit were not provided.
+- Inspected World.station_talk, WorldChannel's station_story_offer context and Core MapServer's parked-ship/room/range validation. Successful Core.StationAttendants dialogue now carries the canonical station_id along with attendant_id; no client-provided station is trusted. Added one Core regression test across both station rosters.
+- Added pure Quest.Dialogue projection and resolver: chapter eligibility, pinned mission/revision, pilot and scope isolation, exact station/NPC/name binding, offer and fee-preview context, parallel/ordered objective visibility, read-only completed evidence reviews and turn-in gating. Reuses Engine.eligible?/2. Six new tests use the authored mission and real Core roster.
+- Expected quest suite 44 tests plus one new Core test. Not compiled or executed in editing environment. No World/Channel mutation route, session-context management, HUD updates or live quest activation yet. Next: verify tests, audit locking/concurrency and bind the conversation context to authenticated session and exact station contact; settle and publish only committed changes.
+- No migrations or new quest gameplay in this step. Existing legacy story routing remains unchanged; successful station dialogue payload now has an additive station_id field.
+
 ## 2026-12-02 — Quest engine milestone 3A (quest_engine only)
 
 - Populated the owner-generated migration 20261203022850_create_quest_instances.exs; personal instance identity is unique by pilot/mission, revision pinned, active/completed status and scope constrained, account deletion cascades to owned instances.
