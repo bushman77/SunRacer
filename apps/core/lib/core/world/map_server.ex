@@ -507,6 +507,7 @@ defmodule Core.World.MapServer do
            true <- StationInterior.valid_pose?(pose, location) do
         {:ok, pose
               |> Map.take([:room_id, :x, :z, :yaw, :pitch])
+              |> with_ground_elevation()
               |> Map.put(:station_id, location)}
       else
         _ -> {:error, :not_docked}
@@ -1645,6 +1646,11 @@ defmodule Core.World.MapServer do
     end
   end
 
+  defp with_ground_elevation(%{room_id: "earth_surface"} = pose),
+    do: Map.put(pose, :elevation_m, Core.World.EarthArrival.elevation(pose))
+
+  defp with_ground_elevation(pose), do: pose
+
   defp berth_station_id(state, entity_id) do
     case Map.get(state.docked_ships, entity_id) do
       %Entity{docked_station_id: station_id} -> station_id
@@ -2742,6 +2748,7 @@ defmodule Core.World.MapServer do
         |> Enum.map(fn {id, pose} ->
           pose
           |> Map.put(:player_id, id)
+          |> with_ground_elevation()
           |> Map.put(:station_id, Core.World.EarthArrival.location(berth_station_id(state, id), pose))
         end)
         |> Enum.sort_by(& &1.player_id),
