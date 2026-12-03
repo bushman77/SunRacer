@@ -1,0 +1,30 @@
+defmodule Core.World.EarthTerrainTest do
+  use ExUnit.Case, async: true
+  alias Core.World.{EarthTerrain, StationInterior}
+
+  test "local elevation contract agrees with client fixtures, including triangle interiors" do
+    for {x, z, expected} <- [
+          {0, 0, 0.0},
+          {42, -42, 0.0},
+          {251.5, -377.2, 48.650436399357865},
+          {0, -930, 259.9132646676189},
+          {499.9, -950.2, 183.1343757291532},
+          {-125.7, -831.4, 263.9729213398179},
+          {7999, 7999, 41.21494583637462}
+        ] do
+      assert_in_delta EarthTerrain.height(x, z), expected, 0.000001
+    end
+    assert EarthTerrain.height(0, 0) == 0.0
+    assert EarthTerrain.height(0, -930) > 200.0
+  end
+
+  test "terrain grades constrain ground movement but not level pad movement" do
+    assert EarthTerrain.walkable_step?(0, 0, 0, 1)
+    refute EarthTerrain.walkable_step?(-1500, -710, -1500, -709.65)
+    origin = %{room_id: "earth_surface", x: -1500.0, z: -710.0, yaw: 0.0}
+    walked = StationInterior.step(origin, %{forward: -1.0, strafe: 0.0, turn: 0.0},
+      0.1, "sol:surface:earth:arrival_site")
+    assert walked.z == origin.z
+    assert walked.x == origin.x
+  end
+end
