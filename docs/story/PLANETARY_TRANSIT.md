@@ -1,7 +1,7 @@
 # SunRacer — Orbital forward bases and planetary transit
 
-**Revision:** 0.1 · 2026-12-03  
-**Status:** Owner-approved direction: dock personal ships at orbital forward mining bases, take a dedicated taxi to accessible planetary surfaces, and retain fatal personal-ship planetary collision. Detailed mechanics below are proposed. No runtime feature, new station, or surface region is activated by this document.
+**Revision:** 0.2 · 2026-12-03  
+**Status:** Owner-approved direction: dock personal ships at orbital forward mining bases, take a dedicated taxi to accessible planetary surfaces, and retain fatal personal-ship planetary collision. Detailed mechanics below are proposed. Earth selected as first surface gateway by owner on 2026-12-03. Earth berth and read-only transit desk implemented in code; no surface region or actual passenger transfer activated.
 
 Related: [Research and technology](RESEARCH_AND_TECHNOLOGY.md), [Quest engine](QUEST_ENGINE.md), [World events](WORLD_EVENTS.md), [Lore](LORE.md).
 
@@ -10,7 +10,7 @@ Related: [Research and technology](RESEARCH_AND_TECHNOLOGY.md), [Quest engine](Q
 The orbital simulation remains distinct from planetary ground regions. A personal ship must never enter the existing planet exclusion sphere alive simply because its pilot purchased a ticket, researched a technology or is on a mission.
 
 Current source contracts:
-- Core.Universe.Stations defines canonical forward base identities, with only Mercury's berths open among planetary forward bases. Other bases retain their collision hulls.
+- Core.Universe.Stations defines canonical forward base identities, with Mercury and Earth berths open among planetary forward bases. Other bases retain their collision hulls.
 - Core.World.ForwardBaseDocking defines the server-side berth envelope, safe stationary hold and outward release pose. Core.World.MapServer uses a five-second automatic docking hold.
 - Core.World.PlanetaryCollision.resolve/3 applies fatal swept sphere intersection to personal ship movement regardless of shields; MapServer applies it after manual thrust or autopilot movement. Existing warnings, station impact damage, destruction and respawn behavior stay intact.
 - Sunracer.World checkpoints docking state. Mercury currently has operations attendant Orin Dask and shared interior geometry but no ordinary repair/trade/outfitting authority. A taxi desk is a new, independent service, not a broad grant of Green Starbase services.
@@ -36,9 +36,9 @@ Separate physical eligibility, station docking, surface content availability, ro
 
 | Body | Future local passenger service | Initial policy |
 | --- | --- | --- |
-| Mercury | Orbital mining base to protected surface installation | First proposed development route |
+| Mercury | Orbital mining base to protected surface installation | Deferred; remains dockable |
 | Venus | Specialized descent to rated sealed installation | Disabled until appropriate content and capability |
-| Earth | Approved ports and settlements | Disabled until region and jurisdiction design |
+| Earth | Approved ports and settlements | First selected route; uncommissioned pending region and jurisdiction design |
 | Mars | Surface settlement or mining district | Disabled until region implemented |
 | Moon / Pluto / other solid moons | Body-specific approved landing regions | Disabled until registered region and gateway exist |
 | Jupiter, Saturn, Uranus, Neptune | No solid-surface taxi destination | Reject surface routes; future orbital/atmospheric modes separate |
@@ -48,11 +48,11 @@ Do not enable berths for every planet in one change. Stations may eventually pro
 Proposed route data (illustrative, not currently executable):
 ```elixir
 %{
-  id: "sol.mercury.surface_taxi",
+  id: "sol.earth.surface_taxi",
   revision: 1,
-  origin: "sol:base:mercury",
-  destination: "sol:surface:mercury:arrival_site",
-  body: "mercury",
+  origin: "sol:base:earth",
+  destination: "sol:surface:earth:arrival_site",
+  body: "earth",
   service: "passenger_taxi",
   round_trip: true,
   fare_credits: 0
@@ -95,15 +95,15 @@ Cargo logistics for construction are separate from passenger transfer. Personal 
 | T0 | Design and source audit | Preserve fatal flight rule; document passenger-only transit |
 | T1 | Capability and route validation | Pure tests reject undockable, unavailable, giant-body and invalid return routes; no playable route |
 | T2 | Durable pilot location, trip lifecycle and authority | Test idempotency, launch denial, simultaneous requests, failure/restart and preserved ship/cargo |
-| T3 | Reusable character region and Mercury arrival scene | Test collision, valid spawn, movement, proximity and existing station regression |
+| T3 | Reusable character region and Earth arrival scene | Test collision, valid spawn, movement, proximity and existing station regression |
 | T4 | Dedicated terminal and complete free round trip | Desktop playthrough: fly, dock, walk, board, arrive, reconnect, return, launch |
 | T5 | Surface mission and research evidence | Only trusted arrival/interaction facts count; campaign progression remains correct |
 | Later | Additional docks/routes, freight, base construction | Per-body validation, permissions, economy and manual playthrough |
 
-T1 is the next proposed implementation milestone, not a claim that a playable taxi exists. Keep other stations closed until their own reviewed content. Before implementing, run the current quest-engine regression gate documented in the roadmap; do not mix unrelated quest fixes with the transit changes.
+T1 has begun with Earth docking, transit enquiries and a closed route catalog. Complete the existing quest and new docking regression gate before implementing passenger transfers. Keep other stations closed until their own reviewed content. Do not mix unrelated quest fixes with transit changes.
 
 Critical regressions: unchanged manual and autopilot planetary collision including swept crossings, existing planetary warning and death paths, five-second docking hold, fast station impact damage, safe outward launch, berth persistence, normal station services, rejection of forged and duplicate trip commands, no launch or remote interaction while away, no duplicate pilot/ship/cargo on interruption, reconnect from every durable phase, and safe return to the same orbital berth. Full umbrella and relevant native client tests plus manual round trip required before production enablement.
 
-**Open decisions:** Mercury arrival site layout/name, terminal appearance and placement, transition duration, eventual fares and freight, passenger equipment/hazards, surface death recovery, shared-region population and offline operation. None requires weakening the existing planetary death mechanics.
+**Open decisions:** Earth arrival site layout/name, terminal appearance and placement, transition duration, eventual fares and freight, passenger equipment/hazards, surface death recovery, shared-region population and offline operation. None requires weakening the existing planetary death mechanics.
 
-**Implementation status:** design only. No source, schema, collision, quest or NPC changes. No new tests or gameplay verification.
+**Implementation status:** Earth dockability and read-only Earth Transit Desk added; Core.Universe.SurfaceTransit provides a planned uncommissioned Earth route and solid-body capability checks. T1 is partial: no implemented surface endpoints, return route validation or commissioning. No boarding or fare commands, durable passenger transfer, surface map, collision changes, migrations, or campaign changes. Three additional Core tests authored and existing station/client tests extended, but no compilation or gameplay verification performed. The first surface route is Earth; Mercury remains dockable.
