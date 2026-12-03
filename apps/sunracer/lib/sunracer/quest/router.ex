@@ -5,6 +5,7 @@ defmodule Sunracer.Quest.Router do
   own reviewed matching and ownership contracts.
   """
 
+  require Logger
   alias Sunracer.Quest.{Campaign, Event, State}
 
   def new(missions, npc_registry) when is_list(missions) do
@@ -31,18 +32,29 @@ defmodule Sunracer.Quest.Router do
   def route(index, %Event{} = event, states) when is_map(index) and is_map(states) do
     key = {event.mission_id, event.revision, event.kind, event.contact}
 
-    with true <- Event.valid?(event),
-         {:ok, mission} <- Map.fetch(index, key),
-         {:ok, %State{status: status} = state} when status in [:available, :active] <-
-           Map.fetch(states, {event.pilot_id, event.mission_id}),
-         true <- State.matches?(state, event) do
+    with {true, :invalid_event} <- {Event.valid?(event), :invalid_event},
+         {{:ok, mission}, :index_miss} <- {Map.fetch(index, key), :index_miss},
+         {{:ok, %State{status: status} = state}, :state_miss}
+           when status in [:available, :active] <-
+             {Map.fetch(states, {event.pilot_id, event.mission_id}), :state_miss},
+         {true, :state_mismatch} <- {State.matches?(state, event), :state_mismatch} do
       {:ok, mission, state}
     else
-      _ -> :ignored
+      {_, reason} -> ignore(reason, event)
     end
   end
 
-  def route(_, _, _), do: :ignored
+  def route(_, event, _), do: ignore(:invalid_route_input, event)
+
+  defp ignore(reason, event) do
+    if Application.get_env(:sunracer, :scripted_quests_enabled, false) == true do
+      metadata = if is_struct(event, Event),
+        do: [pilot_id: event.pilot_id, mission_id: event.mission_id, event_kind: event.kind],
+        else: []
+      Logger.debug("Quest route ignored: #{reason}", [quest_reason: reason] ++ metadata)
+    end
+    :ignored
+  end
 
   defp bindings(mission) do
     [{:accept, mission.accept}, {:turn_in, mission.turn_in}] ++
