@@ -14,8 +14,9 @@ defmodule Sunracer.Quest.StationTest do
   setup do
     catalog = Catalog.snapshot()
     pilot = player_account_fixture()
-    [tarek, sera] = catalog.mission.objectives
-    %{catalog: catalog, mission: catalog.mission, pilot: pilot.id, tarek: tarek, sera: sera}
+    mission = Enum.find(catalog.missions, &(&1.id == "sol.following_money.account_holder"))
+    [tarek, sera] = mission.objectives
+    %{catalog: catalog, mission: mission, pilot: pilot.id, tarek: tarek, sera: sera}
   end
 
   defp qualify(ctx, balance) do
@@ -62,10 +63,13 @@ defmodule Sunracer.Quest.StationTest do
     assert {:ok, %State{status: :available}} = state(ctx)
     assert {:ok, response, nil} = talk(ctx, ctx.mission.accept, context)
     assert response.quest.status == :active
+    assert response.story.mission_id == ctx.mission.id
+    assert response.story.step == 2
   end
 
   test "supervised catalog has reviewed mission and real NPC identities", ctx do
-    assert ctx.catalog.mission.id == "sol.following_money.account_holder"
+    assert ctx.mission.id == "sol.following_money.account_holder"
+    assert ctx.catalog.topics[ctx.mission.offer.topic] == ctx.mission
     assert map_size(ctx.catalog.registry) == 4
     assert map_size(ctx.catalog.index) == 4
   end
@@ -123,6 +127,8 @@ defmodule Sunracer.Quest.StationTest do
 
     assert {:ok, complete, nil} = talk(ctx, ctx.mission.turn_in)
     assert complete.quest.status == :completed
+    assert complete.story.complete == true
+    assert complete.story.reward.credits == 300
     assert complete.message =~ "credited: 300"
     assert %Reward{credits: 300} = reward(ctx)
     assert {:error, :invalid_station_topic} = talk(ctx, ctx.mission.turn_in)
