@@ -1131,7 +1131,11 @@ export class StereoSpaceView {
         this.stationLastFrameAt = null
         this.hangarScene.background.set(stationLayout(stationId) === "refinery" ? 0x151719 : 0x03140e)
       }
-      this.hangar.update(client.stationPosition, time, client.stationAttendants,
+      // A docking event can precede its first map snapshot. Never populate a
+      // new interior from the previous station\'s roster.
+      const attendants = (client.stationAttendants || []).filter(npc =>
+        npc && (!npc.station_id || npc.station_id === stationId))
+      this.hangar.update(client.stationPosition, time, attendants,
         client.stationPilots || [], client.selfId)
       // Station camera is an anchored viewpoint inside the actual hangar.
       // The headset still adds its own local, recentered head quaternion.
