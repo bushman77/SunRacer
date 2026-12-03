@@ -155,7 +155,11 @@ defmodule Core.World.StationAttendants do
       when is_binary(station_id) and is_binary(attendant_id) and is_binary(topic) do
     case Enum.find(roster(station_id), &(&1.id == attendant_id)) do
       nil -> {:error, :unknown_station_attendant}
-      attendant -> talk_to(attendant, pose, ship, topic)
+      attendant ->
+        case talk_to(attendant, pose, ship, topic) do
+          {:ok, reply} -> {:ok, Map.put(reply, :station_id, station_id)}
+          error -> error
+        end
     end
   end
   def talk(_station_id, _pose, _ship, _attendant_id, _topic),
