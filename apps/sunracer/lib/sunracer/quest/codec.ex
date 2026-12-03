@@ -1,6 +1,7 @@
 defmodule Sunracer.Quest.Codec do
   @moduledoc "Explicit JSON-compatible encoding; rejects inconsistent or incompatible saved state."
 
+  require Logger
   alias Sunracer.Quest.{Instance, State}
 
   def encode(%State{} = state) do
@@ -25,8 +26,14 @@ defmodule Sunracer.Quest.Codec do
     }
   end
 
+  @doc """
+  Restore compatible saved facts under the current revision. A forward revision
+  is persisted only by the next successful transaction; reads never rewrite
+  receipts or reset progress. Downgrades and incompatible facts fail closed.
+  """
   def decode(%Instance{} = row, mission) do
-    with true <- row.mission_id == mission.id and row.revision == mission.revision,
+    with true <- row.mission_id == mission.id,
+         true <- is_integer(row.revision) and row.revision > 0 and row.revision <= mission.revision,
          {:ok, scope} <- decode_scope(row.scope_kind, row.scope_id),
          {:ok, state} <- State.new(mission, row.user_id, scope),
          {:ok, status} <- decode_status(row),
@@ -36,7 +43,17 @@ defmodule Sunracer.Quest.Codec do
        %{state | status: status, completed: completed, evidence: evidence,
          processed: processed, funding: funding}}
     else
-      _ -> {:error, :invalid_saved_state}
+      _ ->
+        reason =
+          if row.mission_id == mission.id and row.revision != mission.revision,
+            do: :incompatible_quest_revision,
+            else: :invalid_saved_state
+
+        Logger.warning("Quest state cannot be restored",
+          pilot_id: row.user_id, mission_id: row.mission_id, quest_reason: reason,
+          saved_revision: row.revision, content_revision: mission.revision)
+
+        {:error, reason}
     end
   end
 
@@ -104,7 +121,7 @@ defmodule Sunracer.Quest.Codec do
     completed == expected_ids and evidence == expected_evidence and
       Enum.all?(objectives, &MapSet.subset?(MapSet.new(&1.requires), completed)) and
       (status != :completed or length(objectives) == length(mission.objectives)) and
-      MapSet.size(processed) == expected_events and
+      MapSet.size(processed) >= expected_events and
       Map.new(funding, fn {id, fee} -> {id, fee.credits} end) == fees
   end
 
