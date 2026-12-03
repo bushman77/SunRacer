@@ -1,6 +1,6 @@
 # SunRacer quest engine — architecture
 
-**Status:** owner approved per-character .exs authoring and a separate experimental branch, quest_engine. Milestone 1 passed the owner's targeted and umbrella tests. Milestone 2A adds mission definition validation; not a playable quest system.
+**Status:** owner approved per-character .exs authoring and a separate experimental branch, quest_engine. Milestone 1 passed the owner's targeted and umbrella tests. Milestone 2A adds mission definition validation and all sixteen quest tests pass according to the owner; not a playable quest system. Global quest scopes and quest-triggered world events approved as architectural direction; see [WORLD_EVENTS.md](WORLD_EVENTS.md).
 
 ## Purpose and boundaries
 
@@ -42,10 +42,14 @@ Transitions should be pure and return permitted effect intents. Persistence and 
 
 Following the Money: Tarek and Sera can be visited in either order; Sera's 40-credit fee is explicitly confirmed and either paid once or fully advanced and offset against the 300 gross reward. Mercury requires the actual station berth and Nadia's evidence. Cinder-04 accepts only owned victory or accepted surrender. No NPC relocation or ordinary service changes. No later revelations.
 
+## Global quests and world events
+
+Separate geographic scope from progress ownership, activation, lifecycle and visibility. Personal NPC missions remain the first implementation; existing 2A definitions retain their semantics. The engine routes trusted facts by event and active instance, with durable deduplication. World events are server-owned lifecycle instances, not arbitrary script callbacks. Quests may request reviewed world events through committed, idempotent effect intents; actual world transitions generate new trusted facts. Shared event orchestration and persistence remain future work. See [WORLD_EVENTS.md](WORLD_EVENTS.md) for the approved direction, boundaries, proposed layouts and rollout.
+
 ## Milestones
 
 1. Literal NPC scripts, structural validation, immutable lookup, tests (owner reports eight targeted tests and the full umbrella suite passed after the sigil fix).
-2. A: initial single-mission schema, cross-file reference validation and dependency graph (code and eight tests added, unverified). B: pure event/objective transition tests and campaign sequencing; settle interface with existing Story.
+2. A: initial single-mission schema, cross-file reference validation and dependency graph (owner reports all sixteen quest tests pass). B: pure event/objective transition tests and campaign sequencing; settle interface with existing Story.
 3. Trusted station event adapter and transactional persistence/rewards, with The Account Holder as the first vertical slice. Preserve all legacy gameplay and prove compatibility.
 4. Mercury and Cinder-04; verify retry, station authority and multiplayer isolation; manual chapter playthrough.
 5. Version-compatible reload/publication and authoring ergonomics only after stable behavior. DSL and graphical editor remain optional.
@@ -56,4 +60,4 @@ From umbrella root: mix test apps/sunracer/test/sunracer/quest/loader_test.exs; 
 
     elixir -r apps/sunracer/lib/sunracer/quest/definition.ex -r apps/sunracer/lib/sunracer/quest/registry.ex -r apps/sunracer/lib/sunracer/quest/campaign.ex -r apps/sunracer/lib/sunracer/quest/loader.ex -e 'ExUnit.start(); Code.require_file("apps/sunracer/test/sunracer/quest/loader_test.exs")'
 
-Milestone 2A: run mix test apps/sunracer/test/sunracer/quest from umbrella root, then mix test and mix precommit. The owner reported all eight milestone 1 tests and the full umbrella suite passed after commit 0560dbb; counts for the umbrella suite were not provided. No milestone 2A test execution claimed in the editing environment (Elixir/Mix unavailable). No gameplay/manual verification or deployment in this milestone.
+Milestone 2A: run mix test apps/sunracer/test/sunracer/quest from umbrella root, then mix test and mix precommit. The owner reported all eight milestone 1 tests and the full umbrella suite passed after commit 0560dbb; counts for the umbrella suite were not provided. The owner subsequently reported all sixteen quest tests pass. No new test execution claimed in the editing environment (Elixir/Mix unavailable); full umbrella regression after 2A and precommit are not independently verified. No gameplay/manual verification or deployment in this milestone.
