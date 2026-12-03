@@ -5,6 +5,7 @@ export const STATION_NAMES = {
   "sol:starbase:green": "Green Starbase",
   "sol:base:mercury": "Mercurial Forward Base",
   "sol:base:earth": "Earth Forward Base",
+  "sol:surface:earth:arrival_site": "Earth Surface · Arrival Site",
 }
 
 const FORWARD_BASE = /^sol:base:[a-z0-9_-]+$/
@@ -24,6 +25,7 @@ export function stationBanner(stationId) {
 }
 
 export function stationLaunchLabel(stationId) {
+  if (stationId === "sol:surface:earth:arrival_site") return "Ship berthed in orbit"
   const name = stationName(stationId)
   return name ? "Launch from " + name : "Launch from station"
 }
@@ -58,7 +60,10 @@ export function stationArrivalGuidance(stationId) {
   }
   if (stationId === "sol:base:earth") {
     return "Your ship is secure. Visit the Earth Transit Desk in the hangar " +
-      "with E for surface taxi information. Boarding is not commissioned yet."
+      "with E and choose Board shuttle to Earth (free)."
+  }
+  if (stationId === "sol:surface:earth:arrival_site") {
+    return "You are on Earth. Your ship remains in orbit. Return to the shuttle attendant and press E to travel back."
   }
   if (stationName(stationId)) {
     return "Your ship is secure. The hangar is open to walk, and station " +
