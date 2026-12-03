@@ -235,7 +235,7 @@ Minimum eventual acceptance tests: invalid references and cycles; exact typed ev
 - Whether numeric RD is useful beyond project-specific evidence; defer universal currency, XP conversions and passive research.
 - Facility fees, capacity, processing time and refunds.
 - Exact blueprint transfer/licensing policy, NPC service prices and player market rules.
-- Which solid-body landing region becomes the first surface vertical slice; Mercury is a proposed candidate, not a final site selection.
+- Which solid-body landing region becomes the first surface vertical slice; Earth has been selected as the first passenger route; the exact Earth landing site is still open. Mercury remains a candidate for later thermal research.
 - Ground movement, hazard simulation, land claim and offline base policies need their own design reviews.
 
 **Implementation status:** documentation only. No schema migration, code, test cases, NPC, technology unlock, new surface, quest reward or deployment has been created. No gameplay verification claimed. Repository test commands are subject to toolchain availability; see the milestone entries in the roadmap and changelog.
