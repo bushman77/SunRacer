@@ -1,6 +1,6 @@
 # Quest engine persistence — milestone 3A design
 
-**Status:** Milestone 2B passed the owner's quest tests and umbrella regression suite. Milestone 3A code and migration are committed using the owner-generated timestamp 20261203022850. Local migration execution, compilation and tests are pending; not deployed. Existing Story, Core and reward behavior are unchanged.
+**Status:** Milestone 2B passed the owner's quest tests and umbrella regression suite. Milestone 3A code and migration are committed using the owner-generated timestamp 20261203022850. Owner reports everything passes following the local migration/test instructions; exact migration output, suite counts and precommit status were not supplied. Not deployed. Existing Story, Core and reward behavior are unchanged.
 
 ## Storage
 
@@ -49,3 +49,5 @@ Local migration generation (from repository root):
     mix ecto.gen.migration create_quest_instances
 
 The owner generated 20261203022850_create_quest_instances.exs locally; the branch now contains the populated version at that exact path. Back up the local untracked blank migration before pulling. Run mix ecto.migrate in apps/sunracer for the development database and mix test apps/sunracer/test/sunracer/quest from umbrella root for the test migration and test suite. Expected 38 quest tests (28 previously reported passing plus 10 new persistence tests). Then run mix test and mix precommit. No local migration or test execution claimed in the editing environment. FK deletion uses delete_all for owned mission instances; compare with account deletion conventions during review. The current implementation has an internal trusted-index API only, no post-commit publication, and no independent-connection concurrency test yet. The rollback test exercises an enclosing transaction. All live station authority checks, actual gameplay, lock-order audit of other writers and deployment remain pending.
+
+Milestone 3A owner-reported verification passed. Milestone 3B1 adds a pure dialogue projection and canonical Core station_id; live mutation, independent-connection concurrency tests and the other-writer lock-order audit remain pending.
