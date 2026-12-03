@@ -1,8 +1,7 @@
 defmodule Core.Universe.SurfaceRegions do
   @moduledoc """
-  Authored surface destinations. The initial Earth spaceport is a planned
-  endpoint on the full planet, not a replacement for the planet or a live
-  simulation map. All addresses use body-fixed metres.
+  Authored surface destinations. The initial Earth spaceport is a development
+  endpoint on the full planet, not a replacement for the planet. All addresses use body-fixed metres.
   """
   alias Core.Universe.SurfaceCoordinates
 
