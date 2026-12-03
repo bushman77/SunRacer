@@ -1,8 +1,7 @@
 defmodule Sunracer.Quest.Presentation do
   @moduledoc """
-  Presentation for the reviewed Account Holder assignment, independent of
-  the legacy chapter state machine. The existing story HUD protocol is reused;
-  completion refers to the mission, not the whole Following the Money chapter.
+  Content-driven presentation of a personal mission. The existing story HUD
+  protocol is reused; completion refers to the mission, not the whole chapter.
   """
 
   alias Sunracer.Quest.{Registry, State}
@@ -23,31 +22,31 @@ defmodule Sunracer.Quest.Presentation do
     total = length(checks) + 2
     completed? = state.status == :completed
 
-    {step, objective} =
+    step =
       case state.status do
-        :available -> {1, "Speak to Juno Rook and accept the audit"}
-        :active when count == length(checks) -> {total, "Return to Juno Rook and report the billing records"}
-        :active -> {count + 2, "Collect the outstanding commercial and depot records"}
-        :completed -> {total, "The Account Holder complete. Await the next assignment from Juno Rook"}
+        :available -> 1
+        :active -> count + 2
+        :completed -> total
       end
 
-    %{chapter: mission.chapter, chapter_title: "Following the Money · #{mission.title}",
+    content = mission.presentation
+    prompt = prompt(mission, state)
+
+    %{chapter: mission.chapter, chapter_title: "#{content.chapter_title} · #{mission.title}",
       mission_id: mission.id, step: step, total_steps: total, complete: completed?,
       skipped: false, can_skip: false, license: true,
       reward: if(completed? and is_map(receipt), do: %{credits: receipt.credits}, else: nil),
-      prompt: %{speaker: "Juno Rook", station: "Green Starbase Mission Office",
-        text: greeting(state), objective: objective, checks: checks, action: nil}}
+      prompt: %{speaker: content.speaker, station: content.station,
+        text: prompt.text, objective: prompt.objective, checks: checks, action: nil}}
   end
 
-  def greeting(%State{status: :available}),
-    do: "We have a lead on the clearing account. Ask me about the audit."
+  def greeting(mission, %State{} = state), do: prompt(mission, state).text
 
-  def greeting(%State{status: :active} = state) do
-    if MapSet.size(state.completed) == 2,
-      do: "Both records are ready. Report your findings so we can settle the assignment.",
-      else: "Tarek and Sera have the records we need. Bring both back to me."
+  defp prompt(mission, %State{status: :active} = state) do
+    if Enum.all?(mission.objectives, &MapSet.member?(state.completed, &1.id)),
+      do: mission.presentation.ready,
+      else: mission.presentation.active
   end
 
-  def greeting(%State{status: :completed}),
-    do: "Your billing records are secured and your payment is settled. I'll be in touch when the next assignment is ready."
+  defp prompt(mission, %State{status: status}), do: Map.fetch!(mission.presentation, status)
 end
