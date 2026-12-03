@@ -153,14 +153,21 @@ defmodule Core.World.StationInterior do
     {x, z} =
       Enum.reduce(1..count, {pose.x, pose.z}, fn _, {x, z} ->
         next_x = x + dx / count
-        x = if room_at(next_x, z, station_id), do: next_x, else: x
+        x = if room_at(next_x, z, station_id) && terrain_step?(station_id, x, z, next_x, z),
+          do: next_x, else: x
         next_z = z + dz / count
-        z = if room_at(x, next_z, station_id), do: next_z, else: z
+        z = if room_at(x, next_z, station_id) && terrain_step?(station_id, x, z, x, next_z),
+          do: next_z, else: z
         {x, z}
       end)
 
     %{pose | x: x, z: z, yaw: yaw, room_id: room_at(x, z, station_id) || pose.room_id}
   end
+
+  defp terrain_step?("sol:surface:earth:arrival_site", x, z, next_x, next_z),
+    do: Core.World.EarthTerrain.walkable_step?(x, z, next_x, next_z)
+
+  defp terrain_step?(_, _, _, _, _), do: true
 
   defp valid_look_delta?(n), do: is_number(n) and finite?(n) and abs(n) <= 0.35
   defp valid_pitch?(n), do: is_number(n) and finite?(n) and abs(n) <= @pitch_limit
