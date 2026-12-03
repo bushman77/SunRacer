@@ -754,4 +754,60 @@ defmodule Core.World.MercuryForwardBaseDockingIntegrationTest do
              World.launch(session.id, ctx.opts)
     assert :ok = World.disconnect(session.id, ctx.opts)
   end
+  test "Earth shuttle preserves the berth, denies flight on the surface and returns", ctx do
+    in_mercury_orbit!(@pilot, "earth")
+    %{position_3d: center, collision_radius_km: radius} = OrbitalEntry.space_base("earth")
+    approach = %Position{x: center.x + radius + 10.0, y: center.y, z: center.z}
+    session = connect!(ctx, approach, @pilot, map_id: "sol:earth")
+    assert {:ok, %{docked: true}} = World.dock(session.id, ctx.opts)
+    assert {:ok, before} = World.ship_condition(session.id, ctx.opts)
+    owner = self()
+    save = fn report -> send(owner, {:passenger_saved, report}); :ok end
+
+    # The hangar spawn is out of range; no teleport or checkpoint.
+    assert {:error, :station_attendant_out_of_range} =
+      World.surface_transfer(session.id, "transit", "board_surface", save, ctx.opts)
+    refute_receive {:passenger_saved, _}, 10
+    :ok = World.restore_station_position(session.id,
+      %{room_id: "main_hangar", x: 14.0, z: 30.0, yaw: 0.0}, ctx.opts)
+
+    assert {:error, :db_offline} =
+      World.surface_transfer(session.id, "transit", "board_surface",
+        fn _ -> {:error, :db_offline} end, ctx.opts)
+    assert {:ok, unchanged} = World.ship_condition(session.id, ctx.opts)
+    assert unchanged.station_position.room_id == "main_hangar"
+
+    assert {:ok, %{passenger_transferred: true, station_id: "sol:surface:earth:arrival_site"}} =
+      World.surface_transfer(session.id, "transit", "board_surface", save, ctx.opts)
+    assert_receive {:passenger_saved, %{station_position: %{room_id: "earth_surface"}}}
+    assert {:ok, surface} = World.ship_condition(session.id, ctx.opts)
+    assert surface.position == before.position
+    assert surface.combat == before.combat
+    assert surface.station_id == "sol:base:earth"
+    assert {:error, :passenger_on_surface} = World.launch(session.id, ctx.opts)
+    assert {:error, :ship_docked} = World.solar_set_course(session.id, "mars", ctx.opts)
+    assert {:error, :unknown_station_attendant} =
+      World.station_talk(session.id, "transit", "greeting", ctx.opts)
+    assert {:error, :unknown_station_attendant} =
+      World.surface_transfer(session.id, "transit", "board_surface", save, ctx.opts)
+
+    assert {:ok, _} = World.station_walk(session.id,
+      %{"forward" => -1, "strafe" => 0, "turn" => 0}, ctx.opts)
+    state = tick!(ctx, 20, "sol:earth")
+    assert [%{station_id: "sol:surface:earth:arrival_site", room_id: "earth_surface", z: z}] =
+      state.station_avatars
+    assert z > 30
+    assert {:error, :station_attendant_out_of_range} =
+      World.surface_transfer(session.id, "return_shuttle", "return_orbit", save, ctx.opts)
+
+    :ok = World.restore_station_position(session.id, Core.World.EarthArrival.arrival(), ctx.opts)
+    assert {:ok, %{passenger_transferred: true, station_id: "sol:base:earth"}} =
+      World.surface_transfer(session.id, "return_shuttle", "return_orbit", save, ctx.opts)
+    assert_receive {:passenger_saved, %{station_position: %{room_id: "main_hangar"}}}
+    assert {:ok, returned} = World.ship_condition(session.id, ctx.opts)
+    assert returned.position == before.position
+    assert returned.combat == before.combat
+    assert {:ok, %{docked: false}} = World.launch(session.id, ctx.opts)
+    assert :ok = World.disconnect(session.id, ctx.opts)
+  end
 end
