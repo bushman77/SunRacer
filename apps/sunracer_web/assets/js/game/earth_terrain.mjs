@@ -1,4 +1,4 @@
-// Local revision-one terrain contract. Keep in parity with Core.World.EarthTerrain.
+// Local revision-two terrain contract. Keep in parity with Core.World.EarthTerrain.
 export const GRID_STEP = 10
 export function terrainVertex(x, z) {
   const t = Math.max(0, Math.min(1, (Math.max(Math.abs(x), Math.abs(z)) - 70) / 330))
