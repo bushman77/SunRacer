@@ -1,0 +1,195 @@
+defmodule Sunracer.Quest.PersistenceTest do
+  use Sunracer.DataCase
+
+  import Sunracer.AccountsFixtures
+  alias Sunracer.Accounts.PlayerAccount
+  alias Sunracer.Quest.{Codec, Event, Instance, Loader, Persistence, Router, State}
+  alias Sunracer.Story.{Progress, Reward, Prologue}
+
+  @root Path.expand("../../../priv/quests", __DIR__)
+  @mission_path Path.join(@root, "campaign/sol/following_money/account_holder.exs")
+
+  setup do
+    assert {:ok, registry} = Loader.load(@root)
+    assert {:ok, mission} = Loader.read_campaign(@mission_path, registry)
+    assert {:ok, index} = Router.new([mission], registry)
+    pilot = player_account_fixture()
+    [tarek, sera] = mission.objectives
+
+    %{mission: mission, index: index, pilot: pilot.id, tarek: tarek, sera: sera}
+  end
+
+  defp qualify(ctx, balance) do
+    now = DateTime.utc_now()
+    p = ctx.mission.prerequisite
+
+    Repo.insert!(%Progress{
+      user_id: ctx.pilot, chapter: Prologue.chapter(), step: 10,
+      skipped: false, flags: %{}, step_started_at: now, completed_at: now
+    }, on_conflict: :nothing, conflict_target: [:user_id, :chapter])
+
+    Repo.insert!(%Progress{
+      user_id: ctx.pilot, chapter: p.chapter, step: 10,
+      skipped: false, flags: Map.new(p.flags, &{&1, true}),
+      step_started_at: now, completed_at: now
+    })
+
+    for {id, credits} <- Enum.zip(p.receipts, [200, 400, 600]) do
+      Repo.insert!(%Reward{user_id: ctx.pilot, reward_id: id, credits: credits})
+    end
+
+    Repo.update!(Ecto.Changeset.change(Repo.get!(PlayerAccount, ctx.pilot), credits: balance))
+    :ok
+  end
+
+  defp event(ctx, kind, contact, id) do
+    %Event{
+      id: id, kind: kind, pilot_id: ctx.pilot,
+      mission_id: ctx.mission.id, revision: ctx.mission.revision,
+      system_id: "sol", contact: contact
+    }
+  end
+
+  defp record(ctx, kind, contact, id),
+    do: Persistence.record(ctx.index, event(ctx, kind, contact, id))
+
+  defp credits(ctx), do: Repo.get!(PlayerAccount, ctx.pilot).credits
+  defp row(ctx), do: Repo.get_by(Instance, user_id: ctx.pilot, mission_id: ctx.mission.id)
+  defp reward(ctx), do: Repo.get_by(Reward, user_id: ctx.pilot, reward_id: ctx.mission.id)
+
+  defp accept(ctx) do
+    assert {:ok, state, []} = record(ctx, :accept, ctx.mission.accept, "accept")
+    assert state.status == :active
+    state
+  end
+
+  defp objectives(ctx) do
+    assert {:ok, _, []} = record(ctx, :dialogue, ctx.tarek.contact, "tarek")
+    assert {:ok, state, [fee]} = record(ctx, :fee_confirmed, ctx.sera.contact, "sera")
+    {state, fee}
+  end
+
+  test "missing prerequisites and read-only topics never create an instance", ctx do
+    assert :ignored = record(ctx, :accept, ctx.mission.accept, "unqualified")
+    assert :ok = qualify(ctx, 500)
+    assert :ignored = record(ctx, :offer, ctx.mission.offer, "offer")
+    assert :ignored = record(ctx, :fee_preview, ctx.sera.fee.preview, "preview")
+    assert :ignored = record(ctx, :dialogue, ctx.tarek.contact, "premature")
+    refute row(ctx)
+    refute reward(ctx)
+    assert credits(ctx) == 500
+  end
+
+  test "acceptance rechecks completed chapter flags and receipts in the database", ctx do
+    qualify(ctx, 500)
+    prior = Repo.get_by!(Progress, user_id: ctx.pilot, chapter: ctx.mission.prerequisite.chapter)
+    Repo.update!(Ecto.Changeset.change(prior, skipped: true))
+    assert :ignored = record(ctx, :accept, ctx.mission.accept, "skipped")
+    Repo.update!(Ecto.Changeset.change(prior, skipped: false, flags: %{}))
+    assert :ignored = record(ctx, :accept, ctx.mission.accept, "flags")
+    Repo.update!(Ecto.Changeset.change(prior, flags: prior.flags))
+    receipt = Repo.get_by!(Reward, user_id: ctx.pilot, reward_id: hd(ctx.mission.prerequisite.receipts))
+    Repo.delete!(receipt)
+    assert :ignored = record(ctx, :accept, ctx.mission.accept, "receipt")
+    refute row(ctx)
+  end
+
+  test "paid mission persists evidence and receipts and never pays twice", ctx do
+    qualify(ctx, 500)
+    accepted = accept(ctx)
+    assert {:ok, ^accepted} = Persistence.load(ctx.mission, ctx.pilot)
+    assert :ignored = record(ctx, :accept, ctx.mission.accept, "repeat")
+    assert :ignored = record(ctx, :turn_in, ctx.mission.turn_in, "early")
+    assert :ignored = record(ctx, :fee_preview, ctx.sera.fee.preview, "preview")
+    {state, fee} = objectives(ctx)
+    assert fee.mode == :debit
+    assert credits(ctx) == 460
+    assert {:ok, ^state} = Persistence.load(ctx.mission, ctx.pilot)
+    assert :ignored = record(ctx, :fee_confirmed, ctx.sera.contact, "sera")
+    assert :ignored = record(ctx, :fee_confirmed, ctx.sera.contact, "sera-new-id")
+    assert credits(ctx) == 460
+
+    assert {:ok, complete, [intent]} = record(ctx, :turn_in, ctx.mission.turn_in, "finish")
+    assert intent.credited_credits == 300
+    assert complete.status == :completed
+    assert {:ok, ^complete} = Persistence.load(ctx.mission, ctx.pilot)
+    assert %Reward{credits: 300, details: details} = reward(ctx)
+    assert details["gross_credits"] == 300
+    assert details["advance_offset"] == 0
+    assert details["funding"][ctx.sera.id]["mode"] == "debit"
+    assert %Instance{status: "completed", completed_at: %DateTime{}} = row(ctx)
+    assert :ignored = record(ctx, :turn_in, ctx.mission.turn_in, "finish-again")
+    assert credits(ctx) == 760
+  end
+
+  test "zero balance uses the full advance and settles 260 credits", ctx do
+    qualify(ctx, 0)
+    accept(ctx)
+    {_state, fee} = objectives(ctx)
+    assert fee.mode == :advance
+    assert credits(ctx) == 0
+    assert {:ok, _, [intent]} = record(ctx, :turn_in, ctx.mission.turn_in, "finish")
+    assert intent.advance_offset == 40
+    assert credits(ctx) == 260
+    assert %Reward{credits: 260, details: %{"advance_offset" => 40}} = reward(ctx)
+  end
+
+  test "a balance of 39 is not partially debited", ctx do
+    qualify(ctx, 39)
+    accept(ctx)
+    {_state, fee} = objectives(ctx)
+    assert fee.mode == :advance
+    assert credits(ctx) == 39
+    assert {:ok, _, [_]} = record(ctx, :turn_in, ctx.mission.turn_in, "finish")
+    assert credits(ctx) == 299
+  end
+
+  test "exactly 40 credits is debited and earns the gross reward", ctx do
+    qualify(ctx, 40)
+    accept(ctx)
+    {_state, fee} = objectives(ctx)
+    assert fee.mode == :debit
+    assert credits(ctx) == 0
+    assert {:ok, _, [_]} = record(ctx, :turn_in, ctx.mission.turn_in, "finish")
+    assert credits(ctx) == 300
+  end
+
+  test "another pilot has independent progress and cannot inherit a paid objective", ctx do
+    qualify(ctx, 500)
+    accept(ctx)
+    {state, _fee} = objectives(ctx)
+    other = %{ctx | pilot: player_account_fixture().id}
+    qualify(other, 500)
+    assert :ignored = record(other, :turn_in, ctx.mission.turn_in, "finish")
+    assert {:ok, %State{status: :available}} = Persistence.load(ctx.mission, other.pilot)
+    refute row(other)
+    assert {:ok, ^state} = Persistence.load(ctx.mission, ctx.pilot)
+    assert credits(other) == 500
+  end
+
+  test "a preexisting inconsistent reward fails closed without modifying progress or credits", ctx do
+    qualify(ctx, 500)
+    accept(ctx)
+    {state, _fee} = objectives(ctx)
+    Repo.insert!(%Reward{user_id: ctx.pilot, reward_id: ctx.mission.id, credits: 300})
+    assert {:error, :inconsistent_reward_receipt} =
+             record(ctx, :turn_in, ctx.mission.turn_in, "finish")
+    assert credits(ctx) == 460
+    assert {:ok, ^state} = Persistence.load(ctx.mission, ctx.pilot)
+  end
+
+  test "codec rejects incompatible revisions, missing evidence and invalid funding", ctx do
+    qualify(ctx, 500)
+    accept(ctx)
+    {state, _fee} = objectives(ctx)
+    saved = row(ctx)
+    assert {:ok, ^state} = Codec.decode(saved, ctx.mission)
+    assert {:error, :invalid_saved_state} = Codec.decode(saved, %{ctx.mission | revision: 2})
+    assert {:error, :invalid_saved_state} =
+             Codec.decode(%{saved | data: Map.put(saved.data, "evidence", [])}, ctx.mission)
+    assert {:error, :invalid_saved_state} =
+             Codec.decode(%{saved | data: Map.put(saved.data, "funding", %{})}, ctx.mission)
+    assert {:error, :invalid_saved_state} =
+             Codec.decode(%{saved | data: Map.put(saved.data, "processed", ["accept"])}, ctx.mission)
+  end
+end
