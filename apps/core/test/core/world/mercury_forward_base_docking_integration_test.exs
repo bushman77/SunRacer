@@ -522,16 +522,21 @@ defmodule Core.World.MercuryForwardBaseDockingIntegrationTest do
     assert :ok = World.disconnect(session.id, ctx.opts)
   end
 
-  test "Green Starbase keeps its own six posts and none of Mercury's", ctx do
+  test "Green Starbase, Mercury and Earth keep separate local rosters", ctx do
     assert Enum.map(StationAttendants.public("sol:starbase:green"), & &1.id) ==
              ~w(repair trade outfitting resupply missions comms)
 
     assert Enum.map(StationAttendants.public(@station), & &1.id) == ~w(operations)
+    assert Enum.map(StationAttendants.public("sol:base:earth"), & &1.id) == ~w(transit)
 
     # A roster is local to its station; an unknown or undockable station has none.
     assert StationAttendants.public("sol:base:mars") == []
     assert StationAttendants.public("sol:refinery:mercury") == []
-    assert StationAttendants.stations() == ["sol:base:mercury", "sol:starbase:green"]
+    assert StationAttendants.stations() == [
+             "sol:base:earth",
+             "sol:base:mercury",
+             "sol:starbase:green"
+           ]
     assert ctx.stats != nil
   end
 
