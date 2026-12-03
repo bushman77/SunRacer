@@ -6,7 +6,7 @@ defmodule Core.Universe.SurfaceTransit do
   both playable endpoints exist. This module never moves a pilot or ship.
   """
 
-  alias Core.Universe.{Sol, Stations}
+  alias Core.Universe.{Sol, Stations, SurfaceRegions}
 
   @solid_bodies ~w(mercury venus earth mars pluto)
   @earth_route %{
@@ -26,7 +26,8 @@ defmodule Core.Universe.SurfaceTransit do
   def route_from(station_id) do
     with {:ok, body_id} <- Stations.dockable_body(station_id),
          true <- surface_capable?(body_id),
-         true <- station_id == @earth_route.station_id do
+         true <- station_id == @earth_route.station_id,
+         {:ok, %{body_id: ^body_id}} <- SurfaceRegions.fetch(@earth_route.destination_id) do
       {:ok, @earth_route}
     else
       _ -> {:error, :surface_route_unavailable}
