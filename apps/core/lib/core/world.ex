@@ -131,6 +131,20 @@ defmodule Core.World do
     end
   end
 
+  def surface_transfer(session_id, attendant_id, topic, callback, opts \\ []) do
+    with {:ok, session} <- fetch_session(Keyword.get(opts, :sessions, SessionManager), session_id) do
+      MapServer.surface_transfer(Keyword.get(opts, :registry, Core.World.Registry),
+        session.map_id, session.id, session.entity_id, attendant_id, topic, callback)
+    end
+  end
+
+  def checkpoint_pose(session_id, callback, opts \\ []) do
+    with {:ok, session} <- fetch_session(Keyword.get(opts, :sessions, SessionManager), session_id) do
+      MapServer.checkpoint_pose(Keyword.get(opts, :registry, Core.World.Registry),
+        session.map_id, session.id, session.entity_id, callback)
+    end
+  end
+
   def station_talk(session_id, attendant_id, topic, opts \\ []) do
     with {:ok, session} <- fetch_session(
            Keyword.get(opts, :sessions, SessionManager), session_id) do
