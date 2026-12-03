@@ -51,9 +51,10 @@ defmodule Sunracer.Quest.Persistence do
     pilot_id = event.pilot_id
     # Match legacy Story's prologue-first lock ordering. Serialize all quest
     # transitions for this pilot, including first acceptance (no instance yet).
-    with %Progress{} <- lock_progress(pilot_id, Prologue.chapter()),
-         %Progress{} = prior <- lock_progress(pilot_id, mission.prerequisite.chapter),
-         %PlayerAccount{} = account <- lock_account(pilot_id) do
+    with {%Progress{}, :missing_prologue} <- {lock_progress(pilot_id, Prologue.chapter()), :missing_prologue},
+         {%Progress{} = prior, :missing_prerequisite} <-
+           {lock_progress(pilot_id, mission.prerequisite.chapter), :missing_prerequisite},
+         {%PlayerAccount{} = account, :missing_account} <- {lock_account(pilot_id), :missing_account} do
       row = lock_instance(pilot_id, mission.id)
 
       state =
@@ -79,7 +80,14 @@ defmodule Sunracer.Quest.Persistence do
         :ignored -> :ignored
       end
     else
-      _ -> :ignored
+      {_, :missing_account} ->
+        Repo.rollback(:missing_account)
+      {_, reason} ->
+        if Sunracer.Quest.Station.enabled?() do
+          Logger.debug("Quest settlement declined: #{reason}",
+            quest_reason: reason, pilot_id: pilot_id, mission_id: mission.id, event_kind: event.kind)
+        end
+        :ignored
     end
   end
 
