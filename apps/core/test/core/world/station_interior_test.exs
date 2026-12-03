@@ -95,4 +95,33 @@ defmodule Core.World.StationInteriorTest do
       assert {:ok, ^pose} = pose |> Room.dump() |> Room.from_saved()
     end
   end
+  test "Earth's industrial corridor connects rooms through actual openings" do
+    station = "sol:base:earth"
+    assert Room.valid_pose?(Room.initial(), station)
+    assert Room.room_at(0, -80, station) == "industrial_spine"
+    assert Room.room_at(0, -115, station) == "shuttle_bay"
+    assert Room.room_at(-20, -50, station) == "operations_control"
+    assert Room.room_at(20, -50, station) == "cargo_control"
+    assert Room.room_at(-20, -84, station) == "processing_deck"
+    assert Room.room_at(20, -84, station) == "transit_office"
+    assert Room.room_at(-9, -61, station) == nil
+    assert Room.room_at(0, -115) == "concourse"
+
+    origin = %{room_id: "industrial_spine", x: 0.0, z: -52.0, yaw: 0.0}
+    input = %{forward: 0.0, strafe: -1.0, turn: 0.0}
+    reached = Enum.reduce(1..20, origin, fn _, pose ->
+      Room.step(pose, input, 0.1, station)
+    end)
+    assert reached.room_id == "operations_control"
+    blocked = Enum.reduce(1..20, %{origin | z: -61.0}, fn _, pose ->
+      Room.step(pose, input, 0.1, station)
+    end)
+    assert blocked.room_id == "industrial_spine"
+    assert_in_delta blocked.x, -8.0, 0.36
+    saved = Room.dump(reached, station)
+    assert {:ok, ^reached} = Room.from_saved(saved, station)
+    assert :error = Room.from_saved(saved)
+    assert :error = Room.from_saved(%{"room_id" => "concourse", "x" => 0,
+      "z" => -145, "yaw" => 0}, station)
+  end
 end
