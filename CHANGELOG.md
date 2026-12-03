@@ -1,3 +1,10 @@
+## 2026-12-02 — Quest engine milestone 2A (quest_engine only)
+
+- Owner reports all eight foundation tests and full umbrella suite passed after the loader test sigil delimiter fix (0560dbb); full-suite counts were not supplied.
+- Added single-mission Campaign validation, a separately loaded campaign content directory, and the Account Holder definition plus individual Juno, Tarek and Sera NPC scripts. Validates referenced topics, separate offer/acceptance and preview/confirmation, unique IDs/evidence, known acyclic dependencies and the bounded fee/advance contract.
+- Eight campaign tests added. No live gameplay wiring, economic effect, database migration or legacy story modification. The mission is not playable. Content revision 1 and newly assigned acceptance/confirmation topic IDs are implementation decisions; approved narrative revision 0.3 remains unchanged.
+- New tests, full suite and precommit not run in editing environment (no Elixir/Mix); no manual verification or deployment. Next: run both quest suites locally, then implement pure transitions and campaign sequencing (2B) before trusted event and persistence integration.
+
 ## 2026-12-02 — Quest engine milestone 1 (quest_engine branch only)
 
 - Owner approved separate per-character Elixir .exs scripts and campaign definitions, with a compiled server-authoritative engine inspired by EQEmulator. Architecture and phased rollout: docs/story/QUEST_ENGINE.md.
