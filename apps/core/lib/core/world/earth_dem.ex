@@ -10,12 +10,12 @@ defmodule Core.World.EarthDem do
   @path Path.expand("../../../priv/terrain/earth_arrival.b64", __DIR__)
   @external_resource @path
   @encoded File.read!(@path) |> String.trim()
-  @samples if @encoded == "none", do: nil, else: Base.decode64!(@encoded)
+  @samples (if @encoded == "none", do: nil, else: Base.decode64!(@encoded))
   if @samples != nil and byte_size(@samples) != @side * @side * 2 do
     raise "Invalid Earth DEM sample count; rerun scripts/import_earth_dem.py"
   end
-  @id if @samples, do: Base.encode16(:crypto.hash(:sha256, @samples), case: :lower),
-    else: "procedural-v2"
+  @id (if @samples, do: Base.encode16(:crypto.hash(:sha256, @samples), case: :lower),
+    else: "procedural-v2")
 
   def available?, do: @samples != nil
   def id, do: @id
