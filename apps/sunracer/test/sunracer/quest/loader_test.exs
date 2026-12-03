@@ -63,9 +63,9 @@ defmodule Sunracer.Quest.LoaderTest do
 
   test "rejects embedded calls and duplicate literal keys", %{root: root} do
     path = Path.join(root, "bad.exs")
-    File.write!(path, ~S(%{npc: "operations", station: String.trim(" mercury ")}))
+    File.write!(path, ~S|%{npc: "operations", station: String.trim(" mercury ")}|)
     assert {:error, {^path, _}} = Loader.read(path)
-    File.write!(path, ~S(%{npc: "operations", npc: "missions"}))
+    File.write!(path, ~S|%{npc: "operations", npc: "missions"}|)
     assert {:error, {^path, :duplicate_key}} = Loader.read(path)
   end
 
