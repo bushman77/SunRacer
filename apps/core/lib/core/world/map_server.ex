@@ -82,6 +82,17 @@ defmodule Core.World.MapServer do
   def docking_status(registry, map_id, session_id, entity_id),
     do: call_map(registry, map_id, {:docking_status, session_id, entity_id})
 
+  @doc "Authorize and persist a passenger transfer before exposing the new location."
+  def surface_transfer(registry, map_id, session_id, entity_id, attendant_id, topic, callback)
+      when is_function(callback, 1),
+      do: call_map(registry, map_id,
+        {:surface_transfer, session_id, entity_id, attendant_id, topic, callback})
+
+  @doc "Serialize a durable pose checkpoint with movement and passenger transfers."
+  def checkpoint_pose(registry, map_id, session_id, entity_id, callback)
+      when is_function(callback, 1),
+      do: call_map(registry, map_id, {:checkpoint_pose, session_id, entity_id, callback})
+
   def station_walk(registry, map_id, session_id, entity_id, input),
     do: call_map(registry, map_id, {:station_walk, session_id, entity_id, input})
 
@@ -417,6 +428,42 @@ defmodule Core.World.MapServer do
     {:reply, result, state}
   end
 
+  def handle_call({:checkpoint_pose, session_id, entity_id, callback}, _from, state) do
+    result =
+      with {:ok, ship} <- find_session_entity(state, session_id, entity_id),
+           true <- ship.session_id == session_id do
+        callback.(player_ship_report(ship, state))
+      else
+        false -> {:error, :session_mismatch}
+        error -> error
+      end
+    {:reply, result, state}
+  end
+
+  def handle_call({:surface_transfer, session_id, entity_id, attendant_id, topic, callback},
+                  _from, state) do
+    with {:ok, %{status: :alive} = ship} <- parked_station_ship(state, session_id, entity_id),
+         %{room_id: _} = pose <- Map.get(state.station_avatars, entity_id),
+         location <- Core.World.EarthArrival.location(ship.docked_station_id, pose),
+         {:ok, _} <- StationAttendants.talk(location, pose, ship, attendant_id, "greeting"),
+         {:ok, destination} <- Core.World.EarthArrival.destination(location, attendant_id, topic) do
+      updated = %{state |
+        station_avatars: Map.put(state.station_avatars, entity_id, destination),
+        station_inputs: Map.delete(state.station_inputs, entity_id)}
+      case callback.(player_ship_report(ship, updated)) do
+        :ok ->
+          {:reply, {:ok, %{station_id: Core.World.EarthArrival.location(ship.docked_station_id, destination),
+            passenger_transferred: true}}, updated}
+        {:error, _} = error ->
+          {:reply, error, state}
+      end
+    else
+      {:ok, _} -> {:reply, {:error, :ship_not_alive}, state}
+      {:error, _} = error -> {:reply, error, state}
+      _ -> {:reply, {:error, :invalid_passenger_location}, state}
+    end
+  end
+
   def handle_call({:docking_status, session_id, entity_id}, _from, state) do
     result =
       with {:ok, ship} <- find_session_entity(state, session_id, entity_id) do
@@ -454,10 +501,11 @@ defmodule Core.World.MapServer do
     result =
       with {:ok, ship} <- parked_station_ship(state, session_id, entity_id),
            %{room_id: _, x: _, z: _, yaw: _} = pose <- Map.get(state.station_avatars, entity_id),
-           true <- StationInterior.valid_pose?(pose, ship.docked_station_id) do
+           location <- Core.World.EarthArrival.location(ship.docked_station_id, pose),
+           true <- StationInterior.valid_pose?(pose, location) do
         {:ok, pose
               |> Map.take([:room_id, :x, :z, :yaw])
-              |> Map.put(:station_id, ship.docked_station_id)}
+              |> Map.put(:station_id, location)}
       else
         _ -> {:error, :not_docked}
       end
@@ -493,7 +541,7 @@ defmodule Core.World.MapServer do
     result =
       with {:ok, ship} <- parked_station_ship(state, session_id, entity_id) do
         pose = Map.get(state.station_avatars, entity_id, StationInterior.initial())
-        StationAttendants.talk(ship.docked_station_id, pose, ship, attendant_id, topic)
+        StationAttendants.talk(Core.World.EarthArrival.location(ship.docked_station_id, pose), pose, ship, attendant_id, topic)
       end
     {:reply, result, state}
   end
@@ -573,7 +621,7 @@ defmodule Core.World.MapServer do
   def handle_call({:restore_station_position, session_id, entity_id, pose},
                   _from, state) do
     with {:ok, ship} <- parked_station_ship(state, session_id, entity_id),
-         true <- StationInterior.valid_pose?(pose, ship.docked_station_id) do
+         true <- StationInterior.valid_pose?(pose, Core.World.EarthArrival.location(ship.docked_station_id, pose)) do
       updated = %{state | station_avatars: Map.put(state.station_avatars, entity_id, pose)}
       {:reply, :ok, updated}
     else
@@ -609,6 +657,9 @@ defmodule Core.World.MapServer do
   def handle_call({:launch, session_id, entity_id}, _from, state) do
     case Map.get(state.docked_ships, entity_id) do
       %Entity{session_id: ^session_id, docked: true} = parked ->
+        if Core.World.EarthArrival.surface?(parked.docked_station_id, Map.get(state.station_avatars, entity_id)) do
+          {:reply, {:error, :passenger_on_surface}, state}
+        else
         station_id = parked.docked_station_id || GreenStarbase.id()
         %{position: position, attitude: attitude} = station_launch_pose(station_id)
         ship = %{parked |
@@ -625,6 +676,7 @@ defmodule Core.World.MapServer do
           station_id: station_id, docked: false})
         {:reply, {:ok, %{station_id: station_id,
           docked: false, entity: public_entity(ship)}}, updated}
+        end
       %Entity{} -> {:reply, {:error, :session_mismatch}, state}
       nil -> {:reply, {:error, :not_docked}, state}
     end
@@ -1589,7 +1641,7 @@ defmodule Core.World.MapServer do
     poses = Map.new(state.station_avatars, fn {id, pose} ->
       input = Map.get(state.station_inputs, id, StationInterior.idle())
       {id, StationInterior.step(pose, input, state.tick_ms / 1_000,
-        berth_station_id(state, id))}
+        Core.World.EarthArrival.location(berth_station_id(state, id), pose))}
     end)
     %{state | station_avatars: poses}
   end
@@ -2675,12 +2727,14 @@ defmodule Core.World.MapServer do
         |> Enum.map(fn {id, pose} ->
           pose
           |> Map.put(:player_id, id)
-          |> Map.put(:station_id, berth_station_id(state, id))
+          |> Map.put(:station_id, Core.World.EarthArrival.location(berth_station_id(state, id), pose))
         end)
         |> Enum.sort_by(& &1.player_id),
       station_attendants:
         case candidate_station_id(state) do
           nil -> []
+          "sol:base:earth" -> StationAttendants.public("sol:base:earth") ++
+            StationAttendants.public(Core.World.EarthArrival.region_id())
           station_id -> StationAttendants.public(station_id)
         end,
       # A late-joining desktop/HMD can display the remaining hold without
