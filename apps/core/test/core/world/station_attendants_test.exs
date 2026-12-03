@@ -44,7 +44,7 @@ defmodule Core.World.StationAttendantsTest do
   end
 
   test "successful dialogue carries the canonical station and contact identity" do
-    for station <- ["sol:starbase:green", "sol:base:mercury"] do
+    for station <- ["sol:starbase:green", "sol:base:mercury", "sol:base:earth"] do
       for npc <- StationAttendants.public(station) do
         pose = %{room_id: npc.room_id, x: npc.x, z: npc.z}
 
@@ -76,4 +76,24 @@ defmodule Core.World.StationAttendantsTest do
     assert text =~ "No credits"
   end
 
+  test "Earth transit enquiries are local, read-only and do not permit boarding" do
+    assert [desk] = StationAttendants.public("sol:base:earth")
+    assert desk.id == "transit"
+    assert StationInterior.room_at(desk.x, desk.z) == desk.room_id
+    pose = %{room_id: desk.room_id, x: desk.x, z: desk.z}
+
+    assert {:ok, %{topics: topics}} =
+      StationAttendants.talk("sol:base:earth", pose, @ship, desk.id, "greeting")
+    assert Enum.any?(topics, &(&1.id == "surface_taxi"))
+    assert {:ok, %{message: message}} =
+      StationAttendants.talk("sol:base:earth", pose, @ship, desk.id, "surface_taxi")
+    assert message =~ "Boarding is unavailable"
+
+    assert {:error, :invalid_station_topic} =
+      StationAttendants.talk("sol:base:earth", pose, @ship, desk.id, "board")
+    assert {:error, :station_attendant_out_of_range} =
+      StationAttendants.talk("sol:base:earth", %{pose | x: desk.x + 30}, @ship, desk.id, "surface_taxi")
+    assert {:error, :unknown_station_attendant} =
+      StationAttendants.talk("sol:base:mercury", pose, @ship, desk.id, "surface_taxi")
+  end
 end
