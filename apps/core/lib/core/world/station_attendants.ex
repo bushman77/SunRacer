@@ -133,9 +133,29 @@ defmodule Core.World.StationAttendants do
     }
   ]
 
+  # Earth transit enquiries only. Passenger transfers are not commissioned.
+  @earth_contacts [
+    %{
+      id: "transit", room_id: "main_hangar", name: "Earth Transit Desk",
+      role: "Surface Transportation", x: 14.0, z: 30.0, color: 0x58a8ce,
+      greeting: "Welcome to Earth Forward Base. Your spacecraft stays berthed here while you travel to the surface. Passenger shuttles are not commissioned yet.",
+      topics: [
+        %{id: "destinations", label: "Where can I travel?"},
+        %{id: "surface_taxi", label: "Ask about a taxi to Earth"},
+        %{id: "return", label: "How do I return to my ship?"}
+      ],
+      responses: %{
+        "destinations" => "The planned route connects this orbital base to an authorized Earth surface terminal. The landing site is not open yet.",
+        "surface_taxi" => "Earth passenger service is being commissioned. Boarding is unavailable; no ticket has been issued and no credits have been charged. Do not attempt to descend in your personal ship.",
+        "return" => "The planned return service brings you back to this same orbital base, where your personal ship remains berthed. Until passenger service opens, you can launch normally from the hangar."
+      }
+    }
+  ]
+
   @rosters %{
     "sol:starbase:green" => @green_contacts,
-    "sol:base:mercury" => @mercury_contacts
+    "sol:base:mercury" => @mercury_contacts,
+    "sol:base:earth" => @earth_contacts
   }
 
   @doc "Every station that has a conversational roster, in a stable order."
