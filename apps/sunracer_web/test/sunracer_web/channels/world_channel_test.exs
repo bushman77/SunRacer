@@ -191,6 +191,38 @@ defmodule SunracerWeb.WorldChannelTest do
     leave_and_wait(joined)
   end
 
+  test "scripted station quest cannot be activated from space or a forged conversation" do
+    previous = Application.get_env(:sunracer, :scripted_quests_enabled)
+    Application.put_env(:sunracer, :scripted_quests_enabled, true)
+    on_exit(fn -> Application.put_env(:sunracer, :scripted_quests_enabled, previous) end)
+
+    account = verified_player_account_fixture()
+    {:ok, socket} = authenticated_socket(account)
+    {:ok, _reply, joined} = subscribe_and_join(socket, WorldChannel, "world:1-1")
+
+    for {npc, topic} <- [
+          {"missions", "following_money.offer_account_holder"},
+          {"missions", "following_money.accept_account_holder"},
+          {"resupply", "following_money.confirm_depot_fee"}
+        ] do
+      ref = push(joined, "station_talk", %{
+        "attendant_id" => npc,
+        "topic" => topic,
+        "station_id" => "sol:starbase:green",
+        "pilot_id" => account.id,
+        "context" => %{"kind" => "offer", "session_id" => 1},
+        "room_id" => "mission_office",
+        "x" => 0,
+        "z" => 0
+      })
+      assert_reply ref, :error, %{reason: "not_docked"}
+    end
+
+    refute Sunracer.Repo.get_by(Sunracer.Quest.Instance, user_id: account.id,
+      mission_id: "sol.following_money.account_holder")
+    leave_and_wait(joined)
+  end
+
   test "station dialogue channel cannot be used from open space or forged input" do
     account = verified_player_account_fixture()
     {:ok, socket} = authenticated_socket(account)
