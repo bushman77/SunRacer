@@ -2164,6 +2164,9 @@ class SpaceClient {
         trade_exchange: "Trade Exchange", outfitting: "Equipment & Outfitting",
         resupply: "Resupply", mission_office: "Mission Office",
         communications: "Communications & Personnel",
+        industrial_spine: "Industrial Corridor", operations_control: "Operations Control",
+        cargo_control: "Cargo Control", processing_deck: "Processing Deck",
+        transit_office: "Transit Office", shuttle_bay: "Shuttle Bay",
       }
       display.textContent = "Current area: " +
         (names[this.stationPosition?.room_id] || "Main Hangar")
