@@ -3,6 +3,8 @@
 **Revision:** 0.1 · 2026-12-03  
 **Status:** Earth-first interior implementation; local compilation and gameplay verification pending. Mercury and Green Starbase retain their existing geometry for this milestone.
 
+> **Later implementation update — 2026-12-03:** The Earth Transit Desk now offers free direct passenger boarding to the outdoor arrival site, with return at the surface attendant. The physical shuttle bay remains decorative.
+
 Related: [Planetary transit](PLANETARY_TRANSIT.md), [Research and technology](RESEARCH_AND_TECHNOLOGY.md), [Quest engine](QUEST_ENGINE.md).
 
 ## Purpose
