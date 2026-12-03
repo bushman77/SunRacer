@@ -1,5 +1,6 @@
 import {StationPilotModels} from "./station_pilot_models.mjs"
 import {stationInteriorVisible} from "./green_starbase_interior_state.mjs"
+import {buildForwardRefinery} from "./forward_refinery_art.mjs"
 import {buildGreenStarbaseArt} from "./green_starbase_art.mjs"
 import {
   stationCharacterAsset, positionStationCharacter,
@@ -10,7 +11,8 @@ import {
 // here: the pilot's authenticated room pose is replicated by MapServer, and
 // both the desktop and paired SBS viewer render the same local geometry.
 export class GreenStarbaseInterior {
-  constructor(THREE, scene, {lowPower, loadGltf = null} = {}) {
+  constructor(THREE, scene, {lowPower, loadGltf = null, layout = "starbase"} = {}) {
+    this.layout = layout
     this.scene = scene
     this.lowPower = typeof lowPower === "boolean" ? lowPower :
       typeof navigator !== "undefined" &&
@@ -31,7 +33,8 @@ export class GreenStarbaseInterior {
     this.lastUpdatedAt = null
     this.attendantsLoaded = false
     this.signTexts = []
-    this.build()
+    if (this.layout === "refinery") buildForwardRefinery(this)
+    else this.build()
     this.remotePilots = new StationPilotModels(THREE, this.node)
   }
 
@@ -418,6 +421,7 @@ export class GreenStarbaseInterior {
     this.lastUpdatedAt = time
     this.remotePilots.update(pilots, selfId, delta)
     for (const animator of this.characterAnimators) animator.update(delta)
+    if (!this.doorLeft || !this.doorRight) return
     this.doorOpen += (Number(Boolean(near)) - this.doorOpen) *
       Math.min(1, delta * 12)
     this.doorLeft.position.set(-3.95 - this.doorOpen * 8, 5.5, -83.1)
