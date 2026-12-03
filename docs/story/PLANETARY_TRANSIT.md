@@ -63,6 +63,8 @@ The final region identifier, terminal placement, settlement name, equipment requ
 
 ## 4. Authoritative ownership and transfer
 
+The planet-scale address and passenger checkpoint contracts are implemented in Core; see [PLANETARY_SURFACES.md](PLANETARY_SURFACES.md). The destination is registered as planned, not playable. No durable writer, runtime lifecycle or boarding authority is active.
+
 A pilot has exactly one active playable location: spacecraft, station interior, in transit, or surface region. The stored ship berth is separate from the pilot's playable location. A surface pilot cannot be treated as a walking avatar at the base just because their ship is docked.
 
 Suggested durable state (schema deferred): pilot and ship identity, origin station and orbital map, target region, route ID/revision, transfer ID, phase, last safe endpoint, authoritative arrival/departure timestamps and receipt if applicable. Do not reuse the existing docked boolean as a complete pilot-location model.
