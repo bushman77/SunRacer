@@ -1104,7 +1104,7 @@ export class StereoSpaceView {
       this.cabinCamera.aspect = width / height
       this.cabinCamera.updateProjectionMatrix()
       this.cabinCamera.position.set(pose.x, 1.7, pose.z)
-      this.cabinCamera.rotation.set(0, -pose.yaw, 0, "YXZ")
+      this.cabinCamera.rotation.set(pose.pitch || 0, -pose.yaw, 0, "YXZ")
       this.renderer.setScissorTest(false)
       this.renderer.setViewport(0, 0, width, height)
       this.renderer.render(this.cabinScene, this.cabinCamera)
@@ -1147,8 +1147,9 @@ export class StereoSpaceView {
       const targetX = Number.isFinite(position?.x) ? position.x : 0
       const targetZ = Number.isFinite(position?.z) ? position.z : 43
       const targetYaw = Number.isFinite(position?.yaw) ? position.yaw : 0
+      const targetPitch = Number.isFinite(position?.pitch) ? position.pitch : 0
       if (!this.stationViewPose) {
-        this.stationViewPose = {x: targetX, z: targetZ, yaw: targetYaw}
+        this.stationViewPose = {x: targetX, z: targetZ, yaw: targetYaw, pitch: targetPitch}
       } else {
         const dt = this.stationLastFrameAt == null ? 0 :
           Math.max(0, Math.min(100, time - this.stationLastFrameAt))
@@ -1159,12 +1160,13 @@ export class StereoSpaceView {
         const diff = Math.atan2(Math.sin(targetYaw - this.stationViewPose.yaw),
           Math.cos(targetYaw - this.stationViewPose.yaw))
         this.stationViewPose.yaw += diff * blend
+        this.stationViewPose.pitch += (targetPitch - this.stationViewPose.pitch) * blend
       }
       this.stationLastFrameAt = time
       this.camera.position.set(this.stationViewPose.x, 2.6, this.stationViewPose.z)
       this.camera.up.set(0, 1, 0)
       // Only the person's camera moves. HMD head rotation applies below.
-      this.camera.rotation.set(0, -this.stationViewPose.yaw, 0, "YXZ")
+      this.camera.rotation.set(this.stationViewPose.pitch, -this.stationViewPose.yaw, 0, "YXZ")
       this.camera.updateMatrixWorld(true)
     } else {
       this.hangar.remotePilots.dispose()
