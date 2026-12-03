@@ -2,8 +2,8 @@ defmodule Core.Universe.SurfaceTransit do
   @moduledoc """
   Initial SOL passenger-route catalog. A physical surface, a dockable
   orbital station and a commissioned route are independent capabilities.
-  No route is commissioned until the persistent passenger lifecycle and
-  both playable endpoints exist. This module never moves a pilot or ship.
+  Earth has a development-only, immediate shuttle route; full passenger
+  transit simulation and production commissioning remain separate. This module never moves a pilot or ship.
   """
 
   alias Core.Universe.{Sol, Stations, SurfaceRegions}
@@ -15,7 +15,7 @@ defmodule Core.Universe.SurfaceTransit do
     body_id: "earth",
     station_id: "sol:base:earth",
     destination_id: "sol:surface:earth:arrival_site",
-    status: :uncommissioned
+    status: :development
   }
 
   @doc "Whether a registered SOL body has a solid surface, not landing permission."
@@ -34,10 +34,14 @@ defmodule Core.Universe.SurfaceTransit do
     end
   end
 
-  @doc "No passenger trip may start through the initial uncommissioned catalog."
+  @doc "Resolve the registered development route only when its endpoint is ready."
   def boarding_route(station_id) do
-    with {:ok, _route} <- route_from(station_id) do
-      {:error, :surface_service_uncommissioned}
+    with {:ok, route} <- route_from(station_id),
+         {:ok, %{status: :development_ready}} <- SurfaceRegions.fetch(route.destination_id) do
+      {:ok, route}
+    else
+      {:error, _} = error -> error
+      _ -> {:error, :surface_service_uncommissioned}
     end
   end
 end
