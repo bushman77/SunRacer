@@ -1,0 +1,198 @@
+defmodule Sunracer.Quest.Station do
+  @moduledoc """
+  Internal adapter for authenticated station conversations. A fresh Core
+  greeting proves the interaction at the time of observation. No database
+  work runs inside the map process. The channel owns and consumes context;
+  no client-provided context, event identity, station or credits are accepted.
+  """
+
+  import Ecto.Query
+
+  alias Core.World, as: Simulation
+  alias Core.World.SessionManager
+  alias Sunracer.Quest.{Catalog, Dialogue, Event, Persistence, State}
+  alias Sunracer.Repo
+  alias Sunracer.Story.{Progress, Reward}
+
+  @context_seconds 60
+  @mutation_kinds [:accept, :dialogue, :fee_confirmed, :turn_in]
+
+  def enabled?, do: Application.get_env(:sunracer, :scripted_quests_enabled, false) == true
+
+  @doc "Append eligible choices to an already validated ordinary conversation."
+  def attach_topics(%{topics: topics} = reply, pilot_id) do
+    if enabled?() do
+      catalog = Catalog.snapshot()
+
+      if mission_contact?(catalog.mission, reply) do
+        with {:ok, state} <- Persistence.load(catalog.mission, pilot_id) do
+          facts = facts(catalog.mission, pilot_id, state)
+          options = Dialogue.options(catalog.mission, state, catalog.registry, reply, facts)
+          %{reply | topics: topics ++ public_options(options)}
+        else
+          _ -> reply
+        end
+      else
+        reply
+      end
+    else
+      reply
+    end
+  end
+
+  @doc "Only invoked by the authenticated world channel with its own previous context."
+  def talk(session_id, pilot_id, npc, topic, previous) do
+    if enabled?() do
+      with {:ok, %{player_id: ^pilot_id}} <- SessionManager.fetch(SessionManager, session_id),
+           {:ok, reply} <- Simulation.station_talk(session_id, npc, "greeting") do
+        handle(Catalog.snapshot(), session_id, pilot_id, reply, topic, previous)
+      else
+        :error -> {:error, :session_not_found}
+        {:ok, _} -> {:error, :session_mismatch}
+        {:error, _} = error -> error
+      end
+    else
+      {:error, :invalid_station_topic}
+    end
+  end
+
+  @doc false
+  # Internal seam for tests using the real Core roster. Never expose as a
+  # client endpoint: the reply and identities must have been verified.
+  def handle(catalog, session_id, pilot_id, reply, topic, previous) do
+    mission = catalog.mission
+
+    with {:ok, state} <- Persistence.load(mission, pilot_id),
+         facts <- facts(mission, pilot_id, state),
+         previous <- previous_contact(previous, session_id, pilot_id, mission, reply),
+         {:ok, option} <-
+           Dialogue.resolve(mission, state, catalog.registry, reply, facts, previous, topic),
+         {:ok, next, effects} <- execute(catalog, pilot_id, reply, state, option) do
+      context = context_for(option, session_id, pilot_id, mission, reply)
+      next_previous = previous_contact(context, session_id, pilot_id, mission, reply)
+
+      options =
+        Dialogue.options(mission, next, catalog.registry, reply, facts, next_previous)
+
+      # An offer/preview shows only its explicit confirmation. A player can
+      # decline by closing the conversation or returning to the greeting.
+      topics =
+        if context do
+          public_options(options)
+        else
+          reply.topics ++ public_options(options)
+        end
+
+      response =
+        reply
+        |> Map.put(:topics, topics)
+        |> Map.put(:message, message(option.response, effects))
+        |> Map.put(:quest, snapshot(mission, next))
+
+      {:ok, response, context}
+    end
+  end
+
+  defp execute(catalog, pilot_id, reply, _state, %{kind: kind, id: topic})
+       when kind in @mutation_kinds do
+    mission = catalog.mission
+    [system | _] = String.split(reply.station_id, ":", parts: 2)
+
+    event = %Event{
+      id: Ecto.UUID.generate(),
+      kind: kind,
+      pilot_id: pilot_id,
+      mission_id: mission.id,
+      revision: mission.revision,
+      system_id: system,
+      contact: contact(reply, topic)
+    }
+
+    case Persistence.record(catalog.index, event) do
+      {:ok, next, effects} -> {:ok, next, effects}
+      :ignored -> {:error, :invalid_station_topic}
+      {:error, _} = error -> error
+    end
+  end
+
+  defp execute(_catalog, _pilot_id, _reply, state, _option), do: {:ok, state, []}
+
+  defp facts(mission, pilot_id, %State{status: :available}) do
+    requirement = mission.prerequisite
+    prior = Repo.get_by(Progress, user_id: pilot_id, chapter: requirement.chapter)
+
+    prerequisite =
+      if prior do
+        ids = requirement.receipts
+
+        receipts =
+          Repo.all(from r in Reward,
+            where: r.user_id == ^pilot_id and r.reward_id in ^ids, select: r.reward_id)
+
+        %{chapter: prior.chapter, step: prior.step, skipped: prior.skipped,
+          flags: prior.flags || %{}, receipts: receipts}
+      end
+
+    %{pilot_id: pilot_id, prerequisite: prerequisite}
+  end
+
+  defp facts(_mission, pilot_id, _state), do: %{pilot_id: pilot_id}
+
+  defp context_for(%{kind: kind, id: topic}, session_id, pilot_id, mission, reply)
+       when kind in [:offer, :fee_preview] do
+    %{session_id: session_id, pilot_id: pilot_id, mission_id: mission.id,
+      revision: mission.revision, kind: kind, contact: contact(reply, topic),
+      expires_at: System.monotonic_time(:second) + @context_seconds}
+  end
+
+  defp context_for(_, _, _, _, _), do: nil
+
+  defp previous_contact(
+         %{session_id: session_id, pilot_id: pilot_id, mission_id: id,
+           revision: revision, kind: kind, contact: %{station: station, npc: npc} = contact,
+           expires_at: expires_at},
+         session_id, pilot_id, %{id: id, revision: revision},
+         %{station_id: station, attendant_id: npc}
+       )
+       when kind in [:offer, :fee_preview] and is_integer(expires_at) do
+    if System.monotonic_time(:second) < expires_at, do: {kind, contact}, else: nil
+  end
+
+  defp previous_contact(_, _, _, _, _), do: nil
+
+  defp contact(reply, topic),
+    do: %{station: reply.station_id, npc: reply.attendant_id, topic: topic}
+
+  defp mission_contact?(mission, %{station_id: station, attendant_id: npc}) do
+    contacts = [mission.offer, mission.accept, mission.turn_in] ++
+      Enum.map(mission.objectives, & &1.contact)
+
+    Enum.any?(contacts, &(&1.station == station and &1.npc == npc))
+  end
+
+  defp mission_contact?(_, _), do: false
+
+  defp public_options(options), do: Enum.map(options, &Map.take(&1, [:id, :label]))
+
+  defp snapshot(mission, state) do
+    %{id: mission.id, title: mission.title, status: state.status,
+      completed: Enum.sort(state.completed),
+      objectives: Enum.map(mission.objectives, & &1.id)}
+  end
+
+  defp message(text, effects) do
+    Enum.reduce(effects, String.trim(text), fn
+      %{kind: :fee, mode: :debit, credits: credits}, acc ->
+        acc <> "\n\nAccess fee paid: #{credits} credits."
+
+      %{kind: :fee, mode: :advance, credits: credits}, acc ->
+        acc <> "\n\nHelios advanced #{credits} credits; this will be deducted from your reward."
+
+      %{kind: :reward, gross_credits: gross, advance_offset: offset, credited_credits: credited}, acc ->
+        acc <> "\n\nAssignment complete. Gross reward: #{gross}; advance offset: #{offset}; credited: #{credited}."
+
+      _, acc ->
+        acc
+    end)
+  end
+end
