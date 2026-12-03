@@ -15,6 +15,7 @@ defmodule Sunracer.Quest.EngineTest do
       pilot_id: 42,
       prerequisite: %{
         chapter: mission.prerequisite.chapter,
+        complete: true,
         step: 10,
         skipped: false,
         flags: Map.new(mission.prerequisite.flags, &{&1, true}),
@@ -91,7 +92,7 @@ defmodule Sunracer.Quest.EngineTest do
 
     for wrong <- [
           %{p | chapter: "other"},
-          %{p | step: 9},
+          %{p | complete: false, step: 9},
           %{p | skipped: true},
           %{p | flags: %{}},
           %{p | flags: Map.put(p.flags, hd(ctx.mission.prerequisite.flags), false)},
@@ -103,6 +104,13 @@ defmodule Sunracer.Quest.EngineTest do
     assert :ignored = Engine.apply(ctx.mission, ctx.state, e)
     assert :ignored = Engine.apply(ctx.mission, ctx.state, e, %{ctx.facts | pilot_id: 43})
     assert accept(ctx).status == :active
+  end
+
+  test "legacy chapter completion is independent of its terminal step number", ctx do
+    p = %{ctx.facts.prerequisite | step: 15, complete: true}
+    e = event(ctx.mission, :accept, ctx.mission.accept, "accept-later-step")
+    assert {:ok, %State{status: :active}, []} =
+      Engine.apply(ctx.mission, ctx.state, e, %{ctx.facts | prerequisite: p})
   end
 
   test "wrong acceptance topic and repeat acceptance are ignored", ctx do
