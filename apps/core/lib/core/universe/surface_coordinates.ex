@@ -29,8 +29,15 @@ defmodule Core.Universe.SurfaceCoordinates do
       lat = latitude * :math.pi() / 180.0
       lon = longitude * :math.pi() / 180.0
       cos_lat = :math.cos(lat)
-      from_direction(body, {cos_lat * :math.cos(lon), cos_lat * :math.sin(lon),
-        :math.sin(lat)}, height_m)
+      vector =
+        cond do
+          latitude == 90 -> {0.0, 0.0, 1.0}
+          latitude == -90 -> {0.0, 0.0, -1.0}
+          abs(longitude) == 180 -> {-cos_lat, 0.0, :math.sin(lat)}
+          true -> {cos_lat * :math.cos(lon), cos_lat * :math.sin(lon), :math.sin(lat)}
+        end
+
+      from_direction(body, vector, height_m)
     else
       {:error, :invalid_surface_coordinates}
     end
@@ -78,6 +85,42 @@ defmodule Core.Universe.SurfaceCoordinates do
       {:error, :invalid_surface_coordinates}
     end
   end
+
+  @doc "Convert a body-fixed Cartesian point in metres to a surface address."
+  def from_cartesian(body, %{x: x, y: y, z: z}) do
+    with true <- SurfaceTransit.surface_capable?(body),
+         true <- Enum.all?([x, y, z], &bounded?(&1, 1.0e12)),
+         {:ok, radius} <- Sol.planet_radius_km(body) do
+      height = :math.sqrt(x*x + y*y + z*z) - radius * 1_000.0
+      from_direction(body, {x, y, z}, height)
+    else
+      _ -> {:error, :invalid_surface_coordinates}
+    end
+  end
+
+  def from_cartesian(_, _), do: {:error, :invalid_surface_coordinates}
+
+  @doc "East/up/north tangent-frame offset in metres from a nearby origin."
+  def local_offset(%{body_id: body} = origin, %{body_id: body} = target) do
+    with {:ok, a} <- cartesian(origin), {:ok, b} <- cartesian(target) do
+      horizontal = :math.sqrt(a.x*a.x + a.y*a.y)
+      radius = :math.sqrt(horizontal*horizontal + a.z*a.z)
+      up = {a.x/radius, a.y/radius, a.z/radius}
+      east = if horizontal > 1.0e-8,
+        do: {-a.y/horizontal, a.x/horizontal, 0.0},
+        else: {0.0, 1.0, 0.0}
+      north = cross(up, east)
+      delta = {b.x-a.x, b.y-a.y, b.z-a.z}
+
+      {:ok, %{east_m: dot(delta, east), up_m: dot(delta, up),
+        north_m: dot(delta, north)}}
+    end
+  end
+
+  def local_offset(_, _), do: {:error, :invalid_surface_coordinates}
+
+  defp cross({a,b,c}, {x,y,z}), do: {b*z-c*y, c*x-a*z, a*y-b*x}
+  defp dot({a,b,c}, {x,y,z}), do: a*x+b*y+c*z
 
   @doc "Stable terrain-cell identity; altitude and within-cell fractions are excluded."
   def chunk_key(address) do
