@@ -10,11 +10,12 @@ defmodule Sunracer.Quest.Campaign do
         %{
           id: id, chapter: chapter, revision: revision, title: title,
           prerequisite: prerequisite, offer: offer, accept: accept,
-          turn_in: turn_in, objectives: objectives, reward_credits: reward
+          turn_in: turn_in, objectives: objectives, reward_credits: reward,
+          presentation: presentation
         } = mission,
         registry
       )
-      when map_size(mission) == 10 and is_integer(revision) and revision > 0 and
+      when map_size(mission) == 11 and is_integer(revision) and revision > 0 and
              is_integer(reward) and reward > 0 and is_list(objectives) do
     cond do
       not Enum.all?([id, chapter, title], &text?/1) ->
@@ -22,6 +23,9 @@ defmodule Sunracer.Quest.Campaign do
 
       not String.starts_with?(id, chapter <> ".") ->
         {:error, :invalid_mission_id}
+
+      not presentation?(presentation) ->
+        {:error, :invalid_presentation}
 
       not prerequisite?(prerequisite, chapter) ->
         {:error, :invalid_prerequisite}
@@ -61,6 +65,20 @@ defmodule Sunracer.Quest.Campaign do
   end
 
   def validate(_, _), do: {:error, :invalid_mission}
+
+  defp presentation?(%{chapter_title: title, speaker: speaker, station: station,
+         available: available, active: active, ready: ready, completed: completed} = content)
+       when map_size(content) == 7 do
+    Enum.all?([title, speaker, station], &text?/1) and
+      Enum.all?([available, active, ready, completed], &prompt?/1)
+  end
+
+  defp presentation?(_), do: false
+
+  defp prompt?(%{text: text, objective: objective} = prompt) when map_size(prompt) == 2,
+    do: text?(text) and text?(objective)
+
+  defp prompt?(_), do: false
 
   defp prerequisite?(%{chapter: previous, flags: flags, receipts: receipts} = requirement, chapter)
        when map_size(requirement) == 3 do
