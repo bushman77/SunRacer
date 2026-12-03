@@ -784,6 +784,12 @@ defmodule Core.World.MercuryForwardBaseDockingIntegrationTest do
     assert surface.position == before.position
     assert surface.combat == before.combat
     assert surface.station_id == "sol:base:earth"
+    assert {:ok, _} = World.station_look(session.id,
+      %{"delta_yaw" => 0, "delta_pitch" => 0.25}, ctx.opts)
+    assert {:ok, looked} = World.ship_condition(session.id, ctx.opts)
+    assert_in_delta looked.station_position.pitch, 0.25, 0.000001
+    assert looked.station_position.yaw == surface.station_position.yaw
+    assert looked.position == surface.position
     assert {:error, :passenger_on_surface} = World.launch(session.id, ctx.opts)
     assert {:error, :ship_docked} = World.solar_set_course(session.id, "mars", ctx.opts)
     assert {:error, :unknown_station_attendant} =
