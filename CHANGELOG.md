@@ -1,3 +1,8 @@
+## 2026-12-03 — Planetary transit design
+
+- Added [PLANETARY_TRANSIT.md](docs/story/PLANETARY_TRANSIT.md) revision 0.1: forward mining base passenger taxis, physical body restrictions, durable pilot location separate from ship berth, recovery and return transit, preserved fatal personal-ship collisions and staged Mercury vertical slice.
+- Documentation only. No docking, collision or gameplay changes, new tests, migrations or deployment. Fare, terminal/site placement and subsequent body routes remain proposed; Mix unavailable, no runtime verification performed.
+
 ## 2026-12-03 — Research and technology design
 
 - Added [RESEARCH_AND_TECHNOLOGY.md](docs/story/RESEARCH_AND_TECHNOLOGY.md) revision 0.1: evidence-led research progression, technology dependencies, independent research/fabrication/operation rights, planetary landing and construction constraints, facility capabilities, declarative authoring, persistent settlement and staged surface/base integration.
