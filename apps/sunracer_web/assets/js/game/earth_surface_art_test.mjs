@@ -1,6 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import {surfaceTiles, TILE_M, SURFACE_HALF_M, SURFACE_ID} from "./earth_surface_art.mjs"
+import {surfaceTiles, terrainTileData, terrainTrees, TILE_M, SURFACE_HALF_M, SURFACE_ID} from "./earth_surface_art.mjs"
+import {terrainHeight, GRID_STEP} from "./earth_terrain.mjs"
 import {stationLayout} from "./forward_refinery_art.mjs"
 
 test("Earth surface has a bounded local terrain pool and a separate scene", () => {
@@ -18,4 +19,46 @@ test("Earth surface has a bounded local terrain pool and a separate scene", () =
       Math.abs(t.z)+TILE_M/2 <= SURFACE_HALF_M))
   }
   assert.deepEqual(surfaceTiles(NaN,0),[])
+})
+
+test("triangle height matches shared Core fixtures", () => {
+  for (const [x,z,h] of [
+    [0,0,0],[42,-42,0],[251.5,-377.2,48.650436399357865],
+    [0,-930,259.9132646676189],[499.9,-950.2,183.1343757291532],
+    [-125.7,-831.4,263.9729213398179],[7999,7999,41.21494583637462],
+  ]) assert.ok(Math.abs(terrainHeight(x,z)-h)<1e-6)
+})
+
+test("adjacent tiles share exact edge elevations, colors and normals", () => {
+  const tiles=surfaceTiles(0,0)
+  const a=tiles.find(t=>t.i===16&&t.j===15)
+  const b=tiles.find(t=>t.i===17&&t.j===15)
+  const left=terrainTileData(a),right=terrainTileData(b)
+  const n=TILE_M/GRID_STEP,side=n+1
+  assert.equal(left.positions.length,side*side*3)
+  assert.equal(left.indices.length,n*n*6)
+  assert.deepEqual(Array.from(left.indices.slice(0,6)),[0,side,1,1,side,side+1])
+  for(let j=0;j<=n;j++){
+    const i=(j*side+n)*3,k=j*side*3
+    assert.equal(left.positions[i+1],right.positions[k+1])
+    assert.deepEqual(left.normals.slice(i,i+3),right.normals.slice(k,k+3))
+    assert.deepEqual(left.colors.slice(i,i+3),right.colors.slice(k,k+3))
+  }
+  // Compare the triangle interpolator with actual mesh vertex interpolation.
+  const k=0, x=a.x-TILE_M/2+2, z=a.z-TILE_M/2+3
+  const expected=.5*left.positions[k+1]+.2*left.positions[4]+.3*left.positions[side*3+1]
+  assert.ok(Math.abs(terrainHeight(x,z)-expected)<1e-4)
+})
+
+test("vegetation is deterministic, bounded and clear of the arrival pad", () => {
+  for(const tile of surfaceTiles(0,0)){
+    const trees=terrainTrees(tile)
+    assert.deepEqual(trees,terrainTrees(tile))
+    assert.ok(trees.length<=100)
+    for(const tree of trees){
+      assert.ok(Math.max(Math.abs(tree.x),Math.abs(tree.z))>=120)
+      assert.ok(Math.abs(tree.x-tile.x)<TILE_M/2 && Math.abs(tree.z-tile.z)<TILE_M/2)
+      assert.equal(tree.h,terrainHeight(tree.x,tree.z))
+    }
+  }
 })
