@@ -71,7 +71,7 @@ test("desktop and SBS render the same server-owned walking pose", () => {
   // The viewport now interpolates the server-owned walking pose instead of
   // snapping straight to the latest 100-ms network snapshot.
   assert.match(view, /this\.camera\.position\.set\(this\.stationViewPose\.x, 2\.6, this\.stationViewPose\.z\)/)
-  assert.match(view, /this\.camera\.rotation\.set\(0, -this\.stationViewPose\.yaw, 0, "YXZ"\)/)
+  assert.match(view, /this\.camera\.rotation\.set\(this\.stationViewPose\.pitch, -this\.stationViewPose\.yaw, 0, "YXZ"\)/)
   assert.match(view, /this\.stationViewPose\.x \+= \(targetX - this\.stationViewPose\.x\) \* blend/)
   assert.match(view, /this\.camera\.quaternion\.multiply\(this\.helmetHeadRotation\)/)
   assert.match(helmet, /this\.stationPosition = this\.docked\s*\?\s*map\.station_avatars\?\.find\(avatar => key\(avatar\.player_id\) === this\.selfId\) \|\| null\s*:\s*null/)
