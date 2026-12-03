@@ -1,12 +1,12 @@
 defmodule Sunracer.Quest.Loader do
   @moduledoc "Loads literal NPC .exs maps without executing Elixir code."
 
-  alias Sunracer.Quest.{Definition, Registry}
+  alias Sunracer.Quest.{Campaign, Definition, Registry}
 
   def load, do: load(Application.app_dir(:sunracer, "priv/quests"))
 
   def load(root) when is_binary(root) do
-    case root |> Path.join("**/*.exs") |> Path.wildcard() |> Enum.sort() do
+    case npc_paths(root) do
       [] ->
         {:error, :no_definitions}
 
@@ -17,17 +17,44 @@ defmodule Sunracer.Quest.Loader do
     end
   end
 
+  defp npc_paths(root) do
+    root = Path.expand(root)
+    root
+    |> Path.join("**/*.exs")
+    |> Path.wildcard()
+    |> Enum.reject(fn path ->
+      List.first(Path.split(Path.relative_to(path, root))) == "campaign"
+    end)
+    |> Enum.sort()
+  end
+
+  def read_campaign(path, registry) do
+    Code.ensure_loaded!(Campaign)
+
+    with {:ok, mission} <- read_literal(path),
+         :ok <- Campaign.validate(mission, registry) do
+      {:ok, mission}
+    else
+      {:error, reason} -> {:error, {path, reason}}
+    end
+  end
+
   def read(path) do
     # Load the schema first so its key atoms exist in a fresh release VM.
     Code.ensure_loaded!(Definition)
 
-    with {:ok, source} <- File.read(path),
-         {:ok, ast} <- Code.string_to_quoted(source, existing_atoms_only: true),
-         {:ok, definition} <- literal(ast),
+    with {:ok, definition} <- read_literal(path),
          :ok <- Definition.validate(definition) do
       {:ok, definition}
     else
       {:error, reason} -> {:error, {path, reason}}
+    end
+  end
+
+  defp read_literal(path) do
+    with {:ok, source} <- File.read(path),
+         {:ok, ast} <- Code.string_to_quoted(source, existing_atoms_only: true) do
+      literal(ast)
     end
   end
 
