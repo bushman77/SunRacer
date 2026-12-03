@@ -1,3 +1,9 @@
+## 2026-12-03 — Planet-specific research expansion (planetary-environment)
+
+- Owner requested expanding the existing research specification with independent Mercury, Mars and Venus technology and manufactured equipment requirements, treacherous expedition hazards and reusable expansion technologies. [Research and technology](docs/story/RESEARCH_AND_TECHNOLOGY.md) revision 0.2 preserves the original ten foundation nodes and adds 78 proposed dependency nodes (88 total), covering shared planetary engineering, mobility, rescue, solid bodies, remote giant-planet operations, industry, habitats, medicine, agriculture and defense.
+- Documented explicit body/region/route/gear authorization, exposure and endurance, independent research versus manufacture versus operation, non-landable giants, and preserved existing Earth shuttle and fatal personal-ship collision. Exact ratings, recipes, balance, facilities, legal and recovery policies remain for review. Mercury thermal protection remains first proposed research slice; no automatic campaign unlocks or runtime content.
+- Checked all 88 proposed technology IDs for uniqueness, reference resolution and graph acyclicity with a document-generation validation. Documentation only; no runtime code, assets, migrations or tests changed, no Mix/precommit or gameplay verification performed for this change.
+
 ## 2026-12-03 — Globe-wide traversal foundation (quest_engine)
 
 ## 2026-12-03 — Native Earth terrain preview and request scheduler

@@ -1,7 +1,7 @@
 # SunRacer — Research and technology
 
-**Revision:** 0.1 · 2026-12-03  
-**Status:** Owner approved developing this design direction. Proposed mechanics, content examples and balance require review before implementation. No technology, surface, construction or research gameplay is activated by this document.
+**Revision:** 0.2 · 2026-12-03  
+**Status:** Owner approved expanding the design to planet-specific research and manufactured access technology. The expansion catalogue, dependency details, ratings and balance are proposed for review before implementation. No technology, surface, construction or research gameplay is activated by this document.
 
 **Related:** [Lore](LORE.md) · [Campaign](CAMPAIGN.md) · [Quest engine](QUEST_ENGINE.md) · [World events](WORLD_EVENTS.md) · [Persistence](QUEST_PERSISTENCE.md)
 
@@ -75,6 +75,135 @@ Initial conceptual graph (identifiers illustrative):
 
 The basic outpost is not automatically habitable on every world. Environmental compatibility, equipment ratings, site permissions, available construction resources and actual life-support capacity are checked independently. Additional technology may depend on these branches. Nothing in this graph overrides campaign travel restrictions or grants a new ship automatically.
 
+### 3.1. Expansion catalogue (revision 0.2)
+
+The owner requested planet-specific research and manufactured technology as a condition of hazardous-world access. The ten foundation nodes above remain unchanged. The following 78 candidate nodes extend them into a reusable expansion graph. IDs are proposed stable content identifiers, not runtime definitions. All listed prerequisites are conjunctive (AND); equivalent operating equipment or external licenses are governed by access policy, not graph traversal. A research entitlement enables the listed design or method, not an automatic item, permission, facility, settlement or safe landing. No research is required retroactively for existing lawful Earth passenger travel or current ship functions.
+
+Each project will need typed evidence, appropriate facilities, prototype validation and explicit manufactured output definitions. Table outputs are design descriptions rather than committed blueprint IDs. Costs, quantities, ratings, project order and available NPC services remain unbalanced and require owner review. No new faction, location, ore deposit or lore fact is established here.
+
+#### Shared planetary engineering
+
+| Technology ID | Prerequisites | Enables design or capability |
+| --- | --- | --- |
+| survey.remote_sensing | survey.planetary_basics | Orbital topography, multispectral and atmospheric survey instruments |
+| survey.field_geology | survey.planetary_basics | Field scanners, mineral samples and verified deposit maps |
+| survey.hazard_mapping | survey.remote_sensing, survey.field_geology | Weather, radiation, slope, flood and geotechnical survey maps |
+| engineering.precision_fabrication | engineering.foundation, materials.structural_alloys | Precision workshop, calibrated tools and quality control |
+| materials.vacuum_seals | materials.structural_alloys, engineering.precision_fabrication | Vacuum-rated seals and pressure joints |
+| materials.radiation_shielding | materials.structural_alloys, survey.hazard_mapping | Rated radiation protection panels |
+| materials.high_temperature_alloys | materials.structural_alloys, environment.thermal_protection | Heat-resistant structural materials |
+| materials.corrosion_resistance | materials.structural_alloys, engineering.precision_fabrication | Chemical-resistant coatings, seals and liners |
+| materials.cryogenic_composites | materials.structural_alloys, environment.thermal_protection | Low-temperature structural and insulation components |
+| materials.pressure_vessels | materials.vacuum_seals, engineering.precision_fabrication | Certified pressure containment components |
+| energy.storage | energy.solar_power, engineering.precision_fabrication | Battery banks and mobile power storage |
+| energy.distribution | energy.storage | Regulated power buses, metering and protection |
+| energy.high_density_power | energy.distribution, materials.high_temperature_alloys | High-output power modules; specific generation method deferred |
+| environment.active_thermal_control | environment.thermal_protection, energy.storage | Active heating and cooling loops |
+| environment.radiation_protection | materials.radiation_shielding, environment.life_support | Dosimeters and rated protective systems |
+| environment.vacuum_survival | environment.life_support, materials.vacuum_seals | Vacuum-rated suits and cabin life support |
+| environment.dust_protection | materials.vacuum_seals, engineering.precision_fabrication | Dust seals, filters and maintenance tools |
+| environment.atmospheric_analysis | survey.remote_sensing, environment.life_support | Atmosphere and contaminant measurement |
+| environment.closed_loop_life_support | environment.vacuum_survival, energy.distribution | Water and air recovery, extended endurance |
+| navigation.precision_descent | navigation.surface_landing, survey.hazard_mapping | Site-specific descent guidance and abort planning |
+| navigation.surface_mapping | survey.hazard_mapping, navigation.surface_landing | Planetary waypoints, route risk estimates and navigation aids |
+
+#### Planetary mobility, expedition and rescue
+
+| Technology ID | Prerequisites | Enables design or capability |
+| --- | --- | --- |
+| mobility.all_terrain_rovers | engineering.precision_fabrication, energy.storage, navigation.surface_mapping | Basic wheeled ground rover and maintenance tools |
+| mobility.rough_terrain | mobility.all_terrain_rovers, survey.hazard_mapping | Traction, suspension and recovery equipment |
+| mobility.expedition_vehicles | mobility.rough_terrain, environment.closed_loop_life_support, energy.distribution | Enclosed long-range rover platform |
+| mobility.watercraft | engineering.precision_fabrication, materials.corrosion_resistance, navigation.surface_mapping | Boats and flotation; requires suitable liquids and routes |
+| mobility.atmospheric_flight | navigation.precision_descent, energy.high_density_power, environment.atmospheric_analysis | Aircraft designs for suitable atmospheres only |
+| mobility.cargo_transport | mobility.all_terrain_rovers, engineering.precision_fabrication | Cargo vehicles and rated towing systems |
+| expedition.field_shelters | construction.modular_assembly, environment.life_support | Deployable shelter, field supplies and repair kits |
+| expedition.hazard_protection | expedition.field_shelters, survey.hazard_mapping | Terrain- and climate-specific personal protection |
+| expedition.rescue_systems | navigation.surface_mapping, expedition.hazard_protection | Distress beacons, rescue tools and emergency recovery equipment |
+
+#### Mercury: thermal and vacuum engineering
+
+| Technology ID | Prerequisites | Enables design or capability |
+| --- | --- | --- |
+| mercury.thermal_validation | environment.active_thermal_control, materials.high_temperature_alloys, survey.hazard_mapping | Mercury-specific thermal-cycle and solar-exposure validation |
+| mercury.surface_systems | mercury.thermal_validation, environment.vacuum_survival, environment.radiation_protection, navigation.precision_descent | Mercury-rated passenger descent, suits and surface modules |
+| mercury.expedition_systems | mercury.surface_systems, mobility.expedition_vehicles | Mercury-rated rover and extended-duration field systems |
+| mercury.habitat_systems | mercury.surface_systems, construction.sealed_habitat, environment.closed_loop_life_support, energy.distribution | Thermally rated stationary habitat |
+
+#### Mars: low-pressure and dust engineering
+
+| Technology ID | Prerequisites | Enables design or capability |
+| --- | --- | --- |
+| mars.atmosphere_validation | environment.atmospheric_analysis, environment.vacuum_survival, environment.dust_protection | Mars-specific low-pressure, dust and atmospheric test data |
+| mars.surface_systems | mars.atmosphere_validation, environment.radiation_protection, environment.active_thermal_control, navigation.precision_descent | Mars-rated passenger descent, suit and sealed surface equipment |
+| mars.expedition_systems | mars.surface_systems, mobility.expedition_vehicles | Dust-resistant pressurized exploration vehicles |
+| mars.habitat_systems | mars.surface_systems, construction.sealed_habitat, environment.closed_loop_life_support, energy.distribution | Mars-rated habitat and life-support integration |
+
+#### Venus: high-pressure, heat and chemical engineering
+
+| Technology ID | Prerequisites | Enables design or capability |
+| --- | --- | --- |
+| venus.extreme_pressure | materials.pressure_vessels, materials.high_temperature_alloys, materials.corrosion_resistance | High-pressure/high-temperature containment design |
+| venus.extreme_cooling | environment.active_thermal_control, energy.high_density_power, materials.high_temperature_alloys | High-capacity refrigeration and heat management |
+| venus.atmosphere_validation | environment.atmospheric_analysis, venus.extreme_pressure, venus.extreme_cooling | Venus-specific pressure, heat and chemical endurance tests |
+| venus.surface_systems | venus.atmosphere_validation, environment.closed_loop_life_support, navigation.precision_descent | Venus-rated descent capsule and sealed short-duration surface equipment |
+| venus.expedition_systems | venus.surface_systems, mobility.expedition_vehicles | Sealed Venus-rated mobile platform; unprotected walking not permitted |
+| venus.habitat_systems | venus.surface_systems, construction.sealed_habitat, energy.high_density_power | Long-duration rated surface installation, contingent on heat rejection and redundancy |
+
+#### Moon, Pluto and other solid bodies
+
+| Technology ID | Prerequisites | Enables design or capability |
+| --- | --- | --- |
+| lunar.regolith_validation | environment.dust_protection, environment.vacuum_survival, survey.field_geology | Lunar dust, vacuum and low-gravity surface tests |
+| lunar.surface_systems | lunar.regolith_validation, environment.radiation_protection, navigation.precision_descent, environment.active_thermal_control | Lunar-rated descent and exploration equipment |
+| lunar.habitat_systems | lunar.surface_systems, construction.sealed_habitat, environment.closed_loop_life_support | Lunar-rated sealed installation |
+| outer.cryogenic_validation | materials.cryogenic_composites, environment.active_thermal_control, survey.hazard_mapping | Body-specific low-temperature and ice stability tests |
+| outer.surface_systems | outer.cryogenic_validation, environment.vacuum_survival, environment.radiation_protection, navigation.precision_descent | Cryogenic surface systems; certification remains body-specific |
+| outer.expedition_systems | outer.surface_systems, mobility.expedition_vehicles, energy.high_density_power | Cold-rated expedition equipment |
+| outer.habitat_systems | outer.surface_systems, construction.sealed_habitat, environment.closed_loop_life_support, energy.high_density_power | Cold-rated stationary installation |
+
+#### Gas and ice giants: non-surface operations
+
+| Technology ID | Prerequisites | Enables design or capability |
+| --- | --- | --- |
+| robotics.remote_probes | survey.remote_sensing, engineering.precision_fabrication, energy.storage | Autonomous survey and sampling probes |
+| robotics.radiation_hardened | robotics.remote_probes, materials.radiation_shielding | Radiation-hardened probe electronics |
+| atmosphere.high_pressure_probes | robotics.remote_probes, materials.pressure_vessels, environment.atmospheric_analysis | Pressure-rated atmospheric probes with finite rated depth |
+| atmosphere.jovian_operations | atmosphere.high_pressure_probes, robotics.radiation_hardened, environment.active_thermal_control | Jupiter atmospheric survey equipment |
+| atmosphere.saturnian_operations | atmosphere.high_pressure_probes, environment.active_thermal_control | Saturn atmospheric survey equipment |
+| atmosphere.uranian_operations | atmosphere.high_pressure_probes, outer.cryogenic_validation | Uranus-rated cold atmospheric probes |
+| atmosphere.neptunian_operations | atmosphere.high_pressure_probes, outer.cryogenic_validation, mobility.atmospheric_flight | Neptune-rated wind and cold atmospheric probes |
+| atmosphere.remote_harvesting | atmosphere.high_pressure_probes, energy.high_density_power, engineering.precision_fabrication | Conceptual remote collection systems; not surface mining or automatic access |
+
+#### Resource extraction, manufacturing and logistics
+
+| Technology ID | Prerequisites | Enables design or capability |
+| --- | --- | --- |
+| industry.resource_extraction | survey.field_geology, engineering.precision_fabrication | Hand tools and small extraction machines |
+| industry.refining | industry.resource_extraction, energy.distribution | Ore processing and material separation |
+| industry.fabrication | industry.refining, engineering.precision_fabrication | Component fabrication and blueprint-based production |
+| robotics.mining_automation | industry.resource_extraction, robotics.remote_probes, energy.distribution | Automated mining equipment with bounded operation |
+| robotics.industrial_automation | industry.fabrication, robotics.mining_automation | Assembly lines, maintenance robotics and production control |
+| industry.freight_logistics | mobility.cargo_transport, navigation.surface_mapping | Cargo handling, freight manifests and surface depots |
+| industry.advanced_manufacturing | industry.fabrication, robotics.industrial_automation, energy.high_density_power | Specialized component production and quality testing |
+| industry.recycling | industry.refining, environment.closed_loop_life_support | Material recovery and waste processing |
+
+#### Settlements, medicine, agriculture and defense
+
+| Technology ID | Prerequisites | Enables design or capability |
+| --- | --- | --- |
+| construction.site_engineering | construction.modular_assembly, survey.hazard_mapping | Graded foundations, roads and site stability assessment |
+| construction.utility_networks | construction.basic_outpost, energy.distribution, construction.site_engineering | Power distribution, conduits and utility networks |
+| construction.industrial_outpost | construction.utility_networks, industry.fabrication, industry.freight_logistics | Workshops, storage, industrial buildings |
+| medicine.field_care | environment.life_support, expedition.hazard_protection | Emergency treatment equipment and exposure monitoring |
+| medicine.clinical_systems | medicine.field_care, construction.utility_networks | Medical facilities and sustained treatment capacity |
+| agriculture.controlled_growth | environment.closed_loop_life_support, construction.sealed_habitat, energy.distribution | Controlled-environment food production |
+| agriculture.habitat_ecology | agriculture.controlled_growth, industry.recycling | Habitat-scale biological recycling and food systems |
+| construction.settlement_services | construction.industrial_outpost, medicine.clinical_systems, agriculture.controlled_growth | Settlement utilities and civilian service infrastructure |
+| defense.environmental_sensors | survey.hazard_mapping, engineering.precision_fabrication | Perimeter, weather and hazard monitoring |
+| defense.infrastructure_protection | defense.environmental_sensors, materials.radiation_shielding, construction.utility_networks | Protected facilities and emergency isolation systems |
+| construction.orbital_facilities | construction.sealed_habitat, navigation.precision_descent, industry.advanced_manufacturing | Orbital assembly designs; separate construction mode |
+
 ## 4. Planetary accessibility
 
 Geographic capability is a property of the celestial body and local region, separate from a player's learned technology, owned equipment and permission to enter/build. Research cannot change an ice giant into a rocky world.
@@ -93,6 +222,56 @@ Geographic capability is a property of the celestial body and local region, sepa
 Orbital facilities remain a distinct future construction mode. Atmospheric harvesting is not equivalent to surface access and would need its own vehicle and safety rules. These are intended capability categories, not promises that every listed environment will be playable at launch.
 
 Define a body/region capability catalog with stable IDs, surface availability, supported landing/construction modes, environmental profile, required equipment capabilities, legal restrictions and accessible transfer points. Reject unsupported actions server-side; explain the reason in the client before a pilot commits to travel or spends resources. Never advertise impossible landings merely because a player researched advanced propulsion.
+
+### 4.1. Planet-specific authorization and manufactured capability
+
+For Mercury, Mars and Venus, technology-dependent access means a local research program must have established the relevant design and certification, and actual compatible equipment must have been manufactured, installed and checked. A pilot may obtain a certified finished product or use an authorized passenger service without personally completing every manufacturer's research project; any personal operator training, permit or specific research requirement must be separately defined. No player research or item bypasses a physically unsupported destination, an unavailable region or the existing lethal personal-ship collision sphere. Retain the approved orbital forward-base/passenger shuttle model until a separate controlled descent vehicle design is approved.
+
+| Body | Candidate research gate | Actual equipment and operations | Access limits |
+| --- | --- | --- | --- |
+| Earth | No new research for the existing development shuttle | Ordinary surface clothing, optional expedition gear and appropriate transport | Geography, land-use permissions, weather and local hazards; protected passenger route unchanged |
+| Mercury | mercury.surface_systems | Rated shuttle, vacuum suit or protected cabin, thermal regulation and radiation protection | Approved site and thermal exposure envelope; day/night conditions and endurance matter |
+| Mars | mars.surface_systems | Rated descent system, pressurized suit/cabin, dust protection, heating and radiation monitoring | Approved sites; dust, pressure, cold and supply limits |
+| Venus | venus.surface_systems | Specialized certified descent capsule, pressure/heat/corrosion containment, cooling and life support | Late progression, protected environments only; no ordinary exposed walking; verified abort and return capability |
+| Moon | lunar.surface_systems | Vacuum/dust-rated lander or passenger service, suit and radiation protection | Low gravity, regolith, exposure and rated mission duration |
+| Pluto and other supported solid worlds | outer.surface_systems plus body-specific certification (or appropriate other branch) | Cold-rated modules, vacuum/pressure protection as applicable, sufficient energy and emergency reserves | Terrain, local radiation and volatile/ice stability; no automatic enablement for every moon |
+| Jupiter | atmosphere.jovian_operations | Rated remote probes; separately reviewed atmospheric platforms | No solid-surface landing or construction |
+| Saturn | atmosphere.saturnian_operations | Rated remote probes; separately reviewed atmospheric platforms | No solid-surface landing or construction |
+| Uranus | atmosphere.uranian_operations | Cold/pressure-rated remote probes | No solid-surface landing or construction |
+| Neptune | atmosphere.neptunian_operations | Cold/pressure/wind-rated remote probes | No solid-surface landing or construction |
+
+Research gates above are conceptual design/certification gates, not currently implemented access flags. The actual authorization check is server-owned and combines: body mode, registered region and commissioned route, authenticated pilot and berth, equipment ownership/installed configuration, certified capability envelope, condition and remaining supplies, environmental forecast/current hazard, any permit/training and a recoverable arrival/return plan. Evaluate separately for transport, on-foot activity, vehicle operation, and construction. An orbital berth or generic outpost never satisfies these checks by itself. Baseline Earth access remains compatible with current gameplay. No route becomes available merely by editing a document or unlocking knowledge.
+
+### 4.2. Hazard-driven travel and expedition ratings
+
+Make terrain and environment the obstacle, not arbitrary map walls. Geography supplies slope, cliffs, water, ice, vegetation and settlement obstacles; separate authoritative environmental profiles supply weather, gravity, pressure, ambient temperature, radiation, atmosphere composition and local hazard zones. Elevation alone cannot identify water, biome, storm risk, navigability or a safe site. Coarse global ETOPO remains visual background; ground collision requires verified local-resolution data and object colliders. Treat unverified terrain as unavailable, not as automatically safe. Source geography and future fictional city/settlement layouts must remain distinct; Earth capital locations may anchor authored cities without claiming present-day buildings are reproduced.
+
+| Hazard | Gameplay consequence | Candidate countermeasure |
+| --- | --- | --- |
+| Cliffs, steep grades, unstable slopes | Block unsafe traversals; falls or rollover risk when those mechanics exist | Survey route, traction, recovery tools, rated climbing or alternative route |
+| Rivers, lakes and oceans | Impassable or dangerous without suitable transport | Verified hydrology, boats, approved crossings |
+| Forest, rocks and structures | Physical collision, visibility and vehicle clearance limits | Swept authoritative colliders, suitable vehicle and mapped routes |
+| Heat/cold, storms and exposure | Load on power, cooling/heating and protective equipment; visibility restrictions | Thermal systems, shelter, weather instruments and reserves |
+| Vacuum, low pressure, toxic atmosphere | Protection and supply endurance limits | Rated suit/cabin, closed-loop life support and emergency reserve |
+| Extreme pressure and corrosive conditions | Containment degradation and limited safe operations | Rated pressure vessel, compatible materials, monitoring and cooling |
+| Radiation | Cumulative exposure and equipment degradation if implemented | Shielding, monitoring, shelter and mission planning |
+| Dust and severe winds | Visibility, maintenance, traction and flight-envelope constraints | Filters/seals, rated airframe/rover, forecasts |
+| Remote travel and equipment failure | Stranding, interrupted expeditions, resource shortage | Redundant supplies, field repair, distress beacon and rescue services |
+| Hostile wildlife or actors, rockslides or volcanic hazards | Authored encounters or changing routes, not random unavoidable damage | Survey, warnings, safe routes and optional rescue/escort contracts |
+
+Equipment profiles should declare capability ratings and resources independently of technology IDs (e.g. pressure range, temperature range, radiation tolerance, cooling/power budget, reserve duration, corrosion resistance, dust sealing, traction, vehicle capacity). No final numeric ratings yet. A vehicle's rating is not inherited automatically by a pilot outside it. Combine the weakest required protection and actual available power/consumables; alert before departure, warn as operating limits approach, provide safe abort/recovery where possible, and never allow a client to assert protection or a hazard-free position. Hazard exposure, suit failure, death and offline effects require their own reviewed lifecycle and recovery design before activation.
+
+### 4.3. Example specialization projects
+
+| Branch | Evidence and experiment (illustrative) | Physical outcome and validation |
+| --- | --- | --- |
+| Mercury | Distinct orbital thermal observations; materials sample; thermal-cycle and vacuum test | Manufacture thermal panel, integrate into rated protective system; verify endurance in representative conditions before approved site access |
+| Mars | Atmospheric and dust observations, sample or archive, low-pressure seal and filter test | Manufacture pressurized life-support and dust-resistant module; verify pressure retention and endurance |
+| Venus | Remote atmospheric measurements and archive; high-pressure, heat rejection and corrosion tests in a suitable facility | Manufacture pressure-rated shell and cooling/chemical protection; validate integrated descent/return and protected surface duration |
+| Moon/outer solid bodies | Remote regolith or cryogenic evidence; dust/vacuum or cold-cycle tests | Manufacture body-specific equipment; validate local environmental profile |
+| Giants | Orbital observations and remote probe telemetry; pressure/radiation/cold/wind tests as relevant | Manufacture rated probe; verify retrieval/telemetry and abort limits; no surface route |
+
+Early evidence must be obtainable without entering the environment whose protection is being researched: use orbital scans, existing approved facilities, archives, remote samples or appropriately rated probes. No circular requirement to land first. Exact producers, materials, recipes and labs must be implemented before a project is offered. Research should support specializations, trade and optional expeditions, not force every pilot through every branch.
 
 ## 5. Facilities, equipment and economic participation
 
@@ -135,6 +314,20 @@ Proposed file layout, separate from the current quest loader:
         environmental/
         construction/
         navigation/
+        survey/
+        mobility/
+        expedition/
+        mercury/
+        mars/
+        venus/
+        lunar/
+        outer/
+        atmosphere/
+        industry/
+        robotics/
+        medicine/
+        agriculture/
+        defense/
       research_projects/
       blueprints/
       resources/
@@ -235,7 +428,7 @@ Minimum eventual acceptance tests: invalid references and cycles; exact typed ev
 - Whether numeric RD is useful beyond project-specific evidence; defer universal currency, XP conversions and passive research.
 - Facility fees, capacity, processing time and refunds.
 - Exact blueprint transfer/licensing policy, NPC service prices and player market rules.
-- Which solid-body landing region becomes the first surface vertical slice; Earth has been selected as the first passenger route; the exact Earth landing site is still open. Mercury remains a candidate for later thermal research.
+- Earth's existing development arrival site and shuttle remain the first playable surface slice; later approved destinations, regional environmental ratings and route permissions remain open. Mercury remains the proposed first thermal research project.
 - Ground movement, hazard simulation, land claim and offline base policies need their own design reviews.
 
-**Implementation status:** documentation only. No schema migration, code, test cases, NPC, technology unlock, new surface, quest reward or deployment has been created. No gameplay verification claimed. Repository test commands are subject to toolchain availability; see the milestone entries in the roadmap and changelog.
+**Implementation status of this research expansion:** documentation only. The existing Earth arrival shuttle, local terrain and global visual terrain preview are separate implemented development milestones; they do not activate research, global walking or hazardous-world landing. No schema migration, code, test cases, NPC, technology unlock, new surface, quest reward or deployment has been created. No gameplay verification claimed. Repository test commands are subject to toolchain availability; see the milestone entries in the roadmap and changelog.
