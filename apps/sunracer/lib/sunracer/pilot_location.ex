@@ -92,6 +92,26 @@ defmodule Sunracer.PilotLocation do
   # An ongoing tactical encounter must be settled first.
   def save_pose(_player_id, _map_id, _navigation, _report), do: :ok
 
+  @doc "Strict checkpoint for a verified passenger transfer; never silently ignore it."
+  def save_passenger_pose(player_id, "sol:earth", %{status: :idle, location_id: "earth",
+      voyage_number: voyage} = navigation, %{ship_instance_id: ship_id,
+      position: position, attitude: attitude, station_id: station,
+      docked: true, station_position: pose})
+      when is_integer(player_id) and player_id > 0 and is_integer(ship_id) and ship_id > 0
+      and is_integer(voyage) and voyage >= 0 do
+    with true <- station == Core.World.EarthArrival.station_id(),
+         true <- valid_pose?(player_id, "sol:earth", position, attitude),
+         ^station <- berth_station(player_id, "sol:earth", station, position),
+         true <- StationInterior.valid_pose?(pose, Core.World.EarthArrival.location(station, pose)) do
+      save_pose_row(player_id, "sol:earth", navigation, voyage, ship_id,
+        position, attitude, true, pose, station)
+    else
+      _ -> {:error, :invalid_passenger_checkpoint}
+    end
+  end
+
+  def save_passenger_pose(_, _, _, _), do: {:error, :invalid_passenger_checkpoint}
+
   defp save_pose_row(player_id, map_id, navigation, voyage_number, ship_id,
          position, attitude, docked?, station_position, station_id) do
     now = DateTime.utc_now()
