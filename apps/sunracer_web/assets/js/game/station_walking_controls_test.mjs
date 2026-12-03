@@ -40,3 +40,31 @@ test("mouse look sends bounded yaw increments, not coordinates", () => {
   controls.flushLook(200)
   assert.equal(turns.length, 1)
 })
+
+test("vertical-only pointer motion sends pitch with normal mouse direction", () => {
+  const turns = [], handlers = {}, docHandlers = {}
+  const canvas = {addEventListener() {}}
+  let now = 100
+  const doc = {pointerLockElement: canvas,
+    addEventListener: (name, fn) => {docHandlers[name] = fn}}
+  const win = {document: doc, performance: {now: () => now},
+    addEventListener: (name, fn) => {handlers[name] = fn}}
+  const controls = new StationWalkingControls({active: () => true,
+    canvas, win, sendWalk: () => {}, sendLook: x => turns.push(x)}).start()
+  handlers.mousemove({movementX: 0, movementY: -40})
+  assert.deepEqual(turns[0], {delta_yaw: 0, delta_pitch: 0.1})
+  now = 150
+  handlers.mousemove({movementX: 0, movementY: 1000})
+  assert.deepEqual(turns[1], {delta_yaw: 0, delta_pitch: -0.35})
+  now = 151
+  handlers.mousemove({movementX: 0, movementY: -20})
+  controls.release()
+  controls.frame(200)
+  assert.equal(turns.length, 2)
+  now = 152
+  handlers.mousemove({movementX: 0, movementY: -20})
+  doc.pointerLockElement = null
+  docHandlers.pointerlockchange()
+  controls.frame(300)
+  assert.equal(turns.length, 2)
+})
