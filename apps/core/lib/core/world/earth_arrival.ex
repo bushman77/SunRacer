@@ -2,12 +2,17 @@ defmodule Core.World.EarthArrival do
   @moduledoc """
   First passenger development region. Ground coordinates are local metres
   relative to SurfaceRegions' Earth anchor. The 16 km square is a temporary
-  flat walkable footprint, not the planet's extent. Keep orbital geometry
+  terrain-enabled walkable footprint, not the planet's extent. Keep orbital geometry
   and the ship berth separate from the passenger's playable location.
   """
 
   @station "sol:base:earth"
   @region "sol:surface:earth:arrival_site"
+
+  def elevation(%{room_id: "earth_surface", x: x, z: z}),
+    do: Core.World.EarthTerrain.height(x, z)
+
+  def elevation(_), do: nil
 
   def station_id, do: @station
   def region_id, do: @region
