@@ -1,0 +1,66 @@
+# SunRacer — Planetary environment architecture
+
+Revision: 0.1 · 2026-12-03
+Status: Proposed implementation design; no new runtime behavior or completed playtest.
+Branch: `bushman77/planetary-environment`
+Baseline inspected: `2c25c104fa71adaebddeb46483a9ee25449cc1b1`.
+
+Related: [Planetary surfaces](PLANETARY_SURFACES.md), [Earth DEM import](EARTH_DEM_IMPORT.md), [Planetary transit](PLANETARY_TRANSIT.md).
+
+## 1. Scope and baseline
+
+Build a reusable solid-planet environment: continuous geographic terrain, authoritative ground and obstacle collision, deterministic vegetation, and geographically anchored settlements. Earth is the first provider, not a special-purpose engine. The owner reports successful world-map installation and barrier removal locally; the inspected remote baseline still limits EarthArrival.rooms to +/-8 km, clamps EarthDem samples to its local grid, and renders a bounded planar tile pool. Reconcile the local build with this baseline before implementation; do not discard locally generated DEM files or Mara assets. A map texture or global coordinate query is not global collision-quality elevation.
+
+Existing reusable contracts:
+
+- Core.Universe.SurfaceCoordinates: canonical cube-sphere addresses, great-circle advance, metric distance, local offsets, bounded tiles_within/4. Keep orbital kilometres separate from surface metres.
+- Core.World.EarthTerrain and earth_terrain.mjs: matching 10 m triangulated local height samplers; EarthDem imports a 50 m sample grid. Preserve data fingerprint and arrival-pad grading.
+- Core.World.StationInterior.step: bounded time, swept 0.35-unit substeps and axis sliding; current Earth walking also tests an 80% slope threshold.
+- earth_surface_art.mjs: recycled 500 m render tiles (up to 49), deterministic decorative conifers and instancing. Trees are not currently authoritative obstacles.
+- Core.World.PlanetaryCollision: swept orbital exclusion-sphere contact, fatal for personal ships. Do not repurpose or disable it for surface movement. Existing passenger shuttle and parked ship remain intact.
+
+## 2. Shared terrain and spatial contract
+
+Use the existing canonical body/face/level/i/j quadtree keys. Stable feature IDs include body and dataset/generator revision plus canonical owner tile and feature index. Query neighboring tiles (including across cube faces) for objects whose bounds overlap the requested area. Define one owner for boundary features and deduplicate results. Render LOD never changes collision or persistent entity IDs.
+
+Introduce a provider interface (names provisional) for terrain revision, sample/height, material and coverage, plus bounded tile retrieval. A sample must explicitly distinguish valid land, water, missing data and unavailable tiles. Outside the local DEM do not clamp to edge samples. A versioned coarse global terrain source may back missing fine tiles only when explicitly declared and consistent between server and client. Normalize vertical datum and units; do not treat a surface model's vegetation/buildings as exact bare-earth ground. Preserve authored arrival site grading and safe spawn. Existing docs propose NOAA ETOPO 2022 and Copernicus GLO-30; evaluate license, datum, coverage, tile size, source resolution and distribution terms before adoption. No external dependency or dataset import is authorized by this design alone.
+
+Persist a canonical planetary address and heading (transported across changing tangent frames); migrate local passenger checkpoints using the actual arrival projection and datum. Do not overwrite orbital ship state. Use camera-relative local geometry in Three.js to avoid float32 precision loss. Never infer physical permission to walk on water from coordinate validity.
+
+## 3. First implementation milestone — collision and spatial foundation
+
+Start with Earth arrival as a testable vertical slice; do not wait for worldwide vegetation or cities. If local global terrain differs from the remote baseline, integrate that provider first. Keep station interior behavior untouched.
+
+- Make server-side surface movement a separate policy/entry point from interior room-wall movement while preserving existing walking inputs and controls.
+- Resolve movement in bounded swept steps using authoritative terrain and collision data. Use an explicit avatar footprint radius; document/tune it against existing model scale. Check terrain slope, step height/ground support and water/missing-data policy. Ground height is derived from the same revision as rendering. Do not accept a client-provided collider or elevation.
+- Start with static cylinders for trunks and boulders and oriented boxes for structures; swept footprint tests or sufficiently conservative continuous tests, with vertical overlap and sliding. No physics engine dependency required for this slice. Avoid tunneling, spawn overlaps and corner traps. Define deterministic recovery to the last safe pose if data is unavailable or a saved position becomes invalid; no unauthorized teleport.
+- Broad phase queries only the active and swept-neighbor chunks. Narrow phase tests only returned candidates. Preload near movement boundary; refuse the unsafe move if required collision tiles are unavailable. Cache immutable tile descriptors by revision, bound memory and deduplicate simultaneous loads. Never instantiate a process/DB row for every possible cell. Avoid blocking simulation ticks on network I/O.
+- Keep rendered and collidable feature descriptors in parity. Start with one fixed test obstacle and then a small deterministic set of conifers. Server descriptors can be transmitted to clients; if client generation is chosen, specify an exact portable algorithm and cross-language golden fixtures. Visual-only grass, leaves and small detail need no collision.
+
+No personal ship atmospheric flight, jumping, swimming, vehicles, rigid-body dynamics, destruction, harvesting or PvP changes in this milestone.
+
+## 4. Vegetation and biome content
+
+Use versioned land-cover/biome data with elevation, slope, land/water, settlement exclusion and a deterministic seed. Evaluate candidate datasets separately before choosing. Generate vegetation on demand, with stable per-species rules and revisioned placement; no random per-client or per-frame placement. Earth forests, deserts, grasslands and tundra should be geographically plausible. Use instanced meshes, distance LOD, culling and bounded caches; low-power/SBS viewers can reduce decorative density without altering gameplay collisions. Preserve pad, roads and building exclusion zones. Persist only authored or changed features where required.
+
+## 5. Capital cities and planetary infrastructure
+
+Import an audited capital catalog: stable city/country IDs, display name, latitude, longitude, capital role, source/revision, attribution and canonical surface address. Define coverage (multiple official capitals, disputed cases, administrative vs constitutional seats) before importing. Contemporary geographic anchors are inspiration for fictional future SunRacer settlements, not a claim that today's buildings survive unchanged. Evaluate Natural Earth or other licensed geographic data; verify coordinates and license before bundling. Use an authored/procedural city footprint, building blocks and street graph with terrain-aware grading, no vegetation inside roads/buildings, and consistent collision descriptors. Begin with one capital vertical slice (candidate Ottawa), then expand after owner review. No need to reconstruct every real building or populate every city at once. Keep passenger transit, economy and lore unchanged until separately designed.
+
+## 6. Streaming and performance
+
+Visual radius and simulation/collision radius are independent. Near tiles require accurate terrain and colliders; far tiles use simplified geometry only. Radius, LOD thresholds and budgets are configurable and measured, not promises. Use existing tiles_within budget failure to coarsen visual LOD or reduce radius, never to omit required collision candidates. Bounded work per tick, bounded cache bytes/entries, no synchronous remote fetch on tick. Instrument active tiles, cache hits/misses, generated instances, candidate/narrow-phase counts, movement tick time, renderer frame time and VRAM. Test desktop and SBS on existing hardware; no target frame rate claimed until measured.
+
+## 7. Delivery sequence and acceptance
+
+1. Baseline reconciliation: inspect local status, generated DEM pair, actual global elevation and movement code; confirm outside-arrival behavior. Record known coverage and data IDs. No new assets or source changes until understood.
+2. Shared surface provider and bounded spatial collision contract; prove with fixed obstacles in the existing playable area, and fail closed on missing data. Extend globally only with verified coverage, migration and local-frame parity.
+3. Deterministic collidable trees; add biome-driven vegetation after data review.
+4. Capital catalog, one terrain-conforming city and static building/road collision.
+5. Expand coverage, LOD and infrastructure after performance and multiplayer review.
+
+Core tests: existing station and orbital collision regressions; blocked trunk/box, grazing/sliding, swept fast step, vertical overlap, slope/support, pad safety, missing tile, cross-tile/face and antimeridian candidate inclusion, stable IDs, cache limits, deterministic fixtures, reconnect and passenger return. Client tests: matching terrain data IDs and sampled heights, stable placement descriptors, neighbor seam/LOD consistency and bounded render pool. Integration: two pilots see identical collidable objects and cannot bypass server movement; stale client revision rejected; reconnect and shuttle return preserve valid location and parked ship. Manual: collide with a trunk/building, walk around it, cross original arrival boundary only when terrain coverage verified, check desktop/SBS and memory stability.
+
+Run focused Core and JS suites and the repository's `mix precommit` before declaring a runtime milestone complete; update ROADMAP.md, CHANGELOG.md and architecture notes at each milestone with actual results and limitations.
+
+Design-only review: remote source inspected; local changes, actual global traversal, tests and manual playthrough not verified. No runtime edits, schema changes, downloads, dependencies or deployment in this document commit.
