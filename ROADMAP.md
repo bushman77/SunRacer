@@ -1,3 +1,9 @@
+## 2026-12-03 — Orbital forward-base taxi design (quest_engine)
+
+- Owner approved passenger taxis from dockable forward mining bases to eligible planetary surfaces while retaining fatal personal-ship planetary collisions. [PLANETARY_TRANSIT.md](docs/story/PLANETARY_TRANSIT.md) revision 0.1 records the current source contracts and proposed round-trip, route capability, durable pilot-location, restart and security requirements.
+- Mercury is the first proposed vertical slice; other planetary berths/routes stay closed until reviewed. A free development taxi transports only the pilot, leaves the ship/cargo at its existing orbital berth, and never changes the lethal exclusion sphere or docking/launch geometry. No gas/ice giant surface routes.
+- Next proposed transit implementation: T1 pure capability and route validation after the existing quest-engine regression gate. T2–T4 add durable transfer authority, reusable character region and complete return trip. Design only; no runtime changes, tests, migrations, manual verification or deployment. Mix executable unavailable in editing environment.
+
 ## 2026-12-03 — Research, technology and planetary development design (quest_engine)
 
 - Owner approved formalizing the research direction; [Research and technology](docs/story/RESEARCH_AND_TECHNOLOGY.md) revision 0.1 defines evidence-driven research, a validated technology dependency graph, facilities, blueprint entitlements, planetary capability restrictions and eventual persistent construction.
