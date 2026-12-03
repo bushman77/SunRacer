@@ -3,6 +3,8 @@
 **Revision:** 0.2 · 2026-12-03  
 **Status:** Owner-approved direction: dock personal ships at orbital forward mining bases, take a dedicated taxi to accessible planetary surfaces, and retain fatal personal-ship planetary collision. Detailed mechanics below are proposed. Earth selected as first surface gateway by owner on 2026-12-03. Earth berth and read-only transit desk implemented in code; no surface region or actual passenger transfer activated.
 
+> **Later implementation update — 2026-12-03:** The first development shuttle is implemented in code: direct free outbound/return transfer, one active playable avatar, separate versioned surface pose within the existing berth checkpoint, and a 16 km square flat outdoor arrival region with local tile pooling. No full spherical terrain streaming, transit phase/cinematic, new migration or production commissioning. The earlier plan below is retained as design context; the latest milestone supersedes statements that boarding is unavailable. See ROADMAP.md for remaining gates and limitations.
+
 Related: [Research and technology](RESEARCH_AND_TECHNOLOGY.md), [Quest engine](QUEST_ENGINE.md), [World events](WORLD_EVENTS.md), [Lore](LORE.md).
 
 ## 1. Preserve the spaceflight rules
