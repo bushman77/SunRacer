@@ -29,7 +29,7 @@ defmodule Sunracer.Quest.Persistence do
       end
     else
       _ ->
-        if Application.get_env(:sunracer, :scripted_quests_enabled, false) == true do
+        if Sunracer.Quest.Station.enabled?() do
           Logger.debug("Quest event not routed for settlement", quest_reason: :invalid_event_or_index_miss,
             pilot_id: event.pilot_id, mission_id: event.mission_id, event_kind: event.kind)
         end
