@@ -21,8 +21,8 @@ defmodule Sunracer.Quest.Dialogue do
         previous
       )
       when is_binary(station) and is_binary(npc) do
-    with true <- in_scope?(state.scope, station),
-         {:ok, %{name: ^name}} <- Registry.fetch(registry, station, npc) do
+    with {true, :scope_mismatch} <- {in_scope?(state.scope, station), :scope_mismatch},
+         {{:ok, %{name: ^name}}, :roster_mismatch} <- {Registry.fetch(registry, station, npc), :roster_mismatch} do
       mission
       |> bindings(state, facts, previous)
       |> Enum.flat_map(fn
@@ -33,6 +33,7 @@ defmodule Sunracer.Quest.Dialogue do
               [%{id: topic, label: label, kind: kind}]
 
             :error ->
+              debug(:missing_authored_topic, mission, facts)
               []
           end
 
@@ -40,11 +41,16 @@ defmodule Sunracer.Quest.Dialogue do
           []
       end)
     else
-      _ -> []
+      {_, reason} ->
+        debug(reason, mission, facts)
+        []
     end
   end
 
-  def options(_, _, _, _, _, _), do: []
+  def options(mission, _, _, _, facts, _) do
+    debug(:invalid_projection_identity, mission, facts)
+    []
+  end
 
   @doc "Resolve a visible choice to its authored response. Mutation responses must wait for commit."
   def resolve(mission, state, registry, reply, facts, previous, topic) do
@@ -53,12 +59,17 @@ defmodule Sunracer.Quest.Dialogue do
       {:ok, Map.put(option, :response, definition.response)}
     else
       _ ->
-        if Application.get_env(:sunracer, :scripted_quests_enabled, false) == true do
-          Logger.debug("Quest dialogue has no eligible option",
-            quest_reason: :invalid_station_topic, pilot_id: Map.get(facts, :pilot_id),
-            mission_id: mission.id, event_kind: :dialogue)
-        end
+        debug(:invalid_station_topic, mission, facts)
         {:error, :invalid_station_topic}
+    end
+  end
+
+  defp debug(reason, mission, facts) do
+    if Application.get_env(:sunracer, :scripted_quests_enabled, false) == true do
+      pilot_id = if is_map(facts), do: Map.get(facts, :pilot_id)
+      mission_id = if is_map(mission), do: Map.get(mission, :id)
+      Logger.debug("Quest dialogue declined: #{reason}",
+        quest_reason: reason, pilot_id: pilot_id, mission_id: mission_id, event_kind: :dialogue)
     end
   end
 
@@ -69,6 +80,7 @@ defmodule Sunracer.Quest.Dialogue do
         _ -> [{:offer, mission.offer}]
       end
     else
+      debug(:unmet_prerequisite, mission, facts)
       []
     end
   end
