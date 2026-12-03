@@ -101,9 +101,16 @@ defmodule Sunracer.PilotLocation do
     location =
       if berth do
         location = location |> Map.put("docked", true) |> Map.put("station_id", berth)
-        case StationInterior.dump(station_position, berth) do
-          nil -> location
-          room -> Map.put(location, "station_room", room)
+        if Core.World.EarthArrival.surface?(berth, station_position) do
+          case StationInterior.dump(station_position, Core.World.EarthArrival.region_id()) do
+            nil -> location
+            room -> Map.put(location, "surface_room", room)
+          end
+        else
+          case StationInterior.dump(station_position, berth) do
+            nil -> location
+            room -> Map.put(location, "station_room", room)
+          end
         end
       else
         location
@@ -151,7 +158,16 @@ defmodule Sunracer.PilotLocation do
                 docked =
                   updated |> Map.put(:docked, true) |> Map.put(:station_id, berth)
 
-                case StationInterior.from_saved(Map.get(position_data, "station_room"), berth) do
+                saved_room =
+                  if berth == Core.World.EarthArrival.station_id() and
+                       Map.has_key?(position_data, "surface_room") do
+                    StationInterior.from_saved(Map.get(position_data, "surface_room"),
+                      Core.World.EarthArrival.region_id())
+                  else
+                    StationInterior.from_saved(Map.get(position_data, "station_room"), berth)
+                  end
+
+                case saved_room do
                   {:ok, room} -> Map.put(docked, :station_position, room)
                   :error -> docked
                 end
