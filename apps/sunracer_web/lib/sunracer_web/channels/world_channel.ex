@@ -356,6 +356,12 @@ defmodule SunracerWeb.WorldChannel do
     case Sunracer.Quest.Station.talk(socket.assigns.world_session_id,
            socket.assigns.current_player_id, id, topic, previous) do
       {:ok, response, context} ->
+        # Publish only after the station adapter's transaction has returned.
+        # Legacy story_progress stays separate from the scripted HUD.
+        if story = Sunracer.Quest.Station.story_snapshot(socket.assigns.current_player_id) do
+          :ok = push(socket, "story_updated", story)
+        end
+
         {:reply, {:ok, response}, assign(socket, :scripted_quest_context, context)}
 
       {:error, reason} ->
@@ -872,6 +878,14 @@ defmodule SunracerWeb.WorldChannel do
   # Story progress is private to its pilot; forward only our own.
   def handle_info({:story_updated, %{player_id: player_id, story: story, progress: progress}},
                   %{assigns: %{current_player_id: player_id}} = socket) do
+    # A legacy completion notification must not replace a newer scripted HUD.
+    story =
+      if story.chapter == "sol.leaked_routes" and story.complete do
+        Sunracer.Quest.Station.story_snapshot(player_id) || story
+      else
+        story
+      end
+
     :ok = push(socket, "story_updated", story)
     {:noreply, assign(socket, :story_progress, progress)}
   end
