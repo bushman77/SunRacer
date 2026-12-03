@@ -432,7 +432,7 @@ defmodule Core.World.MapServer do
     result =
       with {:ok, ship} <- find_session_entity(state, session_id, entity_id),
            true <- ship.session_id == session_id do
-        callback.(player_ship_report(ship, state))
+        persist_passenger_report(callback, player_ship_report(ship, state))
       else
         false -> {:error, :session_mismatch}
         error -> error
@@ -452,7 +452,7 @@ defmodule Core.World.MapServer do
       updated = %{state |
         station_avatars: Map.put(state.station_avatars, entity_id, destination),
         station_inputs: Map.delete(state.station_inputs, entity_id)}
-      case callback.(player_ship_report(ship, updated)) do
+      case persist_passenger_report(callback, player_ship_report(ship, updated)) do
         :ok ->
           {:reply, {:ok, %{station_id: Core.World.EarthArrival.location(ship.docked_station_id, destination),
             passenger_transferred: true}}, updated}
@@ -662,22 +662,22 @@ defmodule Core.World.MapServer do
         if Core.World.EarthArrival.surface?(parked.docked_station_id, Map.get(state.station_avatars, entity_id)) do
           {:reply, {:error, :passenger_on_surface}, state}
         else
-        station_id = parked.docked_station_id || GreenStarbase.id()
-        %{position: position, attitude: attitude} = station_launch_pose(station_id)
-        ship = %{parked |
-          docked: false, docked_station_id: nil, position: position,
-          attitude: attitude, orientation: Orientation.from_angles(attitude)}
-        updated = %{state |
-          docked_ships: Map.delete(state.docked_ships, entity_id),
-          docking_holds: Map.delete(state.docking_holds, entity_id),
-          station_avatars: Map.delete(state.station_avatars, entity_id),
-          station_inputs: Map.delete(state.station_inputs, entity_id),
-          entities: Map.put(state.entities, entity_id, ship)}
-        broadcast(updated, :entity_joined, public_entity(ship))
-        broadcast(updated, :station_launched, %{entity_id: ship.id,
-          station_id: station_id, docked: false})
-        {:reply, {:ok, %{station_id: station_id,
-          docked: false, entity: public_entity(ship)}}, updated}
+          station_id = parked.docked_station_id || GreenStarbase.id()
+          %{position: position, attitude: attitude} = station_launch_pose(station_id)
+          ship = %{parked |
+            docked: false, docked_station_id: nil, position: position,
+            attitude: attitude, orientation: Orientation.from_angles(attitude)}
+          updated = %{state |
+            docked_ships: Map.delete(state.docked_ships, entity_id),
+            docking_holds: Map.delete(state.docking_holds, entity_id),
+            station_avatars: Map.delete(state.station_avatars, entity_id),
+            station_inputs: Map.delete(state.station_inputs, entity_id),
+            entities: Map.put(state.entities, entity_id, ship)}
+          broadcast(updated, :entity_joined, public_entity(ship))
+          broadcast(updated, :station_launched, %{entity_id: ship.id,
+            station_id: station_id, docked: false})
+          {:reply, {:ok, %{station_id: station_id,
+            docked: false, entity: public_entity(ship)}}, updated}
         end
       %Entity{} -> {:reply, {:error, :session_mismatch}, state}
       nil -> {:reply, {:error, :not_docked}, state}
@@ -1621,6 +1621,19 @@ defmodule Core.World.MapServer do
         do: {:ok, ship},
         else: {:error, :station_services_unavailable}
     end
+  end
+
+  # For the development slice these writes are serialized with the map so
+  # an older pose checkpoint cannot overwrite a newly accepted transfer.
+  # Convert adapter failures to errors rather than crashing the shared map.
+  defp persist_passenger_report(callback, report) do
+    case callback.(report) do
+      :ok -> :ok
+      {:error, _} = error -> error
+      _ -> {:error, :passenger_checkpoint_failed}
+    end
+  rescue
+    _ -> {:error, :passenger_checkpoint_failed}
   end
 
   defp parked_station_ship(state, session_id, entity_id) do
