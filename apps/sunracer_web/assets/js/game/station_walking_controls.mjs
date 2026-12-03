@@ -29,6 +29,12 @@ export class StationWalkingControls {
     this.win.document?.addEventListener("visibilitychange", () => {
       if (this.win.document.hidden) this.release()
     })
+    this.win.document?.addEventListener("pointerlockchange", () => {
+      if (this.win.document.pointerLockElement !== this.canvas) {
+        this.pendingLook = 0
+        this.pendingPitch = 0
+      }
+    })
     this.canvas?.addEventListener("pointerdown", e => {
       if (this.active() && e.button === 0 &&
           this.win.document?.pointerLockElement !== this.canvas) {
@@ -87,6 +93,7 @@ export class StationWalkingControls {
       this.sendWalk(stationAxes(this.held))
     }
     this.pendingLook = 0
+    this.pendingPitch = 0
   }
 
   frame(now) {
