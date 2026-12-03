@@ -124,6 +124,20 @@ defmodule Sunracer.Quest.CampaignTest do
              Campaign.validate(%{mission | accept: first.contact}, registry)
   end
 
+  test "presentation requires exact nonempty phase prompts and labels", %{mission: mission, registry: registry} do
+    invalid = [
+      Map.delete(mission.presentation, :ready),
+      Map.put(mission.presentation, :speaker, ""),
+      Map.put(mission.presentation, :active, %{text: "Only text"}),
+      Map.put(mission.presentation, :extra, "unsupported")
+    ]
+
+    for content <- invalid do
+      assert {:error, :invalid_presentation} =
+        Campaign.validate(%{mission | presentation: content}, registry)
+    end
+  end
+
   test "rejects invalid prerequisite and unknown mission keys", context do
     %{registry: registry, mission: mission} = context
     prerequisite = %{mission.prerequisite | receipts: []}
