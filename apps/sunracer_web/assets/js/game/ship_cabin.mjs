@@ -12,6 +12,7 @@ export function advanceCabinPose(pose, axes, seconds) {
   const f = axis(axes.forward), s = axis(axes.strafe)
   const scale = 3.8 * dt / Math.max(1, Math.hypot(f, s))
   return {
+    ...(Number.isFinite(pose.pitch) ? {pitch: pose.pitch} : {}),
     yaw,
     x: clamp(pose.x + (Math.sin(yaw) * f + Math.cos(yaw) * s) * scale, -2.5, 2.5),
     z: clamp(pose.z + (-Math.cos(yaw) * f + Math.sin(yaw) * s) * scale, -12.3, 12.3),
