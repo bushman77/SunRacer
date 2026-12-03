@@ -1,3 +1,8 @@
+## 2026-12-03 — Grab-and-drag surface atlas at every zoom
+
+- Owner requested free click-and-drag map panning. Changed the visual camera center bounds from whole-viewport containment to center-within-coverage, allowing panning even at the initial 16 km full-region zoom. Outside the verified terrain raster remains blank with a coverage outline; full-region reset still fits the complete map. Window-level drag move/release and guarded pointer capture support native WebKit; cancellation, blur and modal close release the gesture. No movement or terrain authorization changes.
+- Updated pure tests for the new bounds and full-region drag, marker movement, and reverse drag. Repository tests, Mix precommit and native visual verification not executed here.
+
 ## 2026-12-03 — Surface atlas signed-zero correction
 
 - Owner ran targeted atlas tests: three passed, full-region clamp failed because JavaScript returned negative zero for a centered coordinate. Canonicalize clamped zero coordinates to positive zero and add opposite-quadrant and negative-zero regression assertions without weakening equality. No coverage or gameplay changes. Full repository tests, Mix precommit and manual atlas verification pending.

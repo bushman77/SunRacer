@@ -14,9 +14,10 @@ export function shuttleDirection(pose) {
 }
 export function atlasView(x,z,span) {
   const s=clamp(Number.isFinite(span)?span:ATLAS_MAX_SPAN,ATLAS_MIN_SPAN,ATLAS_MAX_SPAN)
-  const limit=HALF-s/2
-  // At full extent the only valid center is positive zero on both axes.
-  const center=value=>clamp(Number.isFinite(value)?value:0,-limit,limit) || 0
+  // Allow the map to slide under the viewport at every zoom, including
+  // full-region zoom. Keep the center within known coverage so the entire
+  // region cannot be dragged out of sight; exterior remains blank.
+  const center=value=>clamp(Number.isFinite(value)?value:0,-HALF,HALF) || 0
   return {x:center(x),z:center(z),span:s}
 }
 export function atlasPoint(view,x,z,size) {
@@ -72,7 +73,7 @@ export class SurfaceAtlas {
     hint.style.cssText="margin:4px 0;color:#9caeb8"
     this.dialog.append(title,bar,this.canvas,this.status,hint);root.append(this.dialog)
     this.dialog.addEventListener("cancel",e=>{e.preventDefault();this.close()})
-    this.dialog.addEventListener("close",()=>{if(this.isOpen){this.isOpen=false;this.drag=null;this.onClose()}})
+    this.dialog.addEventListener("close",()=>{if(this.isOpen){this.isOpen=false;this.endDrag();this.onClose()}})
     this.canvas.addEventListener("wheel",e=>{
       if(!this.isOpen)return
       e.preventDefault()
@@ -82,17 +83,25 @@ export class SurfaceAtlas {
     },{passive:false})
     this.canvas.addEventListener("pointerdown",e=>{
       if(!this.isOpen||e.button!==0||this.drag)return
-      e.preventDefault();this.drag={id:e.pointerId,x:e.clientX,y:e.clientY}
-      this.canvas.setPointerCapture?.(e.pointerId);this.canvas.style.cursor="grabbing"
+      e.preventDefault()
+      this.drag={id:e.pointerId,x:e.clientX,y:e.clientY}
+      this.canvas.style.cursor="grabbing"
+      // The native WebKit window may reject pointer capture. Window-level
+      // move/release handlers still complete the gesture in that case.
+      try {this.canvas.setPointerCapture?.(e.pointerId)} catch {}
     })
-    this.canvas.addEventListener("pointermove",e=>{
-      if(!this.drag||this.drag.id!==e.pointerId)return
+    doc.defaultView.addEventListener("pointermove",e=>{
+      if(!this.isOpen||!this.drag||this.drag.id!==e.pointerId)return
+      if(e.pointerType==="mouse" && !(e.buttons&1)){this.endDrag();return}
       const size=this.canvas.getBoundingClientRect().width
       if(size>0)this.setView(atlasPan(this.view,e.clientX-this.drag.x,e.clientY-this.drag.y,size))
       this.drag.x=e.clientX;this.drag.y=e.clientY
-    })
-    for(const event of ["pointerup","pointercancel","lostpointercapture"])
-      this.canvas.addEventListener(event,e=>{if(this.drag?.id===e.pointerId){this.drag=null;this.canvas.style.cursor="grab"}})
+      e.preventDefault()
+    },true)
+    for(const event of ["pointerup","pointercancel"])
+      doc.defaultView.addEventListener(event,e=>{if(this.drag?.id===e.pointerId)this.endDrag()},true)
+    this.canvas.addEventListener("lostpointercapture",e=>{if(this.drag?.id===e.pointerId)this.endDrag()})
+    doc.defaultView.addEventListener("blur",()=>this.endDrag())
     // Capture before walking/flight shortcuts are registered. Keep keyboard
     // activation and native modal focus behavior; block gameplay keys.
     doc.defaultView.addEventListener("keydown",e=>{
@@ -116,9 +125,14 @@ export class SurfaceAtlas {
     this.dialog.showModal()
     this.isOpen=true;this.onOpen();this.closeButton.focus();this.draw()
   }
+  endDrag() {
+    const drag=this.drag
+    this.drag=null;this.canvas.style.cursor="grab"
+    if(drag){try {if(this.canvas.hasPointerCapture?.(drag.id))this.canvas.releasePointerCapture(drag.id)} catch {}}
+  }
   close(focus=true) {
     if(!this.isOpen)return
-    this.isOpen=false;this.drag=null;this.canvas.style.cursor="grab"
+    this.isOpen=false;this.endDrag()
     this.dialog.close()
     if(focus)this.onClose()
   }
@@ -135,6 +149,8 @@ export class SurfaceAtlas {
     const corner=atlasPoint(v,-HALF,-HALF,s),extent=HALF*2*s/v.span
     c.drawImage(this.relief,corner.x,corner.y,extent,extent)
     const step=v.span>=8000?2000:v.span>=3000?1000:250
+    // Do not imply mapped terrain outside the actual raster.
+    c.save();c.beginPath();c.rect(corner.x,corner.y,extent,extent);c.clip()
     c.strokeStyle="rgba(225,244,235,.22)";c.lineWidth=1
     for(let m=Math.ceil((v.x-v.span/2)/step)*step;m<=v.x+v.span/2;m+=step){
       const p=atlasPoint(v,m,v.z,s)
@@ -144,6 +160,8 @@ export class SurfaceAtlas {
       const p=atlasPoint(v,v.x,m,s)
       c.beginPath();c.moveTo(0,p.y);c.lineTo(s,p.y);c.stroke()
     }
+    c.restore()
+    c.strokeStyle="#a9c9bc";c.lineWidth=1;c.strokeRect(corner.x,corner.y,extent,extent)
     const home=atlasPoint(v,SHUTTLE.x,SHUTTLE.z,s),self=atlasPoint(v,this.pose.x,this.pose.z,s)
     c.save();c.beginPath();c.rect(0,0,s,s);c.clip()
     c.strokeStyle="#f5d77a";c.setLineDash([6,6]);c.beginPath();c.moveTo(self.x,self.y);c.lineTo(home.x,home.y);c.stroke();c.setLineDash([])
