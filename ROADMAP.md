@@ -1,3 +1,11 @@
+## 2026-12-02 — Quest engine milestone 1 (quest_engine branch only)
+
+- Owner approved separate per-character Elixir .exs scripts and campaign definitions, with a compiled server-authoritative engine inspired by EQEmulator. Architecture and phased rollout: docs/story/QUEST_ENGINE.md.
+- Added isolated Sunracer.Quest.Loader, Definition and Registry modules: literal-only parsing without evaluating code, strict initial read-only NPC schema, station/contact identity and duplicate rejection, complete candidate snapshot or error. No runtime wiring, quest acceptance, progression, economy, migration or live reload yet.
+- Added an Orin Dask sample script using his existing refinery answer. The live roster and all four baseline topics remain unchanged.
+- Eight pure ExUnit tests added for lookup, station isolation, duplicate and invalid definitions, rejecting execution, and candidate failure. Tests and mix precommit NOT run: Elixir/Mix unavailable in the editing environment. Manual verification not performed; no deployment.
+- Next: locally run the new tests and regression suite, then define campaign objectives and trusted event bindings for The Account Holder. Preserve First Run and Leaked Routes unchanged. No changes to follow_the_copy.
+
 ## 2026-12-01 — Chapter 2 design revision 0.2
 
 Owner decisions on the Following the Money draft, applied to `docs/story/01-sol/02-following-the-money.md` and the campaign bible.
