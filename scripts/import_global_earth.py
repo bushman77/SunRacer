@@ -80,17 +80,29 @@ def tile(grid, face, level, i, j):
     return sample_global(grid, *tile_angles(face, level, i, j))
 
 
-def load_source(path):
-    import rasterio
+def validate_source_metadata(src):
     from rasterio.crs import CRS
     from rasterio.transform import from_bounds
 
+    expected = from_bounds(-180, -90, 180, 90, 21600, 10800)
+    # NOAA may encode WGS84 alone or the compound WGS84 + EGM2008 CRS.
+    # EPSG:9518 is exactly EPSG:4326 + EPSG:3855, in metres.
+    allowed_crs = (CRS.from_epsg(4326), CRS.from_epsg(9518))
+    if (src.count != 1 or (src.width, src.height) != (21600, 10800)
+            or src.crs not in allowed_crs
+            or not src.transform.almost_equals(expected, precision=1e-9)):
+        raise ValueError(
+            "Expected north-up WGS84 global ETOPO 60s pixel-centred raster; "
+            f"got bands={src.count}, size={src.width}x{src.height}, "
+            f"CRS={src.crs}, transform={src.transform!r}, bounds={src.bounds}"
+        )
+
+
+def load_source(path):
+    import rasterio
+
     with rasterio.open(path) as src:
-        expected = from_bounds(-180, -90, 180, 90, 21600, 10800)
-        if (src.count != 1 or (src.width, src.height) != (21600, 10800)
-                or src.crs != CRS.from_epsg(4326)
-                or not src.transform.almost_equals(expected, precision=1e-9)):
-            raise ValueError("Expected north-up WGS84 global ETOPO 60s pixel-centred raster")
+        validate_source_metadata(src)
         # Roughly 0.94 GB float32 plus temporary mask; never load at game runtime.
         grid = src.read(1, out_dtype="float32", masked=True).filled(np.nan)
     return grid
@@ -133,7 +145,32 @@ def write_packs(grid, output, max_level, source_digest):
     return manifest
 
 
+def test_source_metadata():
+    from types import SimpleNamespace
+    from rasterio.crs import CRS
+    from rasterio.transform import from_bounds
+
+    transform = from_bounds(-180, -90, 180, 90, 21600, 10800)
+    metadata = dict(count=1, width=21600, height=10800,
+                    transform=transform, bounds=(-180, -90, 180, 90))
+    for crs in (CRS.from_epsg(4326), CRS.from_epsg(9518)):
+        validate_source_metadata(SimpleNamespace(crs=crs, **metadata))
+    for changes in ({"crs": CRS.from_epsg(3857)},
+                    {"crs": CRS.from_epsg(9707)},
+                    {"width": 21601},
+                    {"transform": from_bounds(-179, -90, 180, 90, 21600, 10800)}):
+        fields = dict(metadata, crs=CRS.from_epsg(4326))
+        fields.update(changes)
+        try:
+            validate_source_metadata(SimpleNamespace(**fields))
+        except ValueError as error:
+            assert "CRS=" in str(error) and "size=" in str(error)
+        else:
+            raise AssertionError("Invalid raster metadata accepted")
+
+
 def self_test():
+    test_source_metadata()
     # Synthetic global pixel-centred source; verify all cube-face shared
     # directions, adjacent tiles, parent/child vertices and binary layout.
     grid = np.arange(8 * 16, dtype=np.float32).reshape(8, 16) - 64

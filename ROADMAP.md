@@ -1,5 +1,10 @@
 ## 2026-12-03 — Globe-wide traversal foundation (quest_engine)
 
+## 2026-12-03 — ETOPO compound CRS compatibility
+
+- Owner downloaded the 444 MiB NOAA source but the metadata gate rejected it before conversion. NOAA documents horizontal EPSG:4326 and vertical EPSG:3855; the importer now accepts their compound EPSG:9518 in addition to plain EPSG:4326. The exact local metadata has not yet been inspected, so the suspected CRS mismatch is not confirmed. Raster band count, dimensions and affine geometry checks remain strict; errors now report actual CRS, dimensions, transform and bounds. Added metadata self-test for both valid CRSs and invalid CRS/shape/transform. No changes to tile format, datum, existing assets or runtime. Real import and repository tests remain pending.
+
+
 ## 2026-12-03 — Offline global ETOPO pack importer (planetary-environment)
 
 - Owner reported all canonical elevation sampler tests pass. Selected NOAA ETOPO 2022 v1 60s ice surface as coarse global relief; WGS84 horizontal, EGM2008 heights. Added offline Python importer with fixed cube-face projection, periodic bilinear source sampling, no-data encoding, immutable per-level/face binary packs and SHA256 manifest. Default levels 0–5; no source or generated pack committed. See docs/story/EARTH_GLOBAL_IMPORT.md for source, format, command, storage and limitations.
