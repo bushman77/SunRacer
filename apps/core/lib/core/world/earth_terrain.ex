@@ -1,15 +1,27 @@
 defmodule Core.World.EarthTerrain do
   @moduledoc """
-  Revision-two fictional Earth arrival terrain, in local metres.
+  Versioned Earth arrival terrain, in local metres.
   Global grid vertices and a fixed diagonal define the same triangular
-  surface on Core and Three.js. Replace the vertex source with versioned
-  DEM tiles in a later revision; no real geography is claimed here.
+  surface on Core and Three.js. Use the imported DEM grid when present;
+  otherwise use the original fictional development terrain.
   """
   @step 10
   @max_grade 0.8
   def grid_step, do: @step
 
+  def data_id, do: Core.World.EarthDem.id()
+
   def vertex(x, z) do
+    case Core.World.EarthDem.sample(x, z) do
+      nil -> procedural_vertex(x, z)
+      elevation ->
+        # Grade the authored spaceport into the satellite-derived landscape.
+        t = max(0.0, min(1.0, (max(abs(x), abs(z)) - 70.0) / 530.0))
+        elevation * t * t * (3.0 - 2.0 * t)
+    end
+  end
+
+  def procedural_vertex(x, z) do
     # A level 140 m square around the return terminal, blended into rolling
     # foothills and longer ridgelines. All coordinates are region-local.
     t = max(0.0, min(1.0, (max(abs(x), abs(z)) - 70.0) / 330.0))
@@ -23,15 +35,15 @@ defmodule Core.World.EarthTerrain do
   end
 
   @doc "Exact height on the rendered triangle, not a second smooth surface."
-  def height(x, z) when is_number(x) and is_number(z) do
+  def height(x, z, sample \\ &vertex/2) when is_number(x) and is_number(z) do
     x0 = floor(x / @step) * @step
     z0 = floor(z / @step) * @step
     u = (x - x0) / @step
     v = (z - z0) / @step
-    a = vertex(x0, z0)
-    b = vertex(x0 + @step, z0)
-    c = vertex(x0, z0 + @step)
-    d = vertex(x0 + @step, z0 + @step)
+    a = sample.(x0, z0)
+    b = sample.(x0 + @step, z0)
+    c = sample.(x0, z0 + @step)
+    d = sample.(x0 + @step, z0 + @step)
 
     if u + v <= 1.0,
       do: a + u * (b - a) + v * (c - a),
