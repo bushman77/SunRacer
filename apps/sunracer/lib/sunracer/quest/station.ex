@@ -36,7 +36,7 @@ defmodule Sunracer.Quest.Station do
 
           if topic in ["greeting", "contracts"] and reply.attendant_id == catalog.mission.offer.npc and
                reply.station_id == catalog.mission.offer.station and visible?(catalog.mission, state, facts) do
-            %{reply | message: Presentation.greeting(state)}
+            %{reply | message: Presentation.greeting(catalog.mission, state)}
           else
             reply
           end
