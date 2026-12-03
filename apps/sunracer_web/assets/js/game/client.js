@@ -2274,8 +2274,26 @@ class SpaceClient {
         if (!this.stationNpcDialogOpen || seq !== this.stationNpcRequestSeq) return
         this.stationNpcBusy = false
         const node = this.root.querySelector("#station-npc-message")
-        if (node) node.textContent = "Contact unavailable: " +
-          String(reply?.reason || "unknown error").replaceAll("_", " ")
+        const reason = reply?.reason
+        const recovery = {
+          quest_offer_expired: "The assignment offer expired. Reopen the conversation to review it.",
+          quest_offer_required: "Review the assignment offer before accepting.",
+          quest_fee_preview_expired: "The fee confirmation expired. Request the depot record again.",
+          quest_fee_preview_required: "Review the access fee before confirming payment.",
+        }[reason]
+        if (node) node.textContent = recovery ||
+          ("Contact unavailable: " + String(reason || "unknown error").replaceAll("_", " "))
+        if (recovery) {
+          const choices = this.root.querySelector("#station-npc-options")
+          if (choices) {
+            const button = document.createElement("button")
+            button.type = "button"
+            button.className = "nav-button rounded-lg border border-emerald-600/60 px-3 py-2 text-left text-sm"
+            button.dataset.stationTopic = "greeting"
+            button.textContent = "Reopen conversation"
+            choices.replaceChildren(button)
+          }
+        }
       })
       .receive("timeout", () => {
         if (!this.stationNpcDialogOpen || seq !== this.stationNpcRequestSeq) return
@@ -2357,6 +2375,11 @@ class SpaceClient {
     if (role) role.textContent = String(response.role || "Service Desk")
     if (message) message.textContent = String(response.message || "")
     if (!choices) return
+    // Older packaged desktop markup contains the original read-only footer.
+    const footer = choices.nextElementSibling
+    if (footer?.textContent?.includes("Dialogue is read-only.")) {
+      footer.textContent = "Dialogue may advance quests. Payments require explicit confirmation; station services are separately authorized."
+    }
     choices.replaceChildren()
     for (const option of response.topics || []) {
       if (typeof option.id !== "string" || typeof option.label !== "string") continue
