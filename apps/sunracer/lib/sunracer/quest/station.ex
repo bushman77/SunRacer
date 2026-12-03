@@ -18,7 +18,10 @@ defmodule Sunracer.Quest.Station do
   @context_seconds 300
   @mutation_kinds [:accept, :dialogue, :fee_confirmed, :turn_in]
 
-  def enabled?, do: Application.get_env(:sunracer, :scripted_quests_enabled, false) == true
+  def enabled? do
+    Application.get_env(:sunracer, :scripted_quests_enabled, false) == true and
+      is_map(Catalog.snapshot())
+  end
 
   @doc "Append eligible choices to an already validated ordinary conversation."
   def attach_topics(%{topics: topics} = reply, pilot_id, topic \\ nil) do
