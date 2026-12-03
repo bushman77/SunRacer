@@ -23,7 +23,7 @@ export const GRID_STEP = 10
 export function terrainVertex(x,z) {
   if (!dem) return proceduralVertex(x,z)
   const t = Math.max(0,Math.min(1,(Math.max(Math.abs(x),Math.abs(z))-70)/530))
-  return sampleDem(dem,x,z)*t*t*(3-2*t)
+  return t === 0 ? 0 : sampleDem(dem,x,z)*t*t*(3-2*t)
 }
 export function proceduralVertex(x, z) {
   const t = Math.max(0, Math.min(1, (Math.max(Math.abs(x), Math.abs(z)) - 70) / 330))
