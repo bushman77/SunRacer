@@ -1,3 +1,9 @@
+## 2026-12-03 — Planet-scale surface coordinates and passenger checkpoint contract (quest_engine)
+
+- Owner approved Earth-scale surface design and requested actual shuttle access. [PLANETARY_SURFACES.md](docs/story/PLANETARY_SURFACES.md) defines the full spherical coordinate space, proposed streaming, sparse persistence and local metre frames. Added Core.Universe.SurfaceCoordinates (cube-sphere level 14 addressing, geographic and Cartesian conversion, local offsets, validation and JSON codec), SurfaceRegions (planned Earth arrival endpoint), and Core.World.PassengerCheckpoint (versioned structural contract, distinct from orbital ship pose).
+- SurfaceTransit now verifies its planned destination; boarding remains uncommissioned. Provisional Earth port anchor and initial content radius are design assumptions, not a terrain size limit or approved location. No terrain generator/scene, live surface movement, durable trip writer, authority integration, taxi transfer or migration. Existing personal-ship collision rules and refinery unchanged.
+- Six Core tests authored; Mix/Elixir unavailable; no tests run or manual verification of this milestone. Complete durable lifecycle, actual destination terrain, movement and round-trip recovery before commissioning. Prior Earth refinery playtest was positive per owner.
+
 ## 2026-12-03 — Earth industrial refinery interior (quest_engine)
 
 - Owner approved a distinct forward refinery base. [FORWARD_REFINERY_BASE.md](docs/story/FORWARD_REFINERY_BASE.md) revision 0.1 records the Earth-first room graph, dimensions and verification plan. Previous Earth berth regression passed per owner; owner observed shared Green Starbase geometry in-game.
