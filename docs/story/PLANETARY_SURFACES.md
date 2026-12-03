@@ -1,0 +1,45 @@
+# SunRacer — Planetary surface architecture
+
+**Revision:** 0.1 · 2026-12-03  
+**Status:** Owner requires a genuinely massive Earth and surface access from the Earth Forward Refinery. Planet-wide addressing, a planned port anchor and the passenger checkpoint contract are implemented in Core. Terrain generation, persistence writer, simulation and passenger boarding are not yet live.
+
+Related: [Planetary transit](PLANETARY_TRANSIT.md) · [Forward refinery](FORWARD_REFINERY_BASE.md) · [Research and technology](RESEARCH_AND_TECHNOLOGY.md).
+
+## 1. Scale is not loaded world size
+
+Earth uses the existing 6,371 km mean reference radius. Its sphere covers approximately 510 million km², including oceans. Do not shrink this to a station-sized planar map. Ground coordinates use metres independently of the compressed orbital gameplay kilometres. A planet's full coordinate extent is distinct from its populated, authored and currently playable terrain.
+
+Core.Universe.SurfaceCoordinates projects six cube faces onto a sphere. Each face is subdivided into 16,384 by 16,384 addressable cells (level 14), for 1,610,612,736 possible cell addresses per solid body. These are potential addresses, not allocated objects, database rows, GenServers or finished terrain. Cell dimensions vary by projection and planet radius; do not advertise them as equal-area 1 km squares. Future quadtree levels can aggregate or refine this addressing without changing permanent entity identity. Exact cube-edge ownership and neighbour traversal must be implemented before seam-crossing gameplay. Geographic poles and the antimeridian are normalized by the geographic encoder.
+
+A surface address consists of body_id, face, integer i/j indices, within-cell fractions s/t, and height_m relative to the reference sphere. Conversion to body-centred Cartesian metres and local east/up/north metre offsets is implemented. Absolute body-fixed coordinates must not be used as float32 Three.js vertices. Rebase near the local camera and retain durable planetary addresses independently. North maps to negative local Z if using the existing camera convention. The local tangent offset is not a long-distance geodesic or a navigation route.
+
+## 2. Chunk streaming and data authority (proposed)
+
+- Generate/load terrain near active pilots, not the whole planet. Use a quadtree with coarse distant terrain, progressively detailed nearby geometry and bounded client caches. Do not create one process or database record for every potential cell.
+- Use shared deterministic terrain versions or authored elevation tiles. Render and collision must consume the same version and datum; never trust client terrain or height claims. Terrain seams, neighbour sampling, water, walkable slopes, collision, origin rebasing, boundary migration and memory budgets require tests.
+- Earth should eventually have recognizable geography if suitable elevation/coastline data is adopted. Procedural fictional terrain must be labeled as such, not described as accurate real-world reconstruction. Content licenses and attribution must be reviewed before importing external datasets.
+- Sparse persistence: store pilot addresses, altered terrain, authored settlements, placed structures, ownership and resource changes; do not materialize empty terrain tiles. Separate visual detail from authoritative interaction rules. Region supervision must be bounded and support multiple nearby players sharing simulation.
+- Terrain addressing is not access permission, land ownership or research entitlement. Oceans, restricted areas and dangerous environments have their own future policies. Gas/ice giants cannot acquire solid surface maps through this catalog.
+- Long-distance ground/air transport and vehicles become necessary at true planetary scale. No free teleport or planet-wide personal construction rights are introduced.
+
+## 3. Earth arrival site
+
+Core.Universe.SurfaceRegions registers sol:surface:earth:arrival_site as a planned endpoint, with a provisional fictional port anchor at latitude 45° N, longitude 110° W and reference-sphere height zero. This is a development assumption, not approved settlement lore, real measured terrain elevation or a promise to recreate that geographic location. An initial content radius of 8 km is a proposal for the first port and surroundings, not the size or permanent limit of Earth.
+
+Core.Universe.SurfaceTransit resolves the endpoint against the region catalog and still rejects boarding. First playable region should include shuttle pad, return terminal, outdoor terrain and a walkable facility. The first taxi should be free in both directions. The route is not commissioned until destination, movement, durable transfer, return and recovery are tested.
+
+## 4. Passenger persistence
+
+Core.World.PassengerCheckpoint validates a version-1 JSON-compatible record containing player identity, exact ship instance, voyage number, trip ID, route identity/revision, origin station, destination region, transit phase and optional surface address. Outbound travel has no ground address; surface and return phases retain the last ground address on the correct body. The codec is independent of orbital pose and does not establish that the ship is owned, the destination is ready or the address is walkable. It does not authorize any action, create trips, or write rows.
+
+A later implementation must persist the passenger record transactionally, establish a single authoritative playable presence, reconcile after restart and block launch, movement, station services and remote ship modifications while the pilot is on the surface or in transit. Preserve the orbital ship checkpoint and all inventory/condition. Resume the pilot where they actually are. Validate return terminal range and return to the original berth. Reject duplicate and forged transfer commands. The personal-ship exclusion sphere, existing docking/launch and death mechanics remain unchanged.
+
+## 5. Delivery gates
+
+1. Planet-wide coordinates, planned destination and versioned passenger record (this milestone).
+2. Durable passenger lifecycle and integrated authorization/recovery (not implemented).
+3. Streamed terrain vertical slice: shared height samples, local frames, bounded chunk cache, first arrival site, collision and server-controlled walking (not implemented).
+4. Free outbound and return shuttle with actual destination loading and reconnect (not implemented).
+5. Expand content and transport; integrate research, missions, freight and construction.
+
+Six Core tests authored: four coordinate tests (all faces, edge/corner conversion, poles/antimeridian, metric local offset/roundtrip and rejection) and two checkpoint tests. Existing closed-route behavior retained. Mix/Elixir unavailable in the editing environment; no test execution or live verification claimed. No schema migrations, scene, runtime trip, client change or deployment in this milestone. User's previous Earth refinery playtest was positive; do not confuse that result with surface verification.
