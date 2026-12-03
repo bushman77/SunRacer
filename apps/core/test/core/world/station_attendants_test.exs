@@ -43,6 +43,19 @@ defmodule Core.World.StationAttendantsTest do
     end
   end
 
+  test "successful dialogue carries the canonical station and contact identity" do
+    for station <- ["sol:starbase:green", "sol:base:mercury"] do
+      for npc <- StationAttendants.public(station) do
+        pose = %{room_id: npc.room_id, x: npc.x, z: npc.z}
+
+        assert {:ok, %{station_id: ^station, attendant_id: id}} =
+                 StationAttendants.talk(station, pose, @ship, npc.id, "greeting")
+
+        assert id == npc.id
+      end
+    end
+  end
+
   test "repair engineer reports actual parked ship condition without modifying it" do
     repair = Enum.find(StationAttendants.public(@green), &(&1.id == "repair"))
     pose = %{room_id: "repair_bay", x: repair.x, z: repair.z}
