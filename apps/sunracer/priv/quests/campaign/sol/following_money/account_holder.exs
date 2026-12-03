@@ -4,6 +4,27 @@
   chapter: "sol.following_money",
   revision: 1,
   title: "The Account Holder",
+  presentation: %{
+    chapter_title: "Following the Money",
+    speaker: "Juno Rook",
+    station: "Green Starbase Mission Office",
+    available: %{
+      text: "We have a lead on the clearing account. Ask me about the audit.",
+      objective: "Speak to Juno Rook and accept the audit"
+    },
+    active: %{
+      text: "Tarek and Sera have the records we need. Bring both back to me.",
+      objective: "Collect the outstanding commercial and depot records"
+    },
+    ready: %{
+      text: "Both records are ready. Report your findings so we can settle the assignment.",
+      objective: "Return to Juno Rook and report the billing records"
+    },
+    completed: %{
+      text: "Your billing records are secured and your payment is settled. I'll be in touch when the next assignment is ready.",
+      objective: "The Account Holder complete. Await the next assignment from Juno Rook"
+    }
+  },
   prerequisite: %{
     chapter: "sol.leaked_routes",
     flags: [
