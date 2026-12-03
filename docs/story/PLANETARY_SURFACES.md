@@ -45,3 +45,9 @@ A later implementation must persist the passenger record transactionally, establ
 5. Expand content and transport; integrate research, missions, freight and construction.
 
 Six Core tests authored: four coordinate tests (all faces, edge/corner conversion, poles/antimeridian, metric local offset/roundtrip and rejection) and two checkpoint tests. Existing closed-route behavior retained. Mix/Elixir unavailable in the editing environment; no test execution or live verification claimed. No schema migrations, scene, runtime trip, client change or deployment in this milestone. User's previous Earth refinery playtest was positive; do not confuse that result with surface verification.
+
+## 2026-12-03 — Vertical mouse look in on-foot environments (quest_engine)
+
+- Owner verified the initial Earth arrival scene and reported that station/ground mouse look only turns horizontally. Shared walking controls now send bounded yaw and pitch increments, with ordinary non-inverted mouse direction, reset on release/pointer-lock loss, and server pitch clamped to ±89 degrees. Station and surface cameras interpolate pitch; the local ship cabin retains pitch across movement frames. Ground movement remains yaw-only. Old saved poses without pitch remain valid; pitch is stored when present. No new database migration or changes to ship flight or planetary collision.
+- Added one Core unit test and two JavaScript tests; extended the Earth passenger integration test and existing SBS camera assertion. Headset head tracking composition remains unchanged; LAN relay changes are outside this fix (docked viewer uses existing Phoenix path). Owner previously confirmed all prototype tests passed, Earth arrival rendered and VR connected, but the new look changes still require testing. Mix/Elixir and complete checkout unavailable in editing environment; new tests and mix precommit not executed. Desktop/VR manual vertical look, movement and reconnect verification pending.
+
