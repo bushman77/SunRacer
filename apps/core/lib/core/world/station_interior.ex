@@ -10,6 +10,7 @@ defmodule Core.World.StationInterior do
   @turn_speed 1.8
   @entry_room "main_hangar"
   @pi :math.pi()
+  @pitch_limit 89.0 * @pi / 180.0
 
   # Central aisle -> rear airlock -> concourse; side portals connect individual
   # service rooms. Keep these bounds aligned to the locally rendered geometry.
@@ -61,24 +62,27 @@ defmodule Core.World.StationInterior do
 
   @doc "The room label must agree with authoritative walkable geometry."
   def valid_pose?(pose, station_id \\ nil)
-  def valid_pose?(%{room_id: name, x: x, z: z, yaw: yaw}, station_id)
+  def valid_pose?(%{room_id: name, x: x, z: z, yaw: yaw} = pose, station_id)
       when is_binary(name) and is_number(x) and is_number(z) and
            is_number(yaw) do
     finite?(x) and finite?(z) and finite?(yaw) and
-      abs(yaw) <= 2 * @pi and room_at(x, z, station_id) == name
+      abs(yaw) <= 2 * @pi and valid_pitch?(Map.get(pose, :pitch, 0.0)) and
+      room_at(x, z, station_id) == name
   end
   def valid_pose?(_, _), do: false
 
   def from_saved(saved, station_id \\ nil)
-  def from_saved(%{"room_id" => name, "x" => x, "z" => z, "yaw" => yaw}, station_id) do
+  def from_saved(%{"room_id" => name, "x" => x, "z" => z, "yaw" => yaw} = saved, station_id) do
     pose = %{room_id: name, x: x, z: z, yaw: yaw}
+    pose = if Map.has_key?(saved, "pitch"), do: Map.put(pose, :pitch, saved["pitch"]), else: pose
     if valid_pose?(pose, station_id), do: {:ok, pose}, else: :error
   end
   def from_saved(_, _), do: :error
 
   def dump(pose, station_id \\ nil) do
     if valid_pose?(pose, station_id) do
-      %{"room_id" => pose.room_id, "x" => pose.x, "z" => pose.z, "yaw" => pose.yaw}
+      saved = %{"room_id" => pose.room_id, "x" => pose.x, "z" => pose.z, "yaw" => pose.yaw}
+      if Map.has_key?(pose, :pitch), do: Map.put(saved, "pitch", pose.pitch), else: saved
     end
   end
 
@@ -106,12 +110,24 @@ defmodule Core.World.StationInterior do
 
   def idle, do: %{forward: 0.0, strafe: 0.0, turn: 0.0}
 
-  def look(%{"delta_yaw" => change}) when is_number(change) do
-    if finite?(change) and abs(change) <= 0.35,
-      do: {:ok, change * 1.0},
+  def look(%{"delta_yaw" => yaw} = input) do
+    pitch = Map.get(input, "delta_pitch", 0.0)
+    if valid_look_delta?(yaw) and valid_look_delta?(pitch),
+      do: {:ok, %{yaw: yaw * 1.0, pitch: pitch * 1.0}},
       else: {:error, :invalid_station_look}
   end
   def look(_), do: {:error, :invalid_station_look}
+
+  def rotate(pose, %{yaw: yaw, pitch: pitch}) do
+    pose = rotate(pose, yaw)
+    # Keep legacy yaw-only poses compatible with saved room records.
+    if pitch != 0.0 or Map.has_key?(pose, :pitch) do
+      Map.put(pose, :pitch, max(-@pitch_limit, min(@pitch_limit,
+        Map.get(pose, :pitch, 0.0) + pitch)))
+    else
+      pose
+    end
+  end
 
   def rotate(pose, change) when is_number(change) do
     %{pose | yaw: wrap(pose.yaw + change)}
@@ -145,6 +161,9 @@ defmodule Core.World.StationInterior do
 
     %{pose | x: x, z: z, yaw: yaw, room_id: room_at(x, z, station_id) || pose.room_id}
   end
+
+  defp valid_look_delta?(n), do: is_number(n) and finite?(n) and abs(n) <= 0.35
+  defp valid_pitch?(n), do: is_number(n) and finite?(n) and abs(n) <= @pitch_limit
 
   defp wrap(value), do: :math.atan2(:math.sin(value), :math.cos(value))
   defp finite?(value), do: value == value and abs(value) < 1.0e10
