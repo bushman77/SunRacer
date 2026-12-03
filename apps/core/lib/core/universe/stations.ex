@@ -22,10 +22,10 @@ defmodule Core.Universe.Stations do
 
   @forward_base_prefix "sol:base:"
 
-  # Mercury is the first dockable planetary forward base. Opening another
+  # Mercury and Earth are the dockable planetary forward bases. Opening another
   # body's berths is this one list plus that station's own approved interior
   # layout and NPC assignments; nothing in the docking lifecycle changes.
-  @dockable_forward_bases ["mercury"]
+  @dockable_forward_bases ["mercury", "earth"]
 
   # Pilot-facing names that are not simply "<planet> Forward Base".
   @forward_base_names %{"mercury" => "Mercurial Forward Base"}
@@ -109,7 +109,7 @@ defmodule Core.Universe.Stations do
   Whether a station hosts the shared attendant roster, mission office and
   kiosk transactions.
 
-  The Mercurial Forward Base reuses Green Starbase interior *geometry* for
+  The Mercury and Earth forward bases reuse Green Starbase interior *geometry* for
   this milestone without inheriting its NPCs or service transactions, so its
   pilots walk the same rooms but cannot repair, outfit or trade there. Each
   station gets its own layout and permanent assignments later.
