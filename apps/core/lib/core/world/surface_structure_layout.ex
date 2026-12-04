@@ -29,10 +29,17 @@ defmodule Core.World.SurfaceStructureLayout do
       Enum.flat_map(buildings, fn building ->
         walls =
           Enum.map(building.walls, fn wall ->
-            box(wall, building.foundation_m, building.height_m, :wall)
+            box(wall, building.foundation_m, building.height_m, :wall, building.facility_id)
           end)
 
-        roof = box(building.bounds, building.foundation_m + building.height_m, 0.3, :roof)
+        roof =
+          box(
+            building.bounds,
+            building.foundation_m + building.height_m,
+            0.3,
+            :roof,
+            building.facility_id
+          )
         walls ++ [roof]
       end)
 
@@ -68,9 +75,10 @@ defmodule Core.World.SurfaceStructureLayout do
       end)
   end
 
-  defp box(bounds, base, height, kind) do
+  defp box(bounds, base, height, kind, facility_id) do
     %{
       kind: kind,
+      facility_id: facility_id,
       x: (bounds.min_x + bounds.max_x) / 2,
       z: (bounds.min_z + bounds.max_z) / 2,
       base_m: base,

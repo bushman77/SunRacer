@@ -68,3 +68,7 @@ Owner verified the revised geometry with imported DEM and 718 passing Elixir tes
 ## Scale correction and collision follow-up — 2026-12-04
 
 Owner saw initial buildings but reported inadequate height and apparent pass-through. The existing avatar presentation uses ~8.5-unit characters and 7.35-unit eye height above terrain; provisional structure heights revised to terminal 18, depot 24, office 16, openings 6 wide and wall clearance 1.5. Footprints unchanged. Test commissioned walking through the actual station step path, recover conflicting surface poses before movement, and avoid camera smoothing through walls. Exact runtime collision report still requires verification against authoritative coordinates. No changes to ship berth, quest state, NPCs or production enablement.
+
+## Exterior detailing — 2026-12-04
+
+Owner reports the revised structures look good in SBS. The first exterior pass distinguishes the terminal, restricted depot and inspection office using their canonical facility IDs, practical colored cladding, wall seams, opaque glazing-style panels and pad-facing signs derived from existing commissioned wall boxes. Collision and doorway geometry remain unchanged. No real window apertures, ground props, furnishings or Elias Mercer spawn yet. Chapter 3 remains gated by the implementation and playtest of Following the Money. Native and phone rebuild required for the new public facility identity field; verification pending.

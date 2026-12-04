@@ -25,3 +25,11 @@ test("camera smoothing cannot cut across a solid wall or its clearance", () => {
   assert.equal(surfaceCameraSegmentClear([wall],-48,5,-60,5),false)
   assert.equal(surfaceCameraSegmentClear([{...wall,kind:"roof"}],-45,5,-60,5),true)
 })
+
+test("facility identity survives the bounded local relay without private fields", () => {
+  const facility_id = "sol:surface:earth:continental_gateway:freight_office"
+  const box = {...wall,facility_id}
+  const map = {map_id:"sol:free_earth",tick:1,entities:[],surface_structure_boxes:[{...box,secret:"hidden"}]}
+  assert.deepEqual(projectSbsRelayWorld(map).surface_structure_boxes,[box])
+  assert.deepEqual(surfaceStructureBoxes([{...wall,facility_id:"invalid"}]),[wall])
+})

@@ -4,6 +4,7 @@ import {GRID_STEP, terrainVertex, terrainHeight, TERRAIN_COVERAGE_HALF_M} from "
 import {DEM_SHA256} from "./earth_dem_data.mjs"
 import {surfaceViewSpec} from "./surface_view_distance.mjs"
 import {surfaceStructureBoxes} from "./surface_structure_boxes.mjs"
+import {facadePlan,facadeStyle} from "./surface_facade.mjs"
 export const SURFACE_ID = "sol:surface:earth:arrival_site"
 export const SURFACE_HALF_M = TERRAIN_COVERAGE_HALF_M
 export const TILE_M = 500
@@ -141,6 +142,12 @@ export function buildEarthSurface(interior) {
   // or dimensions are invented. Roofs are overhead, not horizontal colliders.
   const structureWall = material(0x72848f)
   const structureRoof = material(0x354a58)
+  const facadeMaterials = new Map()
+  const facadeMaterial = (color,basic=false) => {
+    const key = color+":"+basic
+    if (!facadeMaterials.has(key)) facadeMaterials.set(key,material(color,basic))
+    return facadeMaterials.get(key)
+  }
   const structureGroup = new T.Group()
   group.add(structureGroup)
   let lastStructureInput = null, structureKey = ""
@@ -148,6 +155,10 @@ export function buildEarthSurface(interior) {
     for (const mesh of [...structureGroup.children]) {
       structureGroup.remove(mesh)
       mesh.geometry.dispose()
+      if (mesh.userData.facadeSign) {
+        mesh.material.map?.dispose()
+        mesh.material.dispose()
+      }
     }
   }
   const disposeTerrain = interior.disposeSurface
@@ -162,9 +173,43 @@ export function buildEarthSurface(interior) {
     clearStructures()
     for (const b of boxes) {
       const geometry = new T.BoxGeometry(b.width_m,b.height_m,b.depth_m)
-      const mesh = new T.Mesh(geometry,b.kind === "roof" ? structureRoof : structureWall)
+      const style = facadeStyle(b.facility_id)
+      const surface = b.kind === "roof" ? structureRoof :
+        style ? facadeMaterial(style.shell) : structureWall
+      const mesh = new T.Mesh(geometry,surface)
       mesh.position.set(b.x,ground+b.base_m+b.height_m/2,b.z)
       structureGroup.add(mesh)
+    }
+    const {parts,signs} = facadePlan(boxes)
+    for (const p of parts) {
+      const style = facadeStyle(p.facility_id)
+      const color = p.role === "glazing" ? 0x315968 :
+        p.role === "industrial" ? 0x59615e : style.trim
+      const geometry = new T.BoxGeometry(p.width_m,p.height_m,p.depth_m)
+      const mesh = new T.Mesh(geometry,facadeMaterial(color))
+      mesh.position.set(p.x,ground+p.base_m+p.height_m/2,p.z)
+      structureGroup.add(mesh)
+    }
+    if (typeof document !== "undefined" && T.CanvasTexture && T.PlaneGeometry) {
+      for (const s of signs) {
+        const canvas = document.createElement("canvas")
+        canvas.width=1024; canvas.height=192
+        const ctx=canvas.getContext("2d")
+        if (!ctx) continue
+        ctx.fillStyle="#15272e";ctx.fillRect(0,0,1024,192)
+        ctx.fillStyle="#"+s.color.toString(16).padStart(6,"0")
+        ctx.fillRect(0,0,1024,10);ctx.fillRect(0,182,1024,10)
+        ctx.font="bold 54px sans-serif";ctx.textAlign="center"
+        ctx.fillText(s.text,512,120,980)
+        const texture=new T.CanvasTexture(canvas)
+        texture.colorSpace=T.SRGBColorSpace
+        const m=new T.MeshBasicMaterial({map:texture,side:T.DoubleSide})
+        const mesh=new T.Mesh(new T.PlaneGeometry(s.width,s.height),m)
+        mesh.userData.facadeSign=true
+        mesh.position.set(s.x,ground+s.y,s.z)
+        mesh.rotation.y=s.yaw
+        structureGroup.add(mesh)
+      }
     }
   }
   box(84,.12,84,concrete,0,ground+.06,0)

@@ -11,7 +11,8 @@ defmodule Core.World.SurfaceStructureLayoutTest do
 
     for building <- buildings, wall <- building.walls do
       assert Enum.any?(layout.boxes, fn box ->
-               box.kind == :wall and box.x == (wall.min_x + wall.max_x) / 2 and
+               box.kind == :wall and box.facility_id == building.facility_id and
+                 box.x == (wall.min_x + wall.max_x) / 2 and
                  box.z == (wall.min_z + wall.max_z) / 2 and
                  box.width_m == wall.max_x - wall.min_x and
                  box.depth_m == wall.max_z - wall.min_z and

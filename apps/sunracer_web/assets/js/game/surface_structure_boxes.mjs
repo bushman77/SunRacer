@@ -11,6 +11,10 @@ export function surfaceStructureBoxes(input) {
         Math.abs(box.base_m) > 100000 ||
         !["width_m", "depth_m", "height_m"].every(key => box[key] > 0 && box[key] <= 200)) return []
     const picked = {kind: box.kind}
+    if (typeof box.facility_id === "string" && box.facility_id.length <= 96 &&
+        /^sol:surface:earth:[a-z0-9_]+:[a-z0-9_]+$/.test(box.facility_id)) {
+      picked.facility_id = box.facility_id
+    }
     for (const key of numeric) picked[key] = box[key]
     result.push(picked)
   }
