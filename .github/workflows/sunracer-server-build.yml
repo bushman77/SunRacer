@@ -1,16 +1,16 @@
-name: Build SunRacer EC2 server package
+name: Build SunRacer Linux server package
 
 on:
   push:
-    branches: [native_client, story_line]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# Only the newest story_line revision needs an EC2 package.
+# Only the newest main revision needs an Linux package.
 concurrency:
-  group: sunracer-ec2-server-${{ github.ref }}
+  group: sunracer-linux-server-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -94,7 +94,7 @@ jobs:
           printf 'Source commit: %s\n' "$GITHUB_SHA"
       - uses: actions/upload-artifact@v4
         with:
-          name: sunracer-ec2-server
+          name: sunracer-linux-server
           retention-days: 7
           if-no-files-found: error
           path: |

@@ -1,7 +1,7 @@
 # SunRacer — unified GitHub release runbook
 
-All release changes land on the existing **sbs** branch. No temporary branch
-and no automatic EC2 deployment are required. The release manager runs on
+All release changes land on the existing **main** branch. No temporary branch
+and no automatic server deployment are required. The release manager runs on
 Linux; Windows compilation runs in GitHub Actions on Windows.
 
 ## Versioning
@@ -35,8 +35,8 @@ available at `/helmet`; there is no APK in this milestone.
 
 ## Publish a release from Pop!_OS
 
-Prerequisites: Git, GitHub CLI (`gh auth login`), a clean `sbs` checkout
-synchronized to `origin/sbs`, and the existing Tauri signing credentials
+Prerequisites: Git, GitHub CLI (`gh auth login`), a clean `main` checkout
+synchronized to `origin/main`, and the existing Tauri signing credentials
 stored as **GitHub Actions repository secrets**:
 
 - `TAURI_SIGNING_PRIVATE_KEY`
@@ -53,7 +53,7 @@ cd ~/SunRacer
 git diff -- mix.exs
 git add mix.exs
 git commit -m "Release SunRacer v0.3.2"
-git push origin sbs
+git push origin main
 ./scripts/sunracer release 0.3.2
 ./scripts/sunracer status
 ```
@@ -69,7 +69,7 @@ validates signatures and artifacts, and verifies SHA-256 sums. All jobs must
 succeed before the publisher creates a **draft** release with all assets and
 then publishes it. A failed build cannot publish a new public release.
 
-The publish action never restarts or deploys to EC2.
+The publish action never restarts or deploys to a VPS.
 
 ## Dedicated server
 
@@ -82,7 +82,7 @@ when the command finishes. Its output is
 `dist/releases/sunracer-server-linux-x64.tar.gz`. Sufficient free disk
 space and a working production Mix/npm toolchain are required. Local
 builds are not guaranteed to be ABI-compatible with Ubuntu 24.04; use
-the GitHub Actions package for EC2 deployment.
+the GitHub Actions package for server deployment.
 
 
 The server build uses OTP/Elixir on Ubuntu 24.04 x86_64, builds/digests
@@ -102,35 +102,77 @@ Production deployment is a separate, deliberate operation after backups,
 migration review and compatibility checks. Running this GitHub publishing
 workflow alone does not deploy the server.
 
-## Option 9 — deploy the EC2 server
+## First-time VPS setup and option 9 — deploy the server
 
-From your Pop!_OS checkout on the existing `sbs` branch, run:
+Use a fresh Ubuntu 24.04 x86_64 VPS with the ubuntu SSH account and
+passwordless sudo. Verify the host fingerprint and install a dedicated
+public key from your workstation before running any automation.
+
+Create a trusted, local shell configuration (not committed to Git):
+
+```sh
+mkdir -p ~/.config/sunracer
+chmod 700 ~/.config/sunracer
+vim ~/.config/sunracer/deployment.conf
+```
+
+```sh
+SUNRACER_DEPLOY_HOST=ubuntu@your-vps-address
+SUNRACER_DEPLOY_SSH_KEY="$HOME/.ssh/sunracer_ovh"
+```
+
+Set the configuration file mode to 600. Environment variables override it;
+no default remote address or key is used. If your private key is encrypted,
+load it into ssh-agent before running these noninteractive SSH commands.
 
 ```sh
 cd ~/SunRacer
-git pull --ff-only origin sbs
-./scripts/sunracer      # choose 9
-# Or: ./scripts/sunracer deploy
+git switch main
+git pull --ff-only origin main
+./scripts/sunracer bootstrap
 ```
 
-This option fetches the current `origin/sbs` commit, finds its Ubuntu 24.04
-server build from `sunracer-server-build.yml`, and requests/waits for a
-build if needed. It refuses non-successful or mismatched builds. It downloads
-the GitHub artifact and verifies `SHA256SUMS` before any SSH operations and
-again on EC2. The operator must explicitly type `DEPLOY`.
+Bootstrap asks for BOOTSTRAP confirmation, installs PostgreSQL 16 and
+Caddy, creates the database and root-only environment file if absent,
+and installs the systemd unit. It does not start the game, change existing
+credentials, overwrite conflicting Caddy/systemd files, modify DNS, or
+enable a firewall. Partial database setup is refused on retry if the
+role/database exists but the environment file is missing; inspect manually.
+Email and public registration are disabled until a real mail transport is configured.
 
-The default SSH destination is `ubuntu@54.200.202.235` using
-`~/Downloads/space-mmo-dev.pem`, adjustable without editing the repository:
+Before enabling UFW, verify the actual SSH port and any provider firewall
+rules. On a fresh server using port 22, the intended rules are:
 
 ```sh
-SUNRACER_DEPLOY_HOST=ubuntu@your-ec2-address \
-SUNRACER_DEPLOY_SSH_KEY=/path/to/your.pem \
-./scripts/sunracer deploy
+sudo ufw allow 22/tcp
+sudo ufw allow 80/tcp
+sudo ufw allow 443/tcp
+sudo ufw status verbose
+# Enable only after verifying SSH access and the above rules.
+sudo ufw enable
 ```
 
+Do not expose PostgreSQL or Phoenix port 4000. Update the DNS A record for
+sunracer.ddns.net to the new server (review any AAAA record), then verify
+Caddy HTTPS once the game is deployed. If global terrain packs are needed,
+provision and configure SUNRACER_TERRAIN_PACK_DIR separately.
+
+After publishing a signed GitHub release, deploy that exact server archive:
+
+```sh
+./scripts/sunracer deploy v0.3.10
+```
+
+Without a tag, option 9 deploys a verified Ubuntu build for the exact
+origin/main commit from sunracer-server-build.yml. The tag form downloads
+the published server archive and the server's checksum from SHA256SUMS.
+Both forms verify the archive before SSH and again on the VPS, and require
+explicit DEPLOY confirmation. First-time install and updates share the
+same migration and health checks. Back up existing player data before upgrades.
+
 The remote update uses only a *temporary* folder inside
-`/home/ubuntu/deploy`. It stops `space-mmo`, moves the existing OTP release
-aside (no copy), installs the new release at the **same**
+`/home/ubuntu/deploy`. For upgrades it stops `space-mmo` and moves the existing OTP release
+aside (no copy); for first installs it installs directly. Both use the same
 `/home/ubuntu/deploy/space_mmo` location, runs `Sunracer.Release.migrate()`,
 restarts systemd and checks the local Phoenix login endpoint. On failure it
 tries to restore the prior executable and start the previous service. On
@@ -179,7 +221,7 @@ still prompt Windows SmartScreen.
 - If the final publish step fails after creating a draft, inspect and
   manually resolve that draft; do not overwrite a tag or force-push it.
 
-## EC2 existing Caddy deployment — 2026-11-06 correction
+## Historical AWS Caddy deployment — 2026-11-06 correction
 
 Production TLS is already terminating in Caddy on standard 443 for
 `https://sunracer.ddns.net`. Caddy proxies to Phoenix HTTP on

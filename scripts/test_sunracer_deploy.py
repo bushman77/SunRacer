@@ -1,4 +1,4 @@
-"""Offline guardrails for SunRacer option 9 (never contacts EC2)."""
+"""Offline guardrails for SunRacer option 9 (never contacts a real server)."""
 from pathlib import Path
 import os
 import subprocess
@@ -11,6 +11,8 @@ SCRIPT = Path(__file__).with_name("sunracer")
 class DeploymentOptionTest(unittest.TestCase):
     def test_shell_syntax_and_option_9_present(self):
         subprocess.run(["bash", "-n", str(SCRIPT)], check=True)
+        subprocess.run(["bash", "-n", str(SCRIPT.with_name("sunracer-bootstrap"))], check=True)
+        subprocess.run(["bash", "-n", str(SCRIPT.with_name("sunracer-tunnel"))], check=True)
         result = subprocess.run(["bash", str(SCRIPT), "help"], capture_output=True,
                                 text=True, check=True)
         self.assertIn("sunracer deploy", result.stdout)
@@ -24,8 +26,8 @@ class DeploymentOptionTest(unittest.TestCase):
             (fakebin / "git").write_text(
                 "#!/bin/sh\n"
                 "case \"$*\" in\n"
-                '  *"branch --show-current"*) echo story_line ;;\n'
-                '  *"rev-parse origin/story_line"*) printf "%040d\\n" 1 ;;\n'
+                '  *"branch --show-current"*) echo main ;;\n'
+                '  *"rev-parse origin/main"*) printf "%040d\\n" 1 ;;\n'
                 "esac\n"
             )
             (fakebin / "gh").write_text(
@@ -64,6 +66,8 @@ class DeploymentOptionTest(unittest.TestCase):
             env["PATH"] = str(fakebin) + os.pathsep + env["PATH"]
             env["MOCK_DATA"] = str(data)
             env["SUNRACER_DEPLOY_SSH_KEY"] = str(fakebin / "git")
+            env["SUNRACER_DEPLOY_HOST"] = "ubuntu@server.example.test"
+            env["SUNRACER_DEPLOY_CONFIG"] = str(root / "missing.conf")
             result = subprocess.run(["bash", str(SCRIPT), "deploy"],
                                     input="NO\n", text=True, capture_output=True,
                                     env=env)

@@ -1,11 +1,14 @@
 name: Verify SunRacer release manager
 on:
   push:
-    branches: [native_client, story_line]
     paths:
       - "scripts/sunracer"
       - "scripts/sunracer-version.py"
-      - "scripts/test_sunracer_version.py"
+      - "scripts/test_sunracer_*.py"
+      - "scripts/sunracer-bootstrap"
+      - "scripts/sunracer-tunnel"
+      - ".github/workflows/sunracer-server-build.yml"
+      - ".github/workflows/sunracer-windows.yml"
       - "mix.exs"
       - "config/runtime.exs"
       - "config/prod.exs"
@@ -24,10 +27,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Validate release manager Bash syntax
-        run: bash -n scripts/sunracer
+        run: |
+          bash -n scripts/sunracer
+          bash -n scripts/sunracer-bootstrap
+          bash -n scripts/sunracer-tunnel
       - name: Validate Elixir version authority and generated metadata
         run: |
-          python3 -m unittest discover -s scripts -p 'test_sunracer_version.py' -v
+          python3 -m unittest discover -s scripts -p 'test_sunracer_*.py' -v
           python3 scripts/sunracer-version.py check "$(python3 scripts/sunracer-version.py get)"
       - uses: actions/setup-node@v4
         with:

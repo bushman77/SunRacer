@@ -9,7 +9,7 @@ on:
         type: string
         required: true
       expected_sha:
-        description: Exact 40-character story_line commit SHA
+        description: Exact 40-character main commit SHA
         type: string
         required: true
 
@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   tests:
-    if: github.ref == 'refs/heads/story_line'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     services:
       postgres:
@@ -54,7 +54,7 @@ jobs:
           RELEASE_VERSION: ${{ inputs.version }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          [[ "$GITHUB_REF" == refs/heads/story_line ]]
+          [[ "$GITHUB_REF" == refs/heads/main ]]
           [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
           [[ "$GITHUB_SHA" == "$EXPECTED_SHA" ]]
           python3 -m py_compile scripts/sunracer-version.py
@@ -219,7 +219,7 @@ jobs:
           ss -lnt | grep -Eq '127\.0\.0\.1:4000\b'
   windows:
     needs: tests
-    if: github.ref == 'refs/heads/story_line'
+    if: github.ref == 'refs/heads/main'
     runs-on: windows-latest
     env:
       TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -286,7 +286,7 @@ jobs:
 
   linux:
     needs: tests
-    if: github.ref == 'refs/heads/story_line'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     env:
       TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -352,7 +352,7 @@ jobs:
             dist/sunracer-linux-x64.deb
 
   publish:
-    if: github.ref == 'refs/heads/story_line'
+    if: github.ref == 'refs/heads/main'
     needs: [tests, server, server-proxy-smoke, windows, linux]
     permissions:
       contents: write
@@ -449,5 +449,5 @@ jobs:
             dist/latest.json dist/SHA256SUMS \
             --target "$GITHUB_SHA" --draft \
             --title "SunRacer v$RELEASE_VERSION" \
-            --notes "Ubuntu dedicated server plus signed Windows and Linux desktop clients, built from $GITHUB_SHA. EC2 deployment is separate."
+            --notes "Ubuntu dedicated server plus signed Windows and Linux desktop clients, built from $GITHUB_SHA. Server deployment is separate."
           gh release edit "v$RELEASE_VERSION" --draft=false --latest

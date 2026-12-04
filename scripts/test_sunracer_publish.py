@@ -18,7 +18,7 @@ class PublishTest(unittest.TestCase):
         for name in ("sunracer", "sunracer-version.py"):
             shutil.copy(SCRIPTS / name, self.root / "scripts" / name)
         (self.root / "mix.exs").write_text('def project do\n  [apps_path: "apps",\n    version: "0.3.3",\n  ]\nend\n')
-        self.git("init", "-b", "story_line")
+        self.git("init", "-b", "main")
         self.git("config", "user.name", "Release Test")
         self.git("config", "user.email", "test@example.test")
         self.git("add", ".")
@@ -26,7 +26,7 @@ class PublishTest(unittest.TestCase):
         remote = Path(tmp.name) / "remote.git"
         subprocess.run(["git", "init", "--bare", str(remote)], check=True, capture_output=True)
         self.git("remote", "add", "origin", str(remote))
-        self.git("push", "-u", "origin", "story_line")
+        self.git("push", "-u", "origin", "main")
         fake = Path(tmp.name) / "bin"
         fake.mkdir()
         self.log = Path(tmp.name) / "dispatch.log"
@@ -64,7 +64,7 @@ esac
         result = self.release("patch")
         self.assertEqual(result.returncode, 0, result.stderr)
         sha = self.git("rev-parse", "HEAD")
-        self.assertEqual(sha, self.git("rev-parse", "origin/story_line"))
+        self.assertEqual(sha, self.git("rev-parse", "origin/main"))
         self.assertEqual(self.git("diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD"), "mix.exs")
         self.assertIn('version: "0.3.4"', (self.root / "mix.exs").read_text())
         self.assertIn("version=0.3.4", self.log.read_text())

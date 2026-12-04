@@ -4,11 +4,11 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 CLIENT="$ROOT/clients/tauri"
 REPO=bushman77/SunRacer
-BRANCH=story_line
+BRANCH=main
 die() { echo "Error: $*" >&2; exit 1; }
 require() { command -v "$1" >/dev/null 2>&1 || die "Install $1 first."; }
 gh_ready() { require gh; gh auth status >/dev/null 2>&1 || die "Run 'gh auth login' first."; }
-on_branch() { [[ "$(git -C "$ROOT" branch --show-current)" == "$BRANCH" ]] || die "Switch to the story_line branch first."; }
+on_branch() { [[ "$(git -C "$ROOT" branch --show-current)" == "$BRANCH" ]] || die "Switch to the main branch first."; }
 clean_tree() { [[ -z "$(git -C "$ROOT" status --porcelain --untracked-files=no)" ]] || die "Commit or stash existing changes first."; }
 version_now() { python3 "$ROOT/scripts/sunracer-version.py" get; }
 usage() {
@@ -27,8 +27,9 @@ SunRacer build and release menu:
   ./scripts/sunracer release major  Bump major version and publish
   ./scripts/sunracer release X.Y.Z  Publish an already committed version (also retry)
   ./scripts/sunracer publish ...    Alias for release
-  ./scripts/sunracer deploy     Deploy verified Ubuntu server build to EC2
-GitHub commands require 'gh auth login' first. No private keys are read here.
+  ./scripts/sunracer deploy [vX.Y.Z]  Deploy verified Ubuntu server build (or published tag)
+  ./scripts/sunracer bootstrap  Prepare a fresh Ubuntu 24.04 VPS
+GitHub commands require 'gh auth login' first. SSH uses your local private key.
 EOF
 }
 test_client() {
@@ -123,7 +124,7 @@ prepare_version() {
   local v="${1:-}"
   require git; require python3; on_branch; clean_tree
   python3 "$ROOT/scripts/sunracer-version.py" set "$v"
-  echo "Only umbrella mix.exs changed. Commit and push to story_line before releasing."
+  echo "Only umbrella mix.exs changed. Commit and push to main before releasing."
 }
 publish_release() {
   local request="${1:-patch}" v confirmed sha current bump=0 remote
@@ -141,19 +142,19 @@ publish_release() {
   sha="$(git -C "$ROOT" rev-parse HEAD)"
   remote="$(git -C "$ROOT" rev-parse "origin/$BRANCH")"
   [[ "$sha" == "$remote" ]] ||
-    die "Synchronize story_line with origin before publishing."
+    die "Synchronize main with origin before publishing."
   # Preserve existing versions. The remote workflow also checks the tag and
   # exact source commit before publishing.
   if gh release view "v$v" --repo "$REPO" >/dev/null 2>&1; then die "Release v$v already exists."; fi
   if gh api "repos/$REPO/git/ref/tags/v$v" >/dev/null 2>&1; then die "Tag v$v already exists."; fi
 
   if (( bump )); then
-    echo "Prepare v$current -> v$v: commit only mix.exs, push to story_line, then publish."
+    echo "Prepare v$current -> v$v: commit only mix.exs, push to main, then publish."
   else
     echo "Publish existing v$v from commit $sha."
   fi
   echo "GitHub runs tests, builds Linux/Windows/server packages, signs updates and publishes."
-  echo "This does NOT deploy to EC2."
+  echo "This does NOT deploy to any server."
   read -r -p 'Type PUBLISH to confirm: ' confirmed
   [[ "$confirmed" == PUBLISH ]] || die "Cancelled; no version changed."
 
@@ -178,16 +179,63 @@ publish_release() {
   echo "If a build fails before publishing, fix it, push, then retry 'release $v'."
 }
 
-deploy_ec2() (
+# The configuration is trusted local shell syntax; never source a file from Git.
+deployment_target() {
+  local config="${SUNRACER_DEPLOY_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/sunracer/deployment.conf}"
+  local env_host="${SUNRACER_DEPLOY_HOST:-}" env_key="${SUNRACER_DEPLOY_SSH_KEY:-}"
+  if [[ -f "$config" ]]; then
+    # shellcheck disable=SC1090
+    source "$config"
+  fi
+  target="${env_host:-${SUNRACER_DEPLOY_HOST:-}}"
+  key="${env_key:-${SUNRACER_DEPLOY_SSH_KEY:-}}"
+  [[ "$target" =~ ^ubuntu@[a-zA-Z0-9_.-]+$ ]] ||
+    die "Set SUNRACER_DEPLOY_HOST=ubuntu@host in $config (or the environment)."
+  [[ -n "$key" && -r "$key" ]] ||
+    die "Set SUNRACER_DEPLOY_SSH_KEY to a readable private key in $config (or the environment)."
+  ssh_args=(-i "$key" -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=yes)
+}
+
+bootstrap_server() (
+  require ssh
+  local key target confirmed
+  local -a ssh_args
+  deployment_target
+  echo "Bootstrap destination: $target"
+  echo "Installs Ubuntu packages, creates a private database and configures systemd/Caddy."
+  echo "Existing conflicting configuration will be refused; no release is started."
+  read -r -p "Type BOOTSTRAP to continue: " confirmed
+  [[ "$confirmed" == BOOTSTRAP ]] || die "Cancelled; server unchanged."
+  ssh "${ssh_args[@]}" "$target" 'sudo -n bash -s' < "$ROOT/scripts/sunracer-bootstrap"
+)
+
+deploy_server() (
   require git; require ssh; require scp; require sha256sum; require tar
   on_branch; gh_ready
 
   local sha row run_id status conclusion archive_dir key target confirmed stage i
+  local tag="${1:-}" source_description digest
+  local -a ssh_args
+  deployment_target
+  umask 077
+  archive_dir="$(mktemp -d)"
+  trap 'rm -rf -- "$archive_dir"' EXIT
+  if [[ -n "$tag" ]]; then
+    [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "Expected a published tag such as v0.3.10."
+    [[ "$(gh release view "$tag" --repo "$REPO" --json isDraft --jq .isDraft)" == false ]] ||
+      die "Release $tag is not published."
+    gh release download "$tag" --repo "$REPO" --pattern sunracer-server-linux-x64.tar.gz \
+      --pattern SHA256SUMS --dir "$archive_dir"
+    digest="$(awk '$2 == "server/sunracer-server-linux-x64.tar.gz" || $2 == "sunracer-server-linux-x64.tar.gz" {print $1}' "$archive_dir/SHA256SUMS")"
+    [[ "$digest" =~ ^[a-fA-F0-9]{64}$ ]] || die "Missing or ambiguous server checksum in release."
+    printf '%s  sunracer-server-linux-x64.tar.gz\n' "$digest" > "$archive_dir/SHA256SUMS"
+    source_description="published release $tag"
+  else
   git -C "$ROOT" fetch --quiet origin "$BRANCH"
   sha="$(git -C "$ROOT" rev-parse "origin/$BRANCH")"
-  [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || die "Cannot determine origin/story_line commit."
+  [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || die "Cannot determine origin/main commit."
 
-  # Only deploy a successful Ubuntu artifact built from the exact remote story_line commit.
+  # Only deploy a successful Ubuntu artifact built from the exact remote main commit.
   row="$(gh run list --repo "$REPO" --workflow sunracer-server-build.yml \
     --branch "$BRANCH" --limit 50 \
     --json databaseId,headSha,status,conclusion \
@@ -216,41 +264,34 @@ deploy_ec2() (
   conclusion="$(gh run view "$run_id" --repo "$REPO" --json conclusion --jq .conclusion)"
   [[ "$conclusion" == success ]] || die "Server build $run_id is not successful ($conclusion)."
 
-  umask 077
-  archive_dir="$(mktemp -d)"
-  trap 'rm -rf -- "$archive_dir"' EXIT
-  gh run download "$run_id" --repo "$REPO" --name sunracer-ec2-server --dir "$archive_dir"
+    gh run download "$run_id" --repo "$REPO" --name sunracer-linux-server --dir "$archive_dir"
+    source_description="$sha (successful Ubuntu workflow run $run_id)"
+  fi
   [[ -s "$archive_dir/sunracer-server-linux-x64.tar.gz" ]] || die "Missing server archive."
   [[ -s "$archive_dir/SHA256SUMS" ]] || die "Missing artifact checksums."
   (cd "$archive_dir" && sha256sum -c SHA256SUMS) || die "Server archive checksum mismatch."
   tar -tzf "$archive_dir/sunracer-server-linux-x64.tar.gz" | grep -x 'space_mmo/bin/space_mmo' >/dev/null ||
     die "Server archive does not contain the expected executable."
 
-  key="${SUNRACER_DEPLOY_SSH_KEY:-$HOME/Downloads/space-mmo-dev.pem}"
-  target="${SUNRACER_DEPLOY_HOST:-ubuntu@54.200.202.235}"
-  [[ -r "$key" ]] || die "SSH key missing: $key (set SUNRACER_DEPLOY_SSH_KEY)."
-  [[ "$target" =~ ^[a-zA-Z0-9_.-]+@[a-zA-Z0-9_.-]+$ ]] ||
-    die "Invalid SSH destination: set SUNRACER_DEPLOY_HOST=user@host."
-  local -a ssh_args=(-i "$key" -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=10)
 
   echo
-  echo "Deploy source: $sha (successful Ubuntu workflow run $run_id)"
-  echo "EC2 destination: $target:/home/ubuntu/deploy/space_mmo"
-  echo "A brief outage is expected. Existing database, Caddy, and private env stay untouched."
+  echo "Deploy source: $source_description"
+  echo "Destination: $target:/home/ubuntu/deploy/space_mmo"
+  echo "An upgrade causes a brief outage. Existing database, Caddy and private env stay intact except for schema migrations."
   echo "The old OTP directory is kept only until the new service passes its health check."
-  read -r -p "Type DEPLOY to replace the running server: " confirmed
-  [[ "$confirmed" == DEPLOY ]] || die "Cancelled; nothing changed on EC2."
+  read -r -p "Type DEPLOY to install or replace the server release: " confirmed
+  [[ "$confirmed" == DEPLOY ]] || die "Cancelled; server unchanged."
 
   ssh "${ssh_args[@]}" "$target" \
-    'test -x /home/ubuntu/deploy/space_mmo/bin/space_mmo &&
-     test -f /home/ubuntu/.config/space_mmo.env &&
+    'test -d /home/ubuntu/deploy &&
+     sudo -n test -f /home/ubuntu/.config/space_mmo.env &&
      sudo -n systemctl cat space-mmo >/dev/null' ||
-    die "EC2 preflight failed; server unchanged."
+    die "Server preflight failed; run bootstrap first on a fresh VPS."
 
   stage="$(ssh "${ssh_args[@]}" "$target" \
     'mktemp -d /home/ubuntu/deploy/.sunracer-update.XXXXXXXX')"
   [[ "$stage" =~ ^/home/ubuntu/deploy/\.sunracer-update\.[A-Za-z0-9]+$ ]] ||
-    die "Unexpected EC2 staging path. Stop and inspect the remote host."
+    die "Unexpected server staging path. Stop and inspect the remote host."
 
   # If transport fails, remove the temporary upload without touching the live service.
   if ! scp "${ssh_args[@]}" \
@@ -267,9 +308,12 @@ active=/home/ubuntu/deploy/space_mmo
 service=space-mmo
 stopped=0
 switched=0
+previous=0
 keep_stage=0
 
 [[ "$stage" =~ ^/home/ubuntu/deploy/\.sunracer-update\.[A-Za-z0-9]+$ ]] || exit 1
+exec 9>/home/ubuntu/deploy/.sunracer-deploy.lock
+flock -n 9 || { rm -rf -- "$stage"; echo "Another deployment is running." >&2; exit 1; }
 recover() {
   local rc=$?
   trap - EXIT
@@ -278,7 +322,7 @@ recover() {
     if ((switched)); then
       sudo -n systemctl stop "$service" || true
       rm -rf -- "$active"
-      if ! mv -- "$stage/previous_space_mmo" "$active"; then
+      if ((previous)) && ! mv -- "$stage/previous_space_mmo" "$active"; then
         keep_stage=1
         echo "ROLLBACK FAILED: previous release remains at $stage/previous_space_mmo" >&2
       fi
@@ -296,13 +340,19 @@ trap recover EXIT
 (cd "$stage" && sha256sum -c SHA256SUMS)
 tar -xzf "$stage/sunracer-server-linux-x64.tar.gz" -C "$stage"
 test -x "$stage/space_mmo/bin/space_mmo"
-test -d "$active"
-test -f /home/ubuntu/.config/space_mmo.env
+sudo -n test -f /home/ubuntu/.config/space_mmo.env
 sudo -n systemctl cat "$service" >/dev/null
 
-sudo -n systemctl stop "$service"
-stopped=1
-mv -- "$active" "$stage/previous_space_mmo"
+if [[ -e "$active" ]]; then
+  test -x "$active/bin/space_mmo"
+  sudo -n systemctl stop "$service"
+  stopped=1
+  mv -- "$active" "$stage/previous_space_mmo"
+  previous=1
+elif sudo -n systemctl is-active --quiet "$service"; then
+  echo "Unexpected running service without an installed release." >&2
+  exit 1
+fi
 switched=1
 mv -- "$stage/space_mmo" "$active"
 
@@ -322,6 +372,7 @@ for attempt in $(seq 1 40); do
     curl -fsS --max-time 2 -H 'Host: sunracer.ddns.net' \
       -H 'X-Forwarded-Proto: https' \
       http://127.0.0.1:4000/login -o /dev/null; then
+    sudo -n systemctl enable "$service" >/dev/null
     echo "SunRacer updated successfully; Phoenix responds on 127.0.0.1:4000."
     exit 0
   fi
@@ -330,7 +381,7 @@ done
 echo "New server failed its health check." >&2
 exit 1
 REMOTE_DEPLOY
-  echo "EC2 deployment completed. Verify https://sunracer.ddns.net/login and email delivery."
+  echo "Server deployment completed. Verify https://sunracer.ddns.net/login and email delivery."
 )
 
 menu() {
@@ -345,7 +396,8 @@ SunRacer desktop build manager
   6) Prepare new version
   7) Bump and publish server and client release
   8) Compile local Linux server (diagnostic)
-  9) Deploy Ubuntu server release to EC2
+  9) Deploy Ubuntu server release to configured VPS
+  10) Bootstrap a fresh Ubuntu VPS
   0) Exit
 EOF
   local answer ver
@@ -355,7 +407,8 @@ EOF
     5) gh_ready; gh run list --repo "$REPO" --branch "$BRANCH" --limit 12;;
     6) read -r -p 'Version (X.Y.Z): ' ver; prepare_version "$ver";;
     7) read -r -p 'Version (patch/minor/major or X.Y.Z) [patch]: ' ver; publish_release "${ver:-patch}";;
-    8) server_build;; 9) deploy_ec2;;
+    8) server_build;; 9) read -r -p 'Published tag (blank for main build): ' ver; deploy_server "$ver";;
+    10) bootstrap_server;;
     0) exit 0;; *) die "Invalid choice";;
   esac
 }
@@ -364,6 +417,7 @@ case "${1:-menu}" in
   linux) linux_build;; windows) windows_build;; download) download_windows;;
   status) gh_ready; gh run list --repo "$REPO" --branch "$BRANCH" --limit 12;;
   version) prepare_version "${2:-}";; release|publish) publish_release "${2:-patch}";;
-  server) server_build;; deploy) deploy_ec2;;
+  server) server_build;; deploy) deploy_server "${2:-}";;
+  bootstrap) bootstrap_server;;
   *) usage; exit 1;;
 esac
