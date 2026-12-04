@@ -76,3 +76,7 @@ Owner reports the revised structures look good in SBS. The first exterior pass d
 ## Site approaches — 2026-12-04
 
 First ground treatment connects actual public terminal/office wall gaps to the existing pad edge (X ±42), using low-profile paving and colored guide markings. The closed freight depot receives only a restricted marked apron, not a new entry. All details derive from commissioned facility geometry and remain within the graded terrain. No collision, route permissions, transport changes or quest activation. Solid furniture, genuine openings, NPCs and interior layout are later milestones. Owner reports prior automated tests passed; new local verification pending.
+
+## Inspection office interior — 2026-12-04
+
+Owner reports the site approach tests pass. First commissioned furniture is a reception counter X 60..63 Z 24..31 and records workstation X 60..64 Z 40..44; the west door and central Z=35 aisle remain clear. Server swept collision and saved-pose recovery include these footprints, and the existing shared box stream carries the counter/workstation kinds. Client-only floors, guide marks, overhead strips and terminal details stay within the geometry contract. The staff-side approach at X=66 Z=28 is a candidate interaction point, not an NPC spawn or quest trigger. Chapter 3 remains design only. Matching updated client and local manual/automated verification required.

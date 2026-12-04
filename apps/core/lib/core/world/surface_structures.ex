@@ -95,7 +95,7 @@ defmodule Core.World.SurfaceStructures do
   defp rect(x0, x1, z0, z1), do: %{min_x: x0, max_x: x1, min_z: z0, max_z: z1}
 
   @doc """
-  Conservative swept horizontal pilot clearance against preview wall rectangles.
+  Conservative swept pilot clearance against wall and optional obstacle rectangles.
 
   Expands each wall by the fixed pilot radius on both axes. Touching counts
   as blocked. This is a pure local geometry check, not movement authority.
@@ -105,7 +105,7 @@ defmodule Core.World.SurfaceStructures do
              is_number(z1) do
     Enum.all?([x0, z0, x1, z1], &EarthTerrain.covered?(&1, 0)) and
       Enum.all?(buildings, fn building ->
-        Enum.all?(building.walls, fn wall ->
+        Enum.all?(building.walls ++ Map.get(building, :obstacles, []), fn wall ->
           not intersects?(wall, x0, z0, x1, z1)
         end)
       end)

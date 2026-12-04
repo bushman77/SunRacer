@@ -6,6 +6,7 @@ import {surfaceViewSpec} from "./surface_view_distance.mjs"
 import {surfaceStructureBoxes} from "./surface_structure_boxes.mjs"
 import {facadePlan,facadeStyle} from "./surface_facade.mjs"
 import {surfaceSitePlan} from "./surface_site_art.mjs"
+import {surfaceOfficeArt} from "./surface_office_art.mjs"
 export const SURFACE_ID = "sol:surface:earth:arrival_site"
 export const SURFACE_HALF_M = TERRAIN_COVERAGE_HALF_M
 export const TILE_M = 500
@@ -176,6 +177,7 @@ export function buildEarthSurface(interior) {
       const geometry = new T.BoxGeometry(b.width_m,b.height_m,b.depth_m)
       const style = facadeStyle(b.facility_id)
       const surface = b.kind === "roof" ? structureRoof :
+        b.kind === "counter" || b.kind === "workstation" ? facadeMaterial(0x344e54) :
         style ? facadeMaterial(style.shell) : structureWall
       const mesh = new T.Mesh(geometry,surface)
       mesh.position.set(b.x,ground+b.base_m+b.height_m/2,b.z)
@@ -185,6 +187,12 @@ export function buildEarthSurface(interior) {
       const geometry = new T.BoxGeometry(p.width_m,p.height_m,p.depth_m)
       const mesh = new T.Mesh(geometry,facadeMaterial(p.color,
         p.role === "edge" || p.role === "guide" || p.role === "hazard"))
+      mesh.position.set(p.x,ground+p.base_m+p.height_m/2,p.z)
+      structureGroup.add(mesh)
+    }
+    for (const p of surfaceOfficeArt(boxes)) {
+      const geometry = new T.BoxGeometry(p.width_m,p.height_m,p.depth_m)
+      const mesh = new T.Mesh(geometry,facadeMaterial(p.color,p.basic))
       mesh.position.set(p.x,ground+p.base_m+p.height_m/2,p.z)
       structureGroup.add(mesh)
     }

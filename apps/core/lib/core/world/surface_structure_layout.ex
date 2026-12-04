@@ -2,7 +2,7 @@ defmodule Core.World.SurfaceStructureLayout do
   @moduledoc """
   Development-only structure layout commissioned once at Core startup.
 
-  Collision and public rendering boxes derive from the same surveyed walls.
+  Collision and public rendering boxes derive from surveyed walls and solid furniture.
   Disabled by default. Restart Core and rebuild both clients for changes.
   No per-tick terrain survey, database state or production activation.
   """
@@ -10,6 +10,7 @@ defmodule Core.World.SurfaceStructureLayout do
   alias Core.World.{EarthArrival, SurfaceStructures}
 
   @key {__MODULE__, :layout}
+  @office_id "sol:surface:earth:continental_gateway:freight_office"
 
   def configure(false) do
     :persistent_term.erase(@key)
@@ -25,6 +26,8 @@ defmodule Core.World.SurfaceStructureLayout do
 
   @doc "Build the immutable geometry from the surveyed structure descriptors."
   def build(buildings) do
+    buildings = Enum.map(buildings, &furnish/1)
+
     boxes =
       Enum.flat_map(buildings, fn building ->
         walls =
@@ -41,10 +44,45 @@ defmodule Core.World.SurfaceStructureLayout do
             building.facility_id
           )
 
-        walls ++ [roof]
+        furniture =
+          Enum.map(building.furniture, fn piece ->
+            box(
+              piece.bounds,
+              building.foundation_m,
+              piece.height_m,
+              piece.kind,
+              building.facility_id
+            )
+          end)
+
+        walls ++ [roof] ++ furniture
       end)
 
     %{buildings: buildings, boxes: boxes}
+  end
+
+  # The verified office is 20 by 30 units. Keep the central Z=35 aisle
+  # and the six-unit west entrance clear. The staff side remains reachable.
+  defp furnish(%{facility_id: @office_id, bounds: b} = building)
+       when b.max_x - b.min_x == 20 and b.max_z - b.min_z == 30 do
+    furniture = [
+      furniture(:counter, b.min_x + 10, b.min_x + 13, b.min_z + 4, b.min_z + 11, 4.5),
+      furniture(:workstation, b.min_x + 10, b.min_x + 14, b.min_z + 20, b.min_z + 24, 4.0)
+    ]
+
+    building
+    |> Map.put(:furniture, furniture)
+    |> Map.put(:obstacles, Enum.map(furniture, & &1.bounds))
+  end
+
+  defp furnish(building), do: Map.merge(building, %{furniture: [], obstacles: []})
+
+  defp furniture(kind, x0, x1, z0, z1, height) do
+    %{
+      kind: kind,
+      bounds: %{min_x: x0, max_x: x1, min_z: z0, max_z: z1},
+      height_m: height
+    }
   end
 
   def current, do: :persistent_term.get(@key, %{buildings: [], boxes: []})
@@ -57,7 +95,7 @@ defmodule Core.World.SurfaceStructureLayout do
       SurfaceStructures.clear_segment?(buildings, from, to)
   end
 
-  @doc "Recover a legacy surface checkpoint inside a new wall or closed depot."
+  @doc "Recover a legacy surface checkpoint inside new geometry or a closed depot."
   def recover(pose), do: recover(current(), pose)
 
   def recover(%{buildings: buildings}, %{room_id: "earth_surface", x: x, z: z} = pose) do

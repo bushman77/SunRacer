@@ -1,3 +1,7 @@
+## 2026-12-04 — Freight Inspection Office functional interior
+
+- Owner reports site approach tests pass at 6216c10. Commissioned first office reception counter and records workstation with immutable server-owned furniture footprints and swept collision; legacy conflicting poses recover through the existing path. Existing office entrance and central aisle stay clear; desk detailing, low-profile floor and overhead light strips derive from bounded public boxes in the shared client renderer. The existing Rust relay already projects kind and box fields, so no Rust change is needed, but matching current client is mandatory. No Elias spawn, dialogue, quest activation, new room, real lighting source or production enablement. Authored one Core integration test and three JS tests; local Mix formatter, tests and native/SBS playthrough remain pending.
+
 ## 2026-12-04 — Continental Gateway site approaches
 
 - Owner reports Mix and JavaScript suites passing after the facade formatter correction (809c32f). Added public entrance-derived paving, colored edge/guide markings and a restricted freight apron using only current canonical facility wall/roof boxes. Existing 84-unit pad, collision, doors and terrain remain unchanged; no freestanding noncolliding clutter. Shared desktop/SBS rendering and existing layout disposal; no new network fields, Rust changes, NPCs or quest progression. Three focused JS tests authored. Visual facade and path review, complete local test suite and native rebuild remain pending.

@@ -33,3 +33,14 @@ test("facility identity survives the bounded local relay without private fields"
   assert.deepEqual(projectSbsRelayWorld(map).surface_structure_boxes,[box])
   assert.deepEqual(surfaceStructureBoxes([{...wall,facility_id:"invalid"}]),[wall])
 })
+
+test("solid office furnishings survive the relay and block camera interpolation", () => {
+  const facility_id="sol:surface:earth:continental_gateway:freight_office"
+  for (const kind of ["counter","workstation"]) {
+    const b={kind,facility_id,x:61.5,z:27.5,base_m:0,width_m:3,depth_m:7,height_m:4.5}
+    const map={map_id:"sol:free_earth",tick:1,entities:[],surface_structure_boxes:[b]}
+    assert.deepEqual(projectSbsRelayWorld(map).surface_structure_boxes,[b])
+    assert.equal(surfaceCameraSegmentClear([b],55,28,66,28),false)
+    assert.equal(surfaceCameraSegmentClear([b],55,35,66,35),true)
+  }
+})

@@ -5,7 +5,7 @@ export function surfaceStructureBoxes(input) {
   if (!Array.isArray(input) || input.length > 64) return []
   const result = []
   for (const box of input) {
-    if (!box || !["wall", "roof"].includes(box.kind) ||
+    if (!box || !["wall", "roof", "counter", "workstation"].includes(box.kind) ||
         !numeric.every(key => Number.isFinite(box[key])) ||
         Math.abs(box.x) > 8000 || Math.abs(box.z) > 8000 ||
         Math.abs(box.base_m) > 100000 ||
@@ -21,7 +21,7 @@ export function surfaceStructureBoxes(input) {
   return result
 }
 
-// Presentation-only safeguard: never blend a surface camera through a wall.
+// Presentation-only safeguard: never blend a surface camera through a wall or solid furniture.
 // The server remains the sole authority for movement and the final pose.
 export function surfaceCameraSegmentClear(input, x0, z0, x1, z1) {
   const radius = 1.5
@@ -30,7 +30,7 @@ export function surfaceCameraSegmentClear(input, x0, z0, x1, z1) {
     const a = (low-origin)/delta, b = (high-origin)/delta
     return [Math.min(a,b),Math.max(a,b)]
   }
-  return surfaceStructureBoxes(input).filter(b => b.kind === "wall").every(b => {
+  return surfaceStructureBoxes(input).filter(b => b.kind !== "roof").every(b => {
     const x = interval(x0,x1-x0,b.x-b.width_m/2-radius,b.x+b.width_m/2+radius)
     const z = interval(z0,z1-z0,b.z-b.depth_m/2-radius,b.z+b.depth_m/2+radius)
     return !x || !z || Math.max(0,x[0],z[0]) > Math.min(1,x[1],z[1])

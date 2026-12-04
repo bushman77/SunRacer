@@ -35,7 +35,7 @@ defmodule Core.World.SurfaceStructureLayoutTest do
     assert :ok = SurfaceStructureLayout.configure(true)
     on_exit(fn -> SurfaceStructureLayout.configure(false) end)
 
-    assert length(SurfaceStructureLayout.public()) == 17
+    assert length(SurfaceStructureLayout.public()) == 19
     region = EarthArrival.location(EarthArrival.station_id(), EarthArrival.arrival())
     assert region == EarthArrival.region_id()
 
@@ -64,6 +64,32 @@ defmodule Core.World.SurfaceStructureLayoutTest do
 
     assert SurfaceStructureLayout.recover(%{EarthArrival.arrival() | x: -50.0, z: 5.0}) ==
              EarthArrival.arrival()
+  end
+
+  test "commissioned office furniture shares collision and keeps public and staff routes open" do
+    assert :ok = SurfaceStructureLayout.configure(true)
+    on_exit(fn -> SurfaceStructureLayout.configure(false) end)
+
+    boxes = SurfaceStructureLayout.public()
+    assert Enum.count(boxes, &(&1.kind == :counter)) == 1
+    assert Enum.count(boxes, &(&1.kind == :workstation)) == 1
+
+    assert SurfaceStructureLayout.clear_step?({45, 35}, {66, 35})
+    assert SurfaceStructureLayout.clear_step?({66, 35}, {66, 28})
+    assert SurfaceStructureLayout.clear_step?({55, 35}, {55, 28})
+    refute SurfaceStructureLayout.clear_step?({55, 28}, {66, 28})
+    refute SurfaceStructureLayout.clear_step?({55, 42}, {66, 42})
+
+    pose = %{EarthArrival.arrival() | x: 55.0, z: 28.0}
+    right = %{forward: 0.0, strafe: 1.0, turn: 0.0}
+
+    stopped =
+      Enum.reduce(1..20, pose, fn _, p ->
+        StationInterior.step(p, right, 0.1, EarthArrival.region_id())
+      end)
+
+    assert stopped.x > 55.0 and stopped.x < 58.5
+    assert SurfaceStructureLayout.recover(%{pose | x: 61.0}) == EarthArrival.arrival()
   end
 
   test "structure heights and entry width fit the existing station avatar scale" do
