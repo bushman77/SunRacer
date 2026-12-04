@@ -44,3 +44,7 @@ Only the transit role and freight inspector are needed initially. Names are prov
 In Chapter 3, Juno sends the pilot to Elias to check an independently retained Earth-origin consignment declaration associated with Tarek's contractor registry. The contractor's Earth administrative presence is a proposed commercial relationship, not evidence of guilt. Elias certifies a matching declared consignment reference and inconsistent handling requirements; he cannot verify actual belt/Jovian movement, actual military contents, purchaser identity or final destination. Mara assesses equipment classes and the later space observations establish the physical freight facts. No mandatory combat or antagonist revelation here.
 
 See [Supply Line](../../01-sol/03-supply-line.md). Commission safe return travel, persistent surface contacts, server-authoritative proximity and interaction, and reconnect/death recovery before enabling the mandatory quest. Do not alter the earlier chapters or their rewards.
+
+## Catalogue foundation — 2026-12-04
+
+The inspected source already defines `return_shuttle` as Earth Shuttle Attendant, at the existing arrival pad. Retain that identity; Lena Ward is not instantiated or substituted. Core.Universe.SurfaceSettlements references that contact and the existing arrival region and route. The three initial facility records have no surveyed placements. Elias Mercer remains proposed; no quest interaction is live. Focused tests authored, not executed here.

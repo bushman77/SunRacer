@@ -1,3 +1,8 @@
+## 2026-12-04 — Authored planetary settlement catalogue (planetary-civilization)
+
+- Added read-only Core.Universe.SurfaceSettlements with one proposed Continental Gateway record, canonical existing Earth arrival anchor, Earth faction ID, existing orbital station/route references and three proposed facility descriptors. All facility placements are nil until surveyed; access labels express design intent only. The existing return_shuttle / Earth Shuttle Attendant is referenced, not replaced. Elias Mercer remains a proposed contact, not spawned. No city generation, render geometry, collision, dialogue, quest activation, transport change, migration, assets or dependency.
+- Four ExUnit tests authored for anchor/faction identity, facility uniqueness and unplaced status, existing development shuttle/attendant continuity and unknown IDs. Elixir/Mix unavailable in editing environment; focused tests, Mix precommit and manual verification not run. Next: verify catalogue on developer machine, then survey safe local footprints and authoritative collision before placing facilities.
+
 ## 2026-12-03 — Developer Earth terrain setup
 
 - Added cross-platform Python setup wrapper over existing local Copernicus and global NOAA importers, with explicit license acceptance, client-only mode, local paired-data fingerprint verification, optional expected server hash, existing immutable pack validation, cached downloads and offline mode. Uses isolated existing numpy/rasterio environment; no new runtime dependencies, data files, OS package installation, automatic app build or server startup. Invalid existing packs are not overwritten; local repair requires explicit flag. README and both import guides document host/client paths, environment and rebuild requirements.
