@@ -1,17 +1,22 @@
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8">
+<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>SunRacer — local headset gateway</title>
+<title>SunRacer — local flight headset</title>
 <style>
-body{margin:0;min-height:100vh;display:grid;place-items:center;background:#030b16;color:#d9fff5;font:16px system-ui,sans-serif}
-main{max-width:28rem;border:1px solid #56d3c2;border-radius:12px;padding:1.5rem;margin:1rem;background:#0b2530}
-h1{font-size:1.3rem}li{margin:.6rem 0}
-</style></head><body><main>
-<h1>PILOT HMD — LOCAL GATEWAY TEST</h1>
-<p>This page is served directly by the laptop. Only read-only visual world data is available after pairing.</p>
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:#000;color:#d9fff5;font:16px system-ui,sans-serif}
+#helmet-client{position:fixed;inset:0;touch-action:none;background:#000;overflow:hidden}
+#helmet-viewport{position:absolute;inset:0;width:100%;height:100%;display:block}
+#helmet-setup{position:absolute;inset:0;overflow:auto;background:#030b16;display:grid;place-items:center;padding:1rem;z-index:3}
+main{max-width:30rem;border:1px solid #56d3c2;border-radius:12px;padding:1.25rem;background:#0b2530}
+h1{font-size:1.3rem}li{margin:.35rem 0}
+button{font:inherit;font-weight:bold;color:#d9fff5;background:#155367;border:1px solid #56d3c2;border-radius:8px;padding:.8rem;width:100%;margin:.3rem 0}
+button:disabled{opacity:.5}#helmet-message{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;z-index:2;pointer-events:none}
+</style></head><body><div id="helmet-client">
+<canvas id="helmet-viewport" hidden></canvas><div id="helmet-message" role="status" hidden></div>
+<div id="helmet-setup"><main><h1>PILOT HMD — LOCAL FLIGHT HEADSET</h1>
+<p>Read-only flight rendering from the laptop. Pair, enter VR and switch the desktop to cockpit.</p>
 <ul><li id="secure">HTTPS secure context: checking…</li><li id="webgl">WebGL2: checking…</li><li id="renderer">Headset renderer bundle: loading…</li><li id="pairing">Local pairing: waiting…</li></ul>
-<p id="telemetry" role="status">LAN telemetry: waiting for pairing</p>
-<p id="world"></p>
-<p id="result" role="status">Waiting for renderer diagnostic.</p>
-<script type="module" src="/helmet_gateway.js"></script>
-</main></body></html>
+<p id="telemetry" role="status">LAN telemetry: waiting for pairing</p><p id="world"></p><p id="result" role="status">Waiting for renderer diagnostic.</p>
+<button id="helmet-fullscreen" disabled type="button">ENTER VR</button><button id="helmet-windowed" hidden type="button">Continue without fullscreen</button>
+<p id="helmet-fullscreen-hint" role="status"></p><p id="helmet-tracking-status" hidden role="status"></p>
+<label><input id="helmet-lens-distortion" type="checkbox"> Lens distortion correction (beta)</label>
+</main></div></div><script type="module" src="/helmet_gateway.js"></script></body></html>

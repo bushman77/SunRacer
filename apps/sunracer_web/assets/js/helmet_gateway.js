@@ -2,6 +2,7 @@
 // initialize a pilot session or connect to Phoenix in this diagnostic.
 // Receive only the desktop's read-only visual projection over the local LAN.
 import {HelmetClient} from "./game/helmet_client.mjs"
+import {LocalGatewayHelmet} from "./game/local_gateway_helmet.mjs"
 
 // Remove the secret before any asynchronous operation. Keep the resulting
 // session in this document's memory only; refresh requires a new invitation.
@@ -49,15 +50,18 @@ async function authenticateLocalPhone() {
     if (!proof.ok || (await proof.json()).paired !== true) throw new Error("Session rejected")
     paired.textContent = "Local pairing: PASS"
     result.textContent = "LOCAL HEADSET PAIRED — waiting for live LAN telemetry."
+    const headset = new LocalGatewayHelmet(document.getElementById("helmet-client"))
+    headset.startLocal()
+    document.getElementById("helmet-fullscreen").disabled = false
     // Explicit gesture is not necessary for read-only telemetry; full SBS
     // rendering and sensor activation remain a later stage.
-    await receiveWorld(request, session)
+    await receiveWorld(request, session, headset)
   } catch {
     paired.textContent = "Local pairing: FAIL — scan a new QR."
     result.textContent = "Invitation expired, already used or rejected."
   }
 }
-async function receiveWorld(request, session) {
+async function receiveWorld(request, session, headset) {
   const status = document.getElementById("telemetry")
   let since = 0, frames = 0
   try {
@@ -77,11 +81,13 @@ async function receiveWorld(request, session) {
       status.textContent = "LAN telemetry: PASS — " + frames + " frames"
       document.getElementById("world").textContent =
         "Sector: " + frame.map.map_id + " · Tick: " + frame.map.tick + " · Entities: " + frame.map.entities.length
-      result.textContent = "LOCAL WORLD STREAM ACTIVE — read-only diagnostic. SBS rendering not enabled."
+      headset.acceptGatewayFrame(frame)
+      result.textContent = "LOCAL WORLD STREAM ACTIVE — enter VR for flight."
     }
   } catch {
     status.textContent = "LAN telemetry: disconnected — scan a fresh QR to reconnect."
-    result.textContent = "Local session ended. No gameplay controls available."
+    result.textContent = "Local session ended. Scan a fresh QR."
+    headset.endLocal("Local link ended. Scan a fresh QR.")
   }
 }
 

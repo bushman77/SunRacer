@@ -372,7 +372,7 @@ pub async fn publish_sbs_relay_world(window: WebviewWindow, world: Value) -> Res
     // Reuse the existing native security boundary and publisher. Legacy
     // streaming remains independent of an optional diagnostic gateway.
     if gateway_active {
-        crate::helmet_gateway::publish_filtered_world(&filtered)?;
+        crate::helmet_gateway::publish_filtered_world(&filtered, world.get("gateway_view"))?;
     }
     let Some(shared) = shared else { return Ok(()); };
     let mut latest = shared.latest.lock().await;

@@ -334,3 +334,14 @@ It still expires after ten minutes and stops when the panel closes.
 This is not yet SBS rendering or a replacement for the legacy viewer.
 Verify phone certificate trust before transmitting live world data;
 a browser secure-context flag alone does not prove certificate trust.
+
+## Stage 5: flight-only local SBS rendering
+
+The 4460 phone reuses HelmetClient and StereoSpaceView without starting a
+Phoenix connection. The desktop explicitly supplies pilot identity and
+cockpit/standby state to gateway frames only. ENTER VR invokes existing
+fullscreen and local tracking. Missing or stale own-ship state stops
+rendering. Paired sessions survive panel close; STOP LOCAL HEADSET revokes.
+Ten-minute lifetime remains. Station interiors, server gaze actions,
+full asset delivery and certificate onboarding remain separate work.
+Verify trusted TLS before scanning a real session QR.

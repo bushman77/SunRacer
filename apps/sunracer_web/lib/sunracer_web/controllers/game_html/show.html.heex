@@ -736,11 +736,12 @@
             <label for="helmet-gateway-ip">Laptop LAN IPv4 (HTTPS gateway :4460)</label>
             <input id="helmet-gateway-ip" type="text" placeholder="192.168.0.48"
                    class="w-full rounded border border-slate-600 bg-slate-900 p-2 text-white" />
-            <button id="helmet-gateway-start" type="button" class="nav-button hud-mini-button">TEST LOCAL GATEWAY</button>
+            <button id="helmet-gateway-start" type="button" class="nav-button hud-mini-button">START LOCAL HEADSET</button>
+            <button id="helmet-gateway-stop" hidden type="button" class="nav-button hud-mini-button">STOP LOCAL HEADSET</button>
             <p id="helmet-gateway-status" role="status" aria-live="polite">LOCAL GATEWAY / NOT TESTED</p>
             <canvas id="helmet-gateway-qr" hidden width="190" height="190"
                     class="rounded-md bg-white" aria-label="Local headset gateway diagnostic QR"></canvas>
-            <p>Test QR authenticates a temporary local headset session. It does not join Phoenix or stream gameplay yet.</p>
+            <p>Local QR pairs a read-only flight headset. Enter VR, then switch the desktop to cockpit. Station interiors and gameplay actions are not enabled on this path.</p>
           </div>
           <button id="helmet-relay-check" hidden type="button" class="nav-button hud-mini-button">CHECK LINK</button>
           <button id="helmet-relay-configure" hidden type="button" class="nav-button hud-mini-button">Certificate setup</button>

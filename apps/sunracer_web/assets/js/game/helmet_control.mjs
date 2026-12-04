@@ -30,6 +30,7 @@ export class HelmetControl {
     this.gatewayUrl = null
     this.gatewayGeneration = 0
     this.gatewayPreparing = false
+    this.gatewayPaired = false
     this.gatewayPoll = null
     this.gatewayStatus = "LOCAL GATEWAY / NOT TESTED"
   }
@@ -71,6 +72,7 @@ export class HelmetControl {
     }
     const generation = ++this.gatewayGeneration
     this.gatewayPreparing = true
+    this.gatewayPaired = false
     this.gatewayUrl = null
     const canvas = this.root.querySelector("#helmet-gateway-qr")
     if (canvas) canvas.hidden = true
@@ -108,10 +110,11 @@ export class HelmetControl {
 
   async checkGatewayPairing(generation) {
     const invoke = this.nativeRelayInvoke()
-    if (!invoke || !this.open || generation !== this.gatewayGeneration) return
+    if (!invoke || generation !== this.gatewayGeneration) return
     try {
       const state = await invoke("helmet_gateway_status")
-      if (!this.open || generation !== this.gatewayGeneration) return
+      if (generation !== this.gatewayGeneration) return
+      this.gatewayPaired = state.paired === true
       if (state.paired || !state.running) {
         const canvas = this.root.querySelector("#helmet-gateway-qr")
         if (canvas) {
@@ -147,6 +150,8 @@ export class HelmetControl {
     if (gatewayLabel) gatewayLabel.textContent = this.gatewayStatus
     const gatewayButton = this.root.querySelector("#helmet-gateway-start")
     if (gatewayButton) gatewayButton.disabled = this.gatewayPreparing || this.relayPreparing
+    const stop = this.root.querySelector("#helmet-gateway-stop")
+    if (stop) stop.hidden = !this.gatewayUrl || this.gatewayPreparing
     if (check) {
       check.hidden = !available || this.remoteNative
       check.disabled = this.relayPreparing
@@ -248,6 +253,7 @@ export class HelmetControl {
     this.root.querySelector("#nav-helmet-close")?.addEventListener("click", () => this.closePanel())
     this.root.querySelector("#helmet-forget")?.addEventListener("click", () => this.forget())
     this.root.querySelector("#helmet-gateway-start")?.addEventListener("click", () => void this.testLocalGateway())
+    this.root.querySelector("#helmet-gateway-stop")?.addEventListener("click", () => void this.stopGateway())
     this.root.querySelector("#helmet-relay-check")?.addEventListener("click", () => {
       if (this.remoteNative) return
       if (this.relayUrl) void this.checkRelay()
@@ -390,6 +396,7 @@ export class HelmetControl {
 
   setCombat(active) {
     this.combatActive = Boolean(active)
+    this.publishRelayWorld()
     if (this.channel?.state === "joined") {
       this.channel.push("set_mode", {mode: active ? "combat" : "standby"})
     }
@@ -402,7 +409,7 @@ export class HelmetControl {
     this.renderRelayStatus()
     if (this.remoteNative) this.relayStatus = "DIRECT SERVER PAIRING / LOCAL STREAM NOT AVAILABLE"
     if (this.nativeRelayInvoke()) {
-      this.gatewayStatus = "LOCAL GATEWAY / NOT TESTED"
+      if (!this.gatewayUrl) this.gatewayStatus = "LOCAL GATEWAY / NOT TESTED"
       this.renderRelayStatus()
       void this.discoverLocalGateway()
     }
@@ -422,17 +429,8 @@ export class HelmetControl {
     if (!this.open) return
     this.open = false
     this.panel.hidden = true
-    if (this.nativeRelayInvoke()) {
-      ++this.gatewayGeneration
-      if (this.gatewayPoll !== null) clearInterval(this.gatewayPoll)
-      this.gatewayPoll = null
-      this.gatewayUrl = null
-      this.gatewayStatus = "LOCAL GATEWAY / NOT TESTED"
-      const canvas = this.root.querySelector("#helmet-gateway-qr")
-      if (canvas) canvas.hidden = true
-      const invoke = this.nativeRelayInvoke()
-      if (invoke) void invoke("stop_helmet_gateway").catch(() => {})
-    }
+    // Preserve the paired session when the Atlas closes for flight.
+    if (this.nativeRelayInvoke() && !this.gatewayPaired) void this.stopGateway()
     if (this.relayPoll !== null) clearInterval(this.relayPoll)
     this.relayPoll = null
     this.code = null
@@ -450,6 +448,24 @@ export class HelmetControl {
       this.relayStatus = "LOCAL LINK / NOT TESTED"
     }
     if (this.channel?.state === "joined") this.channel.push("cancel_pairing", {})
+  }
+
+  async stopGateway() {
+    ++this.gatewayGeneration
+    this.gatewayPaired = false
+    if (this.gatewayPoll !== null) clearInterval(this.gatewayPoll)
+    this.gatewayPoll = null
+    this.gatewayUrl = null
+    this.gatewayStatus = "LOCAL GATEWAY / NOT TESTED"
+    const canvas = this.root.querySelector("#helmet-gateway-qr")
+    if (canvas) {
+      canvas.hidden = true
+      canvas.getContext("2d")?.clearRect(0, 0, canvas.width, canvas.height)
+    }
+    try { await this.nativeRelayInvoke()?.("stop_helmet_gateway") } catch {
+      this.gatewayStatus = "LOCAL GATEWAY / STOP FAILED"
+    }
+    this.renderRelayStatus()
   }
 
   requestPairing() {

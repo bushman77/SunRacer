@@ -141,8 +141,9 @@ export function projectSbsRelayWorld(map, visualPose = null) {
 // The native process holds one snapshot; it never accumulates an unbounded
 // stream queue or opens another world subscription.
 export class SbsRelayWorldPublisher {
-  constructor({invoke, delay = WORLD_INTERVAL_MS, now = () => performance.now()}) {
+  constructor({invoke, gatewayView = () => null, delay = WORLD_INTERVAL_MS, now = () => performance.now()}) {
     this.invoke = invoke
+    this.gatewayView = gatewayView
     this.delay = delay
     this.now = now
     this.lastVisualPose = null
@@ -178,7 +179,8 @@ export class SbsRelayWorldPublisher {
     this.pending = null
     this.inFlight = true
     try {
-      await invoke("publish_sbs_relay_world", {world})
+      const view = this.gatewayView()
+      await invoke("publish_sbs_relay_world", {world: view ? {...world, gateway_view: view} : world})
     } catch {
       // LAN forwarding is optional; the Phoenix cockpit remains usable.
     } finally {

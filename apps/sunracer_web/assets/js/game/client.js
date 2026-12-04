@@ -176,6 +176,8 @@ class SpaceClient {
     this.sbsRelayWorld = new SbsRelayWorldPublisher({
       invoke: () => this.root.dataset.nativeClient === "true"
         ? window.__TAURI__?.core?.invoke : null,
+      gatewayView: () => ({self_id: this.selfId,
+        mode: this.channel?.state === "joined" && this.selfId && this.navComputer?.isOpen === false ? "combat" : "standby"}),
     })
     this.docked = false
     this.surfaceViewDistance = readSurfaceView(localStorage)
@@ -1134,7 +1136,6 @@ class SpaceClient {
     this.ownShipCameraReconciler.reset()
     this.worldStream = response.stream === "delta_v1"
       ? new WorldStreamDelta(response.map) : null
-    this.sbsRelayWorld.publish(response.map, true)
     this.worldResyncInFlight = false
     this.root.dataset.mapId = this.mapId
     this.entities.clear()
@@ -1144,6 +1145,7 @@ class SpaceClient {
       this.populateNativeHotbar(response.hotbar)
     }
     this.selfId = entityKey(response.player.pilot.id)
+    this.sbsRelayWorld.publish(response.map, true)
     this.boundaries = response.map.boundaries
     this.volume = response.map.volume || this.volume
     this.worldTick = response.map.tick

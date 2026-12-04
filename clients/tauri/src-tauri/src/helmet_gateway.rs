@@ -198,20 +198,33 @@ pub(crate) fn world_active() -> bool {
     }).unwrap_or(false)
 }
 
-pub(crate) fn publish_filtered_world(map: &serde_json::Value) -> Result<(), String> {
+pub(crate) fn publish_filtered_world(map: &serde_json::Value, view: Option<&serde_json::Value>) -> Result<(), String> {
     let state = active().lock().map_err(|_| "Gateway state locked.")?;
     let Some(gateway) = state.as_ref() else { return Ok(()) };
     let pair = gateway.pairing.lock().map_err(|_| "Pairing unavailable.")?;
     if Instant::now() >= pair.expires { return Ok(()) }
     let mut latest = gateway.world.latest.lock().map_err(|_| "World state locked.")?;
     let seq = latest.as_ref().map_or(1, |frame| frame.seq.saturating_add(1));
-    let body = serde_json::to_vec(&serde_json::json!({"seq":seq,"map":map}))
+    let view = visual_context(view);
+    let body = serde_json::to_vec(&serde_json::json!({"seq":seq,"map":map,"view":view}))
         .map_err(|_| "Cannot encode gateway world.")?;
     if body.len() > MAX_WORLD_BYTES { return Err("Gateway world exceeds maximum LAN payload.".into()) }
     *latest = Some(WorldFrame {seq, body: Arc::new(body)});
     drop(latest);
     gateway.world.updated.notify_waiters();
     Ok(())
+}
+
+// Explicit desktop identity, never infer the own ship from a contact.
+fn visual_context(view: Option<&serde_json::Value>) -> serde_json::Value {
+    let self_id = view.and_then(|v| v.get("self_id")).and_then(|v| {
+        if v.is_number() || v.as_str().is_some_and(|s| !s.is_empty() && s.len() <= 96) {
+            Some(v.clone())
+        } else { None }
+    });
+    let combat = self_id.is_some() &&
+        view.and_then(|v| v.get("mode")).and_then(serde_json::Value::as_str) == Some("combat");
+    serde_json::json!({"self_id":self_id,"mode":if combat {"combat"} else {"standby"}})
 }
 
 fn session_authorized(pairing: &Mutex<Pairing>, token: &str) -> bool {
@@ -321,7 +334,7 @@ async fn respond<S: AsyncWrite + Unpin>(stream: &mut S, status: &str, content_ty
     let header = format!(
         "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\n\
          Cache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\n\
-         Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'\r\n\
+         Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'\r\n\
          Connection: close\r\n\r\n", body.len());
     stream.write_all(header.as_bytes()).await?;
     stream.write_all(body).await?;
