@@ -4,6 +4,7 @@ mod network;
 mod native_loopback;
 mod remembered_login;
 mod sbs_relay_probe;
+mod helmet_gateway;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
@@ -35,6 +36,8 @@ fn main() {
             network::restart_client,
             native_loopback::native_loopback_post,
             remembered_login::remembered_credential,
+            helmet_gateway::start_helmet_gateway,
+            helmet_gateway::stop_helmet_gateway,
             sbs_relay_probe::sbs_lan_address,
             sbs_relay_probe::start_sbs_relay_probe,
             sbs_relay_probe::configure_sbs_relay_tls,

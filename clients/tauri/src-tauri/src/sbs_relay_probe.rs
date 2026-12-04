@@ -135,7 +135,7 @@ fn active() -> &'static Mutex<Option<Active>> {
     ACTIVE.get_or_init(|| Mutex::new(None))
 }
 
-fn private_lan(ip: Ipv4Addr) -> bool {
+pub(crate) fn private_lan(ip: Ipv4Addr) -> bool {
     let [a,b,_c,d] = ip.octets();
     d != 0 && d != 255 &&
         (a == 10 || (a == 172 && (16..=31).contains(&b)) ||
@@ -268,6 +268,10 @@ fn tls_config(credentials: &RelayCredentials) -> Result<Arc<ServerConfig>, Strin
         .map_err(|error| format!("SBS TLS certificate/key invalid: {error}"))?;
     Ok(Arc::new(config))
 }
+pub(crate) fn gateway_tls(app: &AppHandle) -> Result<Arc<ServerConfig>, String> {
+    tls_config(&credentials(app)?)
+}
+
 fn random_token() -> Result<String, String> {
     let mut bytes = [0u8; 24];
     SystemRandom::new().fill(&mut bytes)
@@ -669,7 +673,7 @@ async fn serve_one(socket: TcpStream, acceptor: TlsAcceptor,
     }
 }
 
-fn parse_request<'a>(headers: &'a str, address: SocketAddr)
+pub(crate) fn parse_request<'a>(headers: &'a str, address: SocketAddr)
     -> Option<(&'a str, &'a str, Option<&'a str>)> {
     let mut parts = headers.split("\r\n");
     let mut first = parts.next()?.split_ascii_whitespace();

@@ -280,3 +280,21 @@ and control bridge without leaking pilot credentials, and test the full
 phone-to-laptop path before switching the QR to the local origin. No public
 origin wildcard or TLS bypass is allowed. Do not change the production
 deployment until the new client path passes end-to-end tests.
+
+
+## Production native gateway — stage 2: TLS asset smoke test
+
+In remote-native mode, PILOT HMD now offers a separate TEST LOCAL GATEWAY
+button and explicit private IPv4 input. The existing certificate picker is
+used for the laptop's own trusted certificate and matching key. A TLS-only
+listener binds the selected local address on port 4443. It serves a diagnostic
+/helmet page and a dedicated build-time headset JavaScript bundle. The phone
+checks secure-context status, WebGL2 availability and that the actual
+HelmetClient module loaded. No pilot tokens, world state, arbitrary filesystem
+paths, native IPC or upstream proxy are exposed. Only exact GET routes are
+accepted. The diagnostic listener is stopped on closing the panel and expires
+after ten minutes. The separate direct Phoenix pairing QR is unchanged.
+
+This does not initialize the renderer, authenticate the phone, or serve its
+models yet. Those steps remain gated on the production pairing protocol.
+The local certificate must cover the selected IP and be trusted on the phone.

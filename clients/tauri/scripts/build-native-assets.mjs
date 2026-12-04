@@ -7,6 +7,7 @@ import {repoRoot} from "./stage-client.mjs"
 const tasks = [
   ["deps.get"],
   ["esbuild", "sunracer_native"],
+  ["esbuild", "sunracer_helmet_gateway"],
   ["tailwind", "sunracer_web"],
 ]
 

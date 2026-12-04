@@ -27,6 +27,8 @@ export class HelmetControl {
     this.relayPreparing = false
     this.serverOrigin = root.dataset.serverOrigin || window.SUNRACER_SERVER_ORIGIN || window.location.origin
     this.remoteNative = nativeRemoteHelmetMode(root.dataset.nativeClient === "true", this.serverOrigin)
+    this.gatewayUrl = null
+    this.gatewayGeneration = 0
   }
 
   nativeRelayInvoke() {
@@ -43,12 +45,51 @@ export class HelmetControl {
     info.hidden = false
     info.textContent = "Laptop LAN: detecting address…"
     try {
-      const address = localHelmetGatewayOrigin(invoke ? await invoke("sbs_lan_address") : null)
+      const ip = invoke ? await invoke("sbs_lan_address") : null
+      const address = localHelmetGatewayOrigin(ip)
+      const input = this.root.querySelector("#helmet-gateway-ip")
+      if (input && !input.value && address) input.value = ip
       info.textContent = address
-        ? "Laptop LAN suggestion: " + address + " (headset gateway not yet hosted)"
+        ? "Laptop LAN suggestion: " + address
         : "Laptop LAN address unavailable. Direct server pairing remains available."
     } catch {
       info.textContent = "Laptop LAN address unavailable. Direct server pairing remains available."
+    }
+  }
+
+  async testLocalGateway() {
+    const invoke = this.nativeRelayInvoke()
+    if (!this.remoteNative || !this.open || !invoke || this.relayPreparing) return
+    const input = this.root.querySelector("#helmet-gateway-ip")
+    const address = input?.value.trim()
+    if (!localHelmetGatewayOrigin(address)) {
+      this.relayStatus = "LOCAL GATEWAY / ENTER A PRIVATE IPV4 ADDRESS"
+      return this.renderRelayStatus()
+    }
+    const generation = ++this.gatewayGeneration
+    this.relayPreparing = true
+    this.relayStatus = "LOCAL GATEWAY / STARTING"
+    this.renderRelayStatus()
+    try {
+      await invoke("stop_helmet_gateway")
+      const url = await invoke("start_helmet_gateway", {address})
+      if (!this.open || generation !== this.gatewayGeneration) {
+        await invoke("stop_helmet_gateway")
+        return
+      }
+      this.gatewayUrl = url
+      this.relayStatus = "LOCAL GATEWAY / OPEN ON PHONE: " + url
+      const canvas = this.root.querySelector("#helmet-gateway-qr")
+      if (canvas) {
+        await QRCode.toCanvas(canvas, url, {width: 190, margin: 2, errorCorrectionLevel: "M"})
+        if (this.open && generation === this.gatewayGeneration) canvas.hidden = false
+      }
+    } catch (error) {
+      this.gatewayUrl = null
+      this.relayStatus = "LOCAL GATEWAY / " + String(error).slice(0, 180)
+    } finally {
+      this.relayPreparing = false
+      this.renderRelayStatus()
     }
   }
 
@@ -58,16 +99,16 @@ export class HelmetControl {
     const check = this.root.querySelector("#helmet-relay-check")
     const available = Boolean(this.nativeRelayInvoke())
     if (panel) panel.hidden = !available
-    if (label) label.textContent = this.remoteNative
-      ? "LOCAL LINK / GATEWAY NOT AVAILABLE IN THIS BUILD"
-      : this.relayStatus
+    if (label) label.textContent = this.relayStatus
+    const gateway = this.root.querySelector("#helmet-gateway-test")
+    if (gateway) gateway.hidden = !available || !this.remoteNative
     if (check) {
-      check.hidden = !available || this.remoteNative
+      check.hidden = !available
       check.disabled = this.relayPreparing
-      check.textContent = this.relayUrl ? "CHECK LINK" : "RETRY LOCAL LINK"
+      check.textContent = this.remoteNative ? "TEST LOCAL GATEWAY" : this.relayUrl ? "CHECK LINK" : "RETRY LOCAL LINK"
     }
     const configure = this.root.querySelector("#helmet-relay-configure")
-    if (configure) {configure.hidden = !available || this.remoteNative; configure.disabled = this.relayPreparing}
+    if (configure) {configure.hidden = !available; configure.disabled = this.relayPreparing}
     const reconnect = this.root.querySelector("#helmet-relay-reconnect")
     if (reconnect) reconnect.hidden =
       !available || this.remoteNative || !this.status.paired || !this.relayUrl ||
@@ -162,7 +203,8 @@ export class HelmetControl {
     this.root.querySelector("#nav-helmet-close")?.addEventListener("click", () => this.closePanel())
     this.root.querySelector("#helmet-forget")?.addEventListener("click", () => this.forget())
     this.root.querySelector("#helmet-relay-check")?.addEventListener("click", () => {
-      if (this.relayUrl) void this.checkRelay()
+      if (this.remoteNative) void this.testLocalGateway()
+      else if (this.relayUrl) void this.checkRelay()
       else void this.prepareRelayQR(this.code)
     })
     this.root.querySelector("#helmet-relay-configure")?.addEventListener("click", async () => {
@@ -179,7 +221,10 @@ export class HelmetControl {
         this.relayPreparing = false
         this.renderRelayStatus()
       }
-      if (configured && this.open) await this.prepareRelayQR(this.code)
+      if (configured && this.open) {
+        if (this.remoteNative) await this.testLocalGateway()
+        else await this.prepareRelayQR(this.code)
+      }
     })
     // Center the phone while it is already mounted in the VR headset.
     // Keep this separate from the calibration arrows and flight controls.
@@ -308,7 +353,11 @@ export class HelmetControl {
     this.panel.hidden = false
     this.updateStatus(this.status)
     this.renderRelayStatus()
-    if (this.remoteNative) void this.discoverLocalGateway()
+    if (this.remoteNative) {
+      this.relayStatus = "LOCAL GATEWAY / DIAGNOSTIC ONLY — PAIRING NOT IMPLEMENTED"
+      this.renderRelayStatus()
+      void this.discoverLocalGateway()
+    }
     if (this.nativeRelayInvoke() && !this.remoteNative) {
       this.relayPoll = setInterval(() => {
         if (this.status.connected || this.relayUrl) void this.checkRelay()
@@ -325,6 +374,14 @@ export class HelmetControl {
     if (!this.open) return
     this.open = false
     this.panel.hidden = true
+    if (this.remoteNative) {
+      ++this.gatewayGeneration
+      this.gatewayUrl = null
+      const canvas = this.root.querySelector("#helmet-gateway-qr")
+      if (canvas) canvas.hidden = true
+      const invoke = this.nativeRelayInvoke()
+      if (invoke) void invoke("stop_helmet_gateway").catch(() => {})
+    }
     if (this.relayPoll !== null) clearInterval(this.relayPoll)
     this.relayPoll = null
     this.code = null
@@ -383,7 +440,7 @@ export class HelmetControl {
       this.message(qr !== url.toString()
         ? "Scan once. Phone pairing and the secure local-link test happen automatically."
         : this.remoteNative
-          ? "Scan for direct server pairing. Local headset gateway is not available in this build."
+          ? "Scan for direct server pairing. The separate local gateway QR is diagnostic only."
           : "Scan to pair through Phoenix. Secure relay is not configured for this address.")
     } catch (_error) {
       this.message("Unable to draw QR code. Check the laptop address.")

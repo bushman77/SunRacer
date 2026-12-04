@@ -97,6 +97,7 @@ export async function stageClient({
     const publicAssets = path.join(sourceRoot, "apps/sunracer_web/priv/static/assets")
     const compiled = [
       ["native_game.js", "native_game.js"],
+      ["helmet_gateway.js", "helmet_gateway.js"],
       ["css/app.css", "native_game.css"],
     ]
     for (const [from, to] of compiled) {

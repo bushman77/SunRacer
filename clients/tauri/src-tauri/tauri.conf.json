@@ -39,6 +39,8 @@
             "allow-restart-client",
             "allow-native-loopback-post",
             "allow-remembered-credential",
+            "allow-start-helmet-gateway",
+            "allow-stop-helmet-gateway",
             "allow-sbs-lan-address",
             "allow-start-sbs-relay-probe",
             "allow-configure-sbs-relay-tls",
