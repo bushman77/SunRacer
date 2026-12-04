@@ -528,8 +528,10 @@ fn sanitize_world(raw: &Value) -> Result<Value, String> {
         clean.insert("docked_pilots".into(), Value::Array(limited));
     }
     if let Some(attendants) = raw.get("station_attendants") {
+        // The shared interior renderer requires the numeric uniform color
+        // to instantiate procedural attendants, including the Earth shuttle NPC.
         clean.insert("station_attendants".into(), picked_array(attendants, 64, &[
-            "id","name","display_name","room_id","x","y","z","role","station_id",
+            "id","name","display_name","room_id","x","y","z","role","station_id","color",
         ]));
     }
     if let Some(pilots) = raw.get("station_pilots") {
@@ -795,6 +797,24 @@ mod tests {
         assert!(map["station_avatars"][0].get("secret").is_none());
         assert!(map["station_pilots"][0].get("secret").is_none());
     }
+    #[test]
+    fn station_projection_preserves_attendant_render_fields() {
+        let attendant = serde_json::json!({
+            "id":"return_shuttle","name":"Earth Shuttle Attendant",
+            "room_id":"earth_surface","station_id":"sol:surface:earth:arrival_site",
+            "role":"Orbital Transportation","x":0.0,"z":0.0,"color":0x58a8ceu32
+        });
+        let mut original = attendant.clone();
+        original["greeting"] = serde_json::json!("private dialogue");
+        original["topics"] = serde_json::json!(["return_orbit"]);
+        let map = sanitize_world(&serde_json::json!({
+            "map_id":"sol:earth","tick":3,"entities":[],
+            "station_attendants":[original]
+        })).unwrap();
+        assert_eq!(map["station_attendants"][0], attendant);
+        assert_eq!(map["station_attendants"][0]["color"].as_u64(), Some(0x58a8ce));
+    }
+
     #[test]
     fn local_pose_is_numeric_scoped_and_never_mixes_private_fields() {
         let entities = vec![serde_json::json!({"id":3,"kind":"pilot"})];

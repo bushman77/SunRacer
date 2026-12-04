@@ -41,6 +41,19 @@ test("passes only a tightly bounded visual world projection", () => {
   }
 })
 
+test("station projection preserves the Earth shuttle attendant render fields", () => {
+  const attendant = {
+    id: "return_shuttle", name: "Earth Shuttle Attendant",
+    station_id: "sol:surface:earth:arrival_site", room_id: "earth_surface",
+    role: "Orbital Transportation", x: 0, z: 0, color: 0x58a8ce,
+  }
+  const clean = projectSbsRelayWorld({...map(), station_attendants: [
+    {...attendant, greeting: "private dialogue", topics: ["return_orbit"]},
+  ]})
+  assert.deepEqual(clean.station_attendants, [attendant])
+  assert.ok(Number.isInteger(clean.station_attendants[0].color))
+})
+
 test("malformed ticks, missing entity identity and excess rows fail closed", () => {
   assert.equal(projectSbsRelayWorld(null), null)
   assert.equal(projectSbsRelayWorld({...map(), tick: NaN}), null)
