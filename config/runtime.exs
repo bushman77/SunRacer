@@ -48,7 +48,7 @@ if config_env() == :prod do
       You can generate one by calling: mix phx.gen.secret
       """
 
-  # Explicitly opt into Caddy TLS termination on EC2. In proxy mode,
+  # Explicitly opt into Caddy TLS termination on the VPS. In proxy mode,
   # Phoenix listens on loopback only and generates public HTTPS:443 URLs.
   # Other deployments can continue terminating TLS directly on port 4000.
   behind_proxy? = System.get_env("SUNRACER_PROXY_MODE") in ~w(1 true)
@@ -63,7 +63,7 @@ if config_env() == :prod do
     secret_key_base: secret_key_base
 
   if behind_proxy? do
-    # Never expose this plaintext listener outside the EC2 loopback interface.
+    # Never expose this plaintext listener outside the loopback interface.
     config :sunracer_web, SunracerWeb.Endpoint,
       http: [ip: {127, 0, 0, 1}, port: 4000],
       https: false
