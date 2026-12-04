@@ -2,7 +2,7 @@ defmodule Core.World.EarthSettlementSurvey do
   @moduledoc """
   Proposed Continental Gateway survey rectangles in arrival-local metres.
 
-  These candidates avoid the central shuttle approach and use existing
+  These candidates avoid the full 84 m shuttle pad and use existing
   graded terrain. A survey report is diagnostic only, not a committed
   facility location, construction permit or collision descriptor.
   """
@@ -14,15 +14,15 @@ defmodule Core.World.EarthSettlementSurvey do
   @candidates [
     %{
       facility_id: @gateway <> ":shuttle_terminal",
-      bounds: %{min_x: -60, max_x: -20, min_z: -50, max_z: -20}
+      bounds: %{min_x: -70, max_x: -50, min_z: -20, max_z: 20}
     },
     %{
       facility_id: @gateway <> ":freight_depot",
-      bounds: %{min_x: 20, max_x: 60, min_z: -50, max_z: -10}
+      bounds: %{min_x: 50, max_x: 70, min_z: -60, max_z: -20}
     },
     %{
       facility_id: @gateway <> ":freight_office",
-      bounds: %{min_x: 20, max_x: 50, min_z: 20, max_z: 50}
+      bounds: %{min_x: 50, max_x: 70, min_z: 20, max_z: 50}
     }
   ]
 

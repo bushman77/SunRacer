@@ -56,3 +56,7 @@ The first bounded diagnostic surveys use the current Earth arrival terrain, its 
 ## Owner survey verification — 2026-12-04
 
 Local imported DEM fingerprint adfd4aad60c5cb8d5f368a77c4454268ec8ef44ca9f7b382b03fa5246726664f; all three candidates passed with zero relative relief and grade (20, 25, 16 vertices). Procedural baseline also passed. The graded pad is intentionally flat. No permanent placement or pedestrian/obstacle clearance approved. Imported compilation revealed an unreachable fallback warning; build-specific source selection correction authored, pending verification on both terrain configurations.
+
+## Revised structure preview — 2026-12-04
+
+The rendered shuttle pad is 84 × 84 m, extending to X/Z ±42 m. The earlier survey rectangles overlap its perimeter, so they are superseded by terminal X -70..-50, Z -20..20; depot X 50..70, Z -60..-20; office X 50..70, Z 20..50. All remain in the graded area, outside the concrete pad and inside the existing tree exclusion. The new rectangles are not yet owner surveyed. Proposed wall thickness 0.4 m; heights 6, 9 and 5 m respectively; terminal east entrance and office west entrance each 4 m wide, depot closed. Pure preview geometry and conservative swept collision tests do not activate structures. The current arrival room, pad, shuttle attendant and saved poses remain unchanged. Before activating, synchronize geometry and collision across native desktop/SBS and server, and provide safe recovery for saved positions conflicting with newly introduced walls or restricted space. No mandatory quest enabled.
