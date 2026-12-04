@@ -1,0 +1,46 @@
+# Continental Gateway — Earth arrival settlement
+
+**Revision:** 0.1 · 2026-12-04 · Proposed working name, roster and design. No runtime changes.
+
+## Identity and history
+
+A civilian highland transportation settlement near the existing 45° N, 110° W arrival anchor. It grew around the surface-to-orbit passenger and cargo link during humanity's established interstellar era; precise founding date and historical details remain open. Earth's existing territorial faction provides jurisdiction, while a local civilian administration operates the settlement. It is not a headquarters of the conspiracy. Its ordinary business explains why independent records are kept here.
+
+The settlement receives imported components and supplies via orbital infrastructure, inspects and distributes consignments, and sends outbound cargo from regional industry. It needs food, water, power, maintenance, local roads and reliable transport; those dependencies guide future content, not new economy mechanics in this milestone.
+
+## Location and transport
+
+Existing route: Earth Forward Refinery (`sol:base:earth`) → passenger shuttle (`sol.earth.surface_taxi`) → arrival region (`sol:surface:earth:arrival_site`). Preserve these IDs and the parked personal ship. Proposed settlement ID: `sol:surface:earth:continental_gateway`; proposed facility/contact IDs extend this prefix, e.g. `:freight_office` and `:npc:elias_mercer`. Do not rename or migrate existing arrival or attendant identities. Reuse the current transit attendant if already defined; inspect its canonical identity before adding or naming a new one.
+
+## Facilities
+
+| Facility | Ordinary purpose | Delivery |
+| --- | --- | --- |
+| Shuttle terminal | Passenger arrivals, departures and return assistance | Initial |
+| Freight depot | Cargo receipt, staging and distribution | Initial |
+| Freight inspection office | Independent declarations and handling records | Initial |
+| Central concourse | Public circulation and gathering | Later |
+| Commercial district | Supplies, commerce and local contracts | Later |
+| Residential district | Housing and ordinary civilian life | Later |
+| Research annex | Technical analysis and research | Later |
+
+Place the initial three facilities within verified safe walking reach of the arrival pad; exact coordinates and footprints require DEM, grade, water, collision and route checks. Keep freight and pedestrian circulation legible. Do not place buildings on unverified coarse global relief. No mandatory long-distance travel or new cargo simulation.
+
+## Persistent characters (proposed)
+
+| Name | Occupation | Role |
+| --- | --- | --- |
+| Lena Ward | Transit administrator | Candidate only; preserve any established attendant identity |
+| Elias Mercer | Freight inspector | Independent records, Supply Line M1 |
+| Anika Rao | Research engineer | Future research |
+| Tomas Hale | Logistics coordinator | Future freight contracts |
+| Miriam Chen | Settlement administrator | Future local affairs |
+| Darius Holt | Expedition coordinator | Future exploration |
+
+Only the transit role and freight inspector are needed initially. Names are provisional, not active roster entries. NPCs remain in their established locations after quests; ordinary services and per-pilot dialogue follow the shared character contract.
+
+## Story connection
+
+In Chapter 3, Juno sends the pilot to Elias to check an independently retained Earth-origin consignment declaration associated with Tarek's contractor registry. The contractor's Earth administrative presence is a proposed commercial relationship, not evidence of guilt. Elias certifies a matching declared consignment reference and inconsistent handling requirements; he cannot verify actual belt/Jovian movement, actual military contents, purchaser identity or final destination. Mara assesses equipment classes and the later space observations establish the physical freight facts. No mandatory combat or antagonist revelation here.
+
+See [Supply Line](../../01-sol/03-supply-line.md). Commission safe return travel, persistent surface contacts, server-authoritative proximity and interaction, and reconnect/death recovery before enabling the mandatory quest. Do not alter the earlier chapters or their rewards.

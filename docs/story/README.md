@@ -19,6 +19,9 @@ Start with [CAMPAIGN.md](CAMPAIGN.md), the proposed five-act, 29-system narrativ
 - [Interstellar navigation](../interstellar-navigation.md) — system boundaries, passage catalogue and implementation status.
 - [SOL campaign workspace](01-sol/README.md) — next chapter writing sequence.
 
+- [PLANETARY_CIVILIZATION.md](PLANETARY_CIVILIZATION.md) — settlement authoring and planetary story integration.
+- [Earth civilization](planets/earth/README.md) — first inhabited surface design and settlement register.
+
 ## Planned companion documents
 
 Other system directories are created when their narrative is developed. A proposed outline is not an implemented feature or approved canon.

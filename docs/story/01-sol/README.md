@@ -7,7 +7,7 @@ SOL is the first complete campaign. Alpha Centauri travel stays locked until a f
 | 00 First Run | [Existing design](../../story-first-run.md) and [playthrough](../../story-first-run-playthrough.md) | Implemented; preserve |
 | 01 Leaked Routes | [Complete chapter design](01-leaked-routes.md) | M1 production-playtested; M2 native playtested; M3 candidate pending verification |
 | 02 Following the Money | [Complete chapter design](02-following-the-money.md) | Revision 0.3 approved; design only |
-| 03 Supply Line | [Detailed draft](03-supply-line.md) | Direction approved; details under review |
+| 03 Supply Line | [Detailed draft](03-supply-line.md) | Direction approved; Earth surface expansion drafted; details under review |
 | 04 Beyond the Frontier | Investigate outer SOL activity; hosts the single [unwinnable encounter](../CAMPAIGN.md#the-unwinnable-encounter-proposed) | Planned; one beat placed |
 | 05 The Gateway | Earn passage clearance | Planned |
 
@@ -38,5 +38,5 @@ See [CAMPAIGN.md](../CAMPAIGN.md#5-sol-first-writing-and-implementation-mileston
 
 - [x] Approve narrative direction: physical freight investigation, no mandatory combat.
 - [x] Draft missions, evidence boundaries, 1–10 progression and server authority.
-- [ ] Review exact contact, waypoints, observation mechanism and rewards.
+- [ ] Validate Continental Gateway placement, passenger return and surface NPC interaction; review exact contacts, waypoints, observation mechanism and rewards.
 - [ ] Complete and verify Chapter 2 before implementing Chapter 3.

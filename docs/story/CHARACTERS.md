@@ -22,6 +22,8 @@ SpaceNova is a limited-sandbox MMO, not a single-player campaign that replaces i
 
 This is a content and state-ownership constraint, not a requirement to freeze all NPC animation or natural mobile traffic.
 
+Planetary settlements follow the same persistent-NPC rule. See [Planetary civilization](PLANETARY_CIVILIZATION.md) and [Continental Gateway](planets/earth/CONTINENTAL_GATEWAY.md) for the proposed surface roster; these names do not replace existing attendants or activate runtime NPCs.
+
 ## 2. Current character roster — source-backed
 
 Green Starbase (`sol:starbase:green`) already has six station attendants. Their exact placement and local contact IDs come from `Core.World.StationAttendants`. Room bounds come from `Core.World.StationInterior`. Preserve these values and do not invent a new NPC identity by changing an existing service key.

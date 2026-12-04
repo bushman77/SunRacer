@@ -140,7 +140,7 @@ The final conflict is about access, responsibility and the future of civilizatio
 | 00 | First Run | Rescue, route evidence, first paid delivery | Implemented; preserve existing design |
 | 01 | [Leaked Routes](01-sol/01-leaked-routes.md) | Determine how the pilot's route was exposed; investigate three plausible suspects | Detailed draft; awaiting approval |
 | 02 | [Following the Money](01-sol/02-following-the-money.md) | Trace masked purchasing account; corroborate exercised access at Mercury; secure chain of custody | Narrative revision 0.3 approved; design only |
-| 03 | [Supply Line](01-sol/03-supply-line.md) | Verify concealed military freight through belt and Jovian routes; return to Mara's First Run findings; no mandatory combat | Detailed draft 0.1; direction approved, details under review |
+| 03 | [Supply Line](01-sol/03-supply-line.md) | Verify Earth freight records, then concealed military freight through belt and Jovian routes; return to Mara's First Run findings; no mandatory combat | Detailed draft 0.1; direction approved, details under review |
 | 04 | Beyond the Frontier | Investigate Survey Consortium data and Outer Rim Trading Guild contacts; identify an unauthorized experiment. Hosts the campaign's single [unwinnable encounter](#the-unwinnable-encounter-proposed) | Outline; one beat placed |
 | 05 | The Gateway | Secure the first passage calibration and earn clearance; complete SOL | Outline |
 
@@ -158,7 +158,7 @@ Chapter 1 should begin with an explicit return to Juno Rook's Mission Office at 
 
 Detailed NPC offers, mission steps, rewards, evidence flags and recovery behavior are drafted in [01-leaked-routes.md](01-sol/01-leaked-routes.md), pending approval. The first mission must be explicitly accepted from Juno, not triggered by proximity or an automatic Atlas action.
 
-Chapter 2's approved revision distinguishes VX-204 (a single transaction) from the masked purchasing account and a normal live fee paid separately by the pilot. Mercury establishes operational use and an unexplained Jovian handling instruction, not actual freight movement or a culprit. Chapter 3 establishes concealed military freight and an onward route, not the destination facility or ultimate purpose. Keep all three original suspects plausible; neither chapter unlocks passage. Implement and playtest Chapter 2 before making Chapter 3 playable.
+Chapter 2's approved revision distinguishes VX-204 (a single transaction) from the masked purchasing account and a normal live fee paid separately by the pilot. Mercury establishes operational use and an unexplained Jovian handling instruction, not actual freight movement or a culprit. Chapter 3 introduces independent Earth-origin freight declarations at the proposed [Continental Gateway](planets/earth/CONTINENTAL_GATEWAY.md) settlement, then establishes concealed military freight and an onward route through actual belt/Jovian observations, not the destination facility or ultimate purpose. Required surface access is gated on commissioned transport, safe terrain and validated persistent contacts; this is a design revision, not a runtime unlock. Keep all three original suspects plausible; neither chapter unlocks passage. Implement and playtest Chapter 2 before making Chapter 3 playable.
 
 ### The unwinnable encounter (proposed)
 
