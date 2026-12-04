@@ -26,3 +26,11 @@ test("gateway has local-only permissions, strict HTTPS routes and an exact asset
   assert.match(control, /invoke\("start_helmet_gateway", \{address\}\)/)
   assert.match(control, /invoke\("stop_helmet_gateway"\)/)
 })
+
+test("gateway uses bounded owned tasks without requiring Tokio macros", () => {
+  assert.match(gateway, /Semaphore::new\(8\)/)
+  assert.match(gateway, /JoinSet::new\(\)/)
+  assert.match(gateway, /tasks\.try_join_next\(\)/)
+  assert.match(gateway, /try_acquire_owned\(\)/)
+  assert.doesNotMatch(gateway, /tokio::select!/)
+})

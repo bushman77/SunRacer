@@ -80,21 +80,19 @@ async fn serve(listener: TcpListener, tls: TlsAcceptor, bundle: Arc<Vec<u8>>, ad
     let permits = Arc::new(Semaphore::new(8));
     // Keep accepted tasks owned by this listener so stop/expiry aborts them.
     let mut tasks = tokio::task::JoinSet::new();
-    loop {
-        tokio::select! {
-            result = listener.accept() => {
-                let Ok((socket, peer)) = result else { break };
-                if !matches!(peer.ip(), IpAddr::V4(ip) if private_lan(ip)) { continue }
-                let Ok(permit) = Arc::clone(&permits).try_acquire_owned() else { continue };
-                let tls = tls.clone();
-                let bundle = Arc::clone(&bundle);
-                tasks.spawn(async move {
-                    let _permit = permit;
-                    let _ = timeout(REQUEST_TIMEOUT, serve_one(socket, tls, bundle, address)).await;
-                });
-            }
-            _ = tasks.join_next(), if !tasks.is_empty() => {}
-        }
+    while let Ok((socket, peer)) = listener.accept().await {
+        // Drain completed tasks before accepting another request. The semaphore
+        // bounds live tasks; dropping the JoinSet aborts them on stop/expiry.
+        // No tokio macros feature or new lockfile dependency is required.
+        while tasks.try_join_next().is_some() {}
+        if !matches!(peer.ip(), IpAddr::V4(ip) if private_lan(ip)) { continue }
+        let Ok(permit) = Arc::clone(&permits).try_acquire_owned() else { continue };
+        let tls = tls.clone();
+        let bundle = Arc::clone(&bundle);
+        tasks.spawn(async move {
+            let _permit = permit;
+            let _ = timeout(REQUEST_TIMEOUT, serve_one(socket, tls, bundle, address)).await;
+        });
     }
 }
 
