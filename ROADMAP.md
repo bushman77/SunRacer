@@ -1,3 +1,8 @@
+## 2026-12-03 — Developer Earth terrain setup
+
+- Added cross-platform Python setup wrapper over existing local Copernicus and global NOAA importers, with explicit license acceptance, client-only mode, local paired-data fingerprint verification, optional expected server hash, existing immutable pack validation, cached downloads and offline mode. Uses isolated existing numpy/rasterio environment; no new runtime dependencies, data files, OS package installation, automatic app build or server startup. Invalid existing packs are not overwritten; local repair requires explicit flag. README and both import guides document host/client paths, environment and rebuild requirements.
+- Three standard-library unittest cases authored for local pair, offline cache and pack corruption. Full setup/download, Windows/Linux integration and Mix precommit not executed here; host/client terrain parity and native rebuild must be verified by developers.
+
 ## 2026-12-03 — Global Earth surface atlas
 
 - Owner requested panning across the entire globe, after excessive local pan exposed blank space. Local atlas opens near pilot at 8 km span; edge margin capped at 5% per axis, full region reset retained. Added World map mode and zoom-out transition at local maximum span. Global equirectangular map wraps longitude, bounds latitude, and supports pan/zoom, approximate geographic pilot marker and shuttle; Center on me / Shuttle return to detailed local relief. Explicit mode transition, not continuous high-detail globe zoom.

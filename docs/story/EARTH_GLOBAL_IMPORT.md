@@ -4,7 +4,9 @@ NOAA ETOPO 2022 v1, 60 arc-second ice surface GeoTIFF, supplies globally gridded
 
 Sources: https://www.ncei.noaa.gov/products/etopo-global-relief-model ; https://essd.copernicus.org/articles/17/1835/2025/ ; https://doi.org/10.25921/fd45-gt74. Review NOAA and contributing-source terms and attribution before redistributing derived game assets. Do not commit the source raster or packs.
 
-From the repository root, reuse the existing numpy/rasterio venv:
+Recommended: `python3 scripts/setup_earth_terrain.py --accept-license` (Windows: `py -3`), which also verifies existing packs and prints the server environment path. See [developer setup](../../README.md#earth-terrain-setup-developer-machines). Clients joining a configured host need only `--client-only`.
+
+For manual import, from the repository root, reuse the existing numpy/rasterio venv:
 
     ~/.venvs/sunracer-terrain/bin/python scripts/import_global_earth.py --self-test
     mkdir -p ~/.cache/sunracer/etopo

@@ -75,6 +75,62 @@ simulation ticks. Original placeholder graphics live under
 `apps/sunracer_web/priv/static/images/game`; their categories and dimensions
 are defined in `assets/js/game/asset_catalog.js`.
 
+## Earth terrain setup (developer machines)
+
+Stop Phoenix and the native client before setup. Python 3.10+ with venv/pip
+support is required. Read the [Copernicus GLO-30 terms](https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM)
+before accepting; review NOAA and contributing-source terms before distributing
+derived data. The script works with Python paths on Windows, Linux and macOS.
+
+If joining another developer's server, prepare only the detailed local DEM:
+
+    python3 scripts/setup_earth_terrain.py --accept-license --client-only
+
+On Windows use PowerShell:
+
+    py -3 scripts/setup_earth_terrain.py --accept-license --client-only
+
+Ask the host for the local DEM SHA256 printed by their installer (or the
+DEM_SHA256 line in apps/sunracer_web/assets/js/game/earth_dem_data.mjs).
+Pass --expected-local-sha256 HASH to verify it before building. Import output
+can differ by source or library versions; if mismatched, coordinate a matching
+licensed build input pair rather than disabling the compatibility check.
+
+If hosting your own server, omit --client-only:
+
+    python3 scripts/setup_earth_terrain.py --accept-license
+
+This creates/reuses ~/.venvs/sunracer-terrain and ~/.cache/sunracer, imports
+the four Copernicus files and the ~444 MiB NOAA raster, and builds/verifies
+the immutable L0-L5 packs. Allow several GB of free disk and memory for the
+offline import. Existing valid inputs are reused; corrupt or mismatched
+inputs are not silently overwritten. --offline uses pre-cached sources and
+installed dependencies; --cache-dir and --venv-dir override the defaults.
+No operating-system packages, secrets or certificates are installed.
+
+After setup, for a Linux/macOS host:
+
+    export SUNRACER_TERRAIN_PACK_DIR="$HOME/.cache/sunracer/terrain/etopo2022-l5"
+    mix precommit
+    npm test --prefix apps/sunracer_web/assets
+    mix assets.build
+    iex -S mix phx.server
+
+On a Windows PowerShell host (use py -3 for the installer):
+
+    $env:SUNRACER_TERRAIN_PACK_DIR = Join-Path $HOME ".cache/sunracer/terrain/etopo2022-l5"
+    mix precommit
+    npm test --prefix apps/sunracer_web/assets
+    mix assets.build
+    iex -S mix phx.server
+
+Rebuild the native client using the existing development/release workflow;
+mix assets.build alone does not necessarily rebuild its packaged assets.
+Keep the same local DEM inputs on server and client. The global atlas streams
+from the host; clients do not need NOAA packs locally. Do not commit generated
+local DEM inputs or source rasters/packs without explicit redistribution review.
+Existing server certificates and network configuration are separate.
+
 ## Architecture
 
 See [docs/architecture.md](docs/architecture.md) for application boundaries,

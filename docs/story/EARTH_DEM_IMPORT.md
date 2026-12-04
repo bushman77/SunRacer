@@ -13,6 +13,8 @@ References:
 
 ## Install locally
 
+Recommended: use [the developer Earth setup workflow](../../README.md#earth-terrain-setup-developer-machines) (`scripts/setup_earth_terrain.py --accept-license --client-only` for remote clients). The manual importer steps below remain available.
+
 Stop Phoenix and Tauri before changing the terrain inputs.
 
     cd ~/SunRacer
