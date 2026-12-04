@@ -8,6 +8,7 @@ export class LocalGatewayHelmet extends HelmetClient {
   constructor(root) {
     super(root)
     this.credential = null
+    this.gatewayDiagnostics = true
     this.lastFrameReceivedAt = -Infinity
     this.watchdog = null
     this.sessionEnded = false

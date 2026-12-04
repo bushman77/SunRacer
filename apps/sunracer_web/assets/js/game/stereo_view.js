@@ -1015,6 +1015,26 @@ export class StereoSpaceView {
     ctx.fillStyle = model.danger ? "#ff9b96" : "#a8c9dc"
     ctx.font = "25px monospace"
     ctx.fillText(model.detail, 22, 177, 980)
+    if (client.gatewayDiagnostics && !model.actions.length) {
+      const planet = client.navComputer?.solarNavigation?.planetary_view
+      const body = this.planetaryBody
+      let line = client.orbitalBase?.body_id
+        ? "PLANET METADATA MISSING · " + client.orbitalBase.body_id.toUpperCase()
+        : "NO PLANET IN VISUAL FEED"
+      if (planet) {
+        const name = planet.body_id.toUpperCase()
+        if (body.group?.visible && body.anchor) {
+          // Report angular distance from the actual headset viewing direction,
+          // not from the desktop camera or from the station's position.
+          const forward = this.camera.getWorldDirection(new THREE.Vector3())
+          const degrees = Math.acos(Math.max(-1, Math.min(1, forward.dot(body.anchor)))) * 180 / Math.PI
+          line = name + " · " + Math.round(degrees / 5) * 5 + "° OFF CENTER"
+        } else line = name + " · PLANET MESH NOT VISIBLE"
+      }
+      ctx.font = "bold 24px monospace"
+      ctx.fillStyle = "#aaf6ff"
+      ctx.fillText(line, 22, 219, 980)
+    }
     for (const action of model.actions) button(action, action.id === "accept")
     this.hudTexture.needsUpdate = true
   }

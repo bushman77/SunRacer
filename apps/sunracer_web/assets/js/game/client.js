@@ -2928,7 +2928,7 @@ class SpaceClient {
 
   publishOwnVisualPose(time) {
     if (this.root.dataset.nativeClient !== "true" ||
-        !this.helmet?.status?.rendering || this.navComputer?.isOpen ||
+        !(this.helmet?.status?.rendering || this.helmet?.gatewayPaired) || this.navComputer?.isOpen ||
         this.docked || time - this.lastVisualPosePublishedAt < 32 ||
         !this.worldStream?.map || !this.selfId) return
     const own = this.entities.get(this.selfId)

@@ -80,7 +80,8 @@ async function receiveWorld(request, session, headset) {
       frames++
       status.textContent = "LAN telemetry: PASS — " + frames + " frames"
       document.getElementById("world").textContent =
-        "Sector: " + frame.map.map_id + " · Tick: " + frame.map.tick + " · Entities: " + frame.map.entities.length
+        "Sector: " + frame.map.map_id + " · Tick: " + frame.map.tick + " · Entities: " + frame.map.entities.length +
+        " · Planet: " + (frame.view?.navigation?.planetary_view?.body_id || "none")
       const presentation = headset.acceptGatewayFrame(frame)
       result.textContent = "LOCAL WORLD STREAM ACTIVE — " + (presentation || "standby")
     }

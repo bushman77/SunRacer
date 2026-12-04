@@ -108,3 +108,12 @@ test("native SBS frames carry only projected navigation and apply it to the shar
   assert.match(gateway, /fn visual_navigation\(/)
   assert.match(local, /this.navComputer.solarNavigation = projectGatewayNavigation\(view\?\.navigation\)/)
 })
+
+test("paired native gateway receives the desktop visual pose and exposes planetary diagnostics", () => {
+  const desktop = read("../../../apps/sunracer_web/assets/js/game/client.js")
+  const renderer = read("../../../apps/sunracer_web/assets/js/game/stereo_view.js")
+  assert.match(desktop, /!\(this\.helmet\?\.status\?\.rendering \|\| this\.helmet\?\.gatewayPaired\)/)
+  assert.match(renderer, /PLANET METADATA MISSING/)
+  assert.match(renderer, /getWorldDirection\(new THREE\.Vector3\(\)\)/)
+  assert.match(entry, /frame\.view\?\.navigation\?\.planetary_view\?\.body_id/)
+})

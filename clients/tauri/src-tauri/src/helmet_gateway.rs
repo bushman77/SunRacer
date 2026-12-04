@@ -437,6 +437,19 @@ mod tests {
         assert_eq!(route("POST", "/helmet/world?since=0"), None);
     }
     #[test]
+    fn visual_navigation_keeps_real_earth_orbital_preview() {
+        let radius = 6371.0_f64;
+        let distance = radius / (65.0_f64.to_radians() / 2.0).sin();
+        let input = serde_json::json!({"planetary_view":{"body_id":"earth",
+            "stage":"orbital_preview","radius_km":radius,"visual_distance_km":distance,
+            "angular_diameter_deg":65.0,"visual_only":true,
+            "planet_center":{"x":200000,"y":200000,"z":0,"secret":"not visual"}}});
+        let result = visual_navigation(Some(&input));
+        assert_eq!(result["planetary_view"]["body_id"], "earth");
+        assert_eq!(result["planetary_view"]["planet_center"]["x"], 200000.0);
+        assert!(result["planetary_view"]["planet_center"].get("secret").is_none());
+    }
+    #[test]
     fn visual_navigation_retains_starbase_and_strips_private_fields() {
         let input = serde_json::json!({"status":"idle","location_id":null,"green_starbase_nearby":true,
             "starbases":[{"id":"sol:starbase:green","model":"green_pyramid_starbase_v1",
