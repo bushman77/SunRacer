@@ -80,7 +80,21 @@ fn main() {
             // Never expose this control to the remote page or enable it by default.
             let window_config = &app.config().app.windows[0];
             let mut window = tauri::WebviewWindowBuilder::from_config(app.handle(), window_config)?
-                .on_navigation(network::bundled_url);
+                .on_navigation(|url| {
+                    let allowed = network::bundled_url(url);
+                    if !allowed {
+                        // Avoid logging query strings or credentials.
+                        eprintln!("SunRacer: blocked main navigation to {}://{}:{}",
+                            url.scheme(), url.host_str().unwrap_or(""), url.port_or_known_default().unwrap_or(0));
+                    }
+                    allowed
+                })
+                .on_page_load(|_window, payload| {
+                    let url = payload.url();
+                    eprintln!("SunRacer: main page {:?} {}://{}{}",
+                        payload.event(), url.scheme(), url.host_str().unwrap_or(""),
+                        if network::bundled_url(url) { url.path() } else { "" });
+                });
 
             let proxy = network::startup_proxy(app.handle());
             if let Some(proxy_url) = proxy.as_ref() {
