@@ -24,6 +24,7 @@ import {SpaceBaseVisual} from "./space_base_visual.js"
 import {AmbientRefineryTraffic} from "./ambient_refinery_traffic.mjs"
 import {GreenStarbaseVisual} from "./green_starbase_visual.js"
 import {GreenStarbaseInterior, stationInteriorVisible} from "./green_starbase_interior.js"
+import {surfaceCameraSegmentClear} from "./surface_structure_boxes.mjs"
 import {stationBanner} from "./station_identity.mjs"
 import {stationLayout} from "./forward_refinery_art.mjs"
 import {EncounterShipVisual} from "./encounter_ship.js"
@@ -1191,8 +1192,16 @@ export class StereoSpaceView {
         const dt = this.stationLastFrameAt == null ? 0 :
           Math.max(0, Math.min(100, time - this.stationLastFrameAt))
         const blend = 1 - Math.exp(-dt / 75)
-        this.stationViewPose.x += (targetX - this.stationViewPose.x) * blend
-        this.stationViewPose.z += (targetZ - this.stationViewPose.z) * blend
+        // A straight interpolation can cut a corner that the authoritative
+        // walking substeps correctly went around. Snap only on that case.
+        if (surface && !surfaceCameraSegmentClear(client.surfaceStructureBoxes,
+          this.stationViewPose.x, this.stationViewPose.z, targetX, targetZ)) {
+          this.stationViewPose.x = targetX
+          this.stationViewPose.z = targetZ
+        } else {
+          this.stationViewPose.x += (targetX - this.stationViewPose.x) * blend
+          this.stationViewPose.z += (targetZ - this.stationViewPose.z) * blend
+        }
         // Shortest angular rotation: no snap when yaw wraps past 180 degrees.
         const diff = Math.atan2(Math.sin(targetYaw - this.stationViewPose.yaw),
           Math.cos(targetYaw - this.stationViewPose.yaw))

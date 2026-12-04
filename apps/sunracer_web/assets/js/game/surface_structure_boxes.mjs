@@ -16,3 +16,19 @@ export function surfaceStructureBoxes(input) {
   }
   return result
 }
+
+// Presentation-only safeguard: never blend a surface camera through a wall.
+// The server remains the sole authority for movement and the final pose.
+export function surfaceCameraSegmentClear(input, x0, z0, x1, z1) {
+  const radius = 1.5
+  const interval = (origin, delta, low, high) => {
+    if (delta === 0) return origin >= low && origin <= high ? [0,1] : null
+    const a = (low-origin)/delta, b = (high-origin)/delta
+    return [Math.min(a,b),Math.max(a,b)]
+  }
+  return surfaceStructureBoxes(input).filter(b => b.kind === "wall").every(b => {
+    const x = interval(x0,x1-x0,b.x-b.width_m/2-radius,b.x+b.width_m/2+radius)
+    const z = interval(z0,z1-z0,b.z-b.depth_m/2-radius,b.z+b.depth_m/2+radius)
+    return !x || !z || Math.max(0,x[0],z[0]) > Math.min(1,x[1],z[1])
+  })
+}

@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import {surfaceStructureBoxes} from "./surface_structure_boxes.mjs"
+import {surfaceStructureBoxes, surfaceCameraSegmentClear} from "./surface_structure_boxes.mjs"
 import {projectSbsRelayWorld} from "./sbs_relay_world.mjs"
 
 const wall = {kind:"wall",x:-50,z:5,base_m:0,width_m:.4,depth_m:10,height_m:6}
@@ -17,4 +17,11 @@ test("malformed geometry and excess box count reject the whole layout", () => {
     [{...wall,kind:"unknown"}],Array.from({length:65},()=>wall)]) {
     assert.deepEqual(surfaceStructureBoxes(input),[])
   }
+})
+
+test("camera smoothing cannot cut across a solid wall or its clearance", () => {
+  assert.equal(surfaceCameraSegmentClear([wall],-45,5,-60,5),false)
+  assert.equal(surfaceCameraSegmentClear([wall],-45,-3,-60,-3),true)
+  assert.equal(surfaceCameraSegmentClear([wall],-48,5,-60,5),false)
+  assert.equal(surfaceCameraSegmentClear([{...wall,kind:"roof"}],-45,5,-60,5),true)
 })

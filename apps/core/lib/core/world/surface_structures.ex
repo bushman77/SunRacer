@@ -10,8 +10,8 @@ defmodule Core.World.SurfaceStructures do
   alias Core.World.{EarthSettlementSurvey, EarthTerrain}
 
   @wall_m 0.4
-  @door_half_m 2.0
-  @pilot_radius_m 0.4
+  @door_half_m 3.0
+  @pilot_radius_m 1.5
 
   @doc "Preview only; rejects unsuitable terrain rather than inventing a foundation."
   def preview do
@@ -61,9 +61,9 @@ defmodule Core.World.SurfaceStructures do
 
   defp design(id) do
     cond do
-      String.ends_with?(id, ":shuttle_terminal") -> {6.0, :east}
-      String.ends_with?(id, ":freight_depot") -> {9.0, nil}
-      String.ends_with?(id, ":freight_office") -> {5.0, :west}
+      String.ends_with?(id, ":shuttle_terminal") -> {18.0, :east}
+      String.ends_with?(id, ":freight_depot") -> {24.0, nil}
+      String.ends_with?(id, ":freight_office") -> {16.0, :west}
     end
   end
 

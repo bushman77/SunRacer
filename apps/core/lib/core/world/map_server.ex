@@ -1944,14 +1944,14 @@ defmodule Core.World.MapServer do
     poses =
       Map.new(state.station_avatars, fn {id, pose} ->
         input = Map.get(state.station_inputs, id, StationInterior.idle())
+        location = Core.World.EarthArrival.location(berth_station_id(state, id), pose)
 
-        {id,
-         StationInterior.step(
-           pose,
-           input,
-           state.tick_ms / 1_000,
-           Core.World.EarthArrival.location(berth_station_id(state, id), pose)
-         )}
+        pose =
+          if location == Core.World.EarthArrival.region_id(),
+            do: Core.World.SurfaceStructureLayout.recover(pose),
+            else: pose
+
+        {id, StationInterior.step(pose, input, state.tick_ms / 1_000, location)}
       end)
 
     %{state | station_avatars: poses}
