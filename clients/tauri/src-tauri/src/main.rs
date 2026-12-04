@@ -7,6 +7,7 @@ mod sbs_relay_probe;
 mod helmet_gateway;
 
 use std::sync::atomic::{AtomicBool, Ordering};
+use tauri::menu::{Menu, MenuItem, Submenu};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_updater::UpdaterExt;
 
@@ -47,6 +48,30 @@ fn main() {
             sbs_relay_probe::stop_sbs_relay_probe,
             sbs_relay_probe::publish_sbs_relay_world,
         ])
+        // Native menu is independent of page loading and Javascript IPC.
+        .menu(|app| {
+            let restart = MenuItem::with_id(app, "restart-launcher", "Restart client", true, None::<&str>)?;
+            let reset = MenuItem::with_id(app, "reset-network", "Use system networking and restart", true, None::<&str>)?;
+            Menu::with_items(app, &[&Submenu::with_items(app, "Connection recovery", true, &[&restart, &reset])?])
+        })
+        .on_menu_event(|app, event| {
+            if event.id() == "restart-launcher" {
+                app.restart();
+            } else if event.id() == "reset-network" {
+                let handle = app.clone();
+                app.dialog().message("Disable the manual proxy and restart SpaceNova? System networking will be used.")
+                    .title("Connection recovery")
+                    .buttons(MessageDialogButtons::OkCancel)
+                    .show(move |accepted| {
+                        if accepted {
+                            match network::reset_proxy(&handle) {
+                                Ok(()) => handle.restart(),
+                                Err(error) => handle.dialog().message(error).title("Unable to reset networking").show(|_| {}),
+                            }
+                        }
+                    });
+            }
+        })
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
@@ -57,12 +82,21 @@ fn main() {
             let mut window = tauri::WebviewWindowBuilder::from_config(app.handle(), window_config)?
                 .on_navigation(network::bundled_url);
 
-            if let Some(proxy_url) = network::startup_proxy(app.handle()) {
+            let proxy = network::startup_proxy(app.handle());
+            if let Some(proxy_url) = proxy.as_ref() {
                 window = window.proxy_url(proxy_url.parse()?);
                 eprintln!("SunRacer: native webview proxy enabled ({proxy_url})");
             }
 
-            window.build()?;
+            let main = window.build()?;
+            // Linux's default Wry proxy settings have no host exclusions.
+            // Apply local bypasses and explicitly reload the packaged entry.
+            #[cfg(target_os = "linux")]
+            if let Some(proxy_url) = proxy {
+                network::local_proxy_bypass(&main, proxy_url, true)?;
+            }
+            #[cfg(not(target_os = "linux"))]
+            let _ = main;
 
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {

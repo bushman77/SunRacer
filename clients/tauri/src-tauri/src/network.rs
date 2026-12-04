@@ -148,6 +148,29 @@ pub fn restart_client(app: AppHandle, window: WebviewWindow) -> Result<(), Strin
     app.restart();
 }
 
+pub(crate) fn reset_proxy(app: &AppHandle) -> Result<(), String> {
+    save(app, &NetworkSettings::default())
+}
+
+// Keep the local packaged protocol and local Phoenix out of the remote
+// proxy route. Do not change certificate validation or remote routing.
+#[cfg(target_os = "linux")]
+pub(crate) fn local_proxy_bypass(window: &WebviewWindow, proxy: String, reload_launcher: bool) -> tauri::Result<()> {
+    use webkit2gtk::{NetworkProxyMode, NetworkProxySettings, WebContextExt, WebViewExt, WebsiteDataManagerExtManual};
+    window.with_webview(move |platform| {
+        let view = platform.inner();
+        if let Some(manager) = view.context().and_then(|context| context.website_data_manager()) {
+            let mut settings = NetworkProxySettings::new(Some(proxy.as_str()), &["localhost", "tauri.localhost", "ipc.localhost", "127.0.0.1", "::1"]);
+            manager.set_network_proxy_settings(NetworkProxyMode::Custom, Some(&mut settings));
+            if reload_launcher {
+                view.load_uri("tauri://localhost/index.html");
+            }
+        } else {
+            eprintln!("SunRacer: local proxy bypass could not be applied; use Connection recovery.");
+        }
+    })
+}
+
 // Never replace the bundled launcher with a remote network page.
 pub(crate) fn bundled_url(url: &Url) -> bool {
     (url.scheme() == "tauri" && url.host_str() == Some("localhost")) ||
@@ -187,10 +210,17 @@ pub async fn open_account_page(app: AppHandle, window: WebviewWindow, destinatio
         .title("SpaceNova — Account / Website")
         .inner_size(1050.0, 760.0)
         .on_navigation(move |next| next.origin() == origin && !bundled_url(next));
-    if let Some(proxy) = startup_proxy(&app) {
-        builder = builder.proxy_url(proxy.parse().map_err(|_| "Invalid proxy address.")?);
+    let proxy = startup_proxy(&app);
+    if let Some(address) = proxy.as_ref() {
+        builder = builder.proxy_url(address.parse().map_err(|_| "Invalid proxy address.")?);
     }
-    builder.build().map_err(|e| e.to_string())?;
+    let account = builder.build().map_err(|e| e.to_string())?;
+    #[cfg(target_os = "linux")]
+    if let Some(address) = proxy {
+        local_proxy_bypass(&account, address, false).map_err(|e| e.to_string())?;
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = account;
     Ok(())
 }
 

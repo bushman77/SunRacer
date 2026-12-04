@@ -393,3 +393,7 @@ For LAN problems, verify the laptop's LAN IP matches the certificate SAN,
 Android trusts the local HTTPS CA, and port 4455 is reachable. Never bypass
 certificate warnings. Set `SUNRACER_DEV_LAN_HOST=192.168.x.y` if the
 developer script chooses the wrong network adapter.
+
+### Native connection recovery
+
+If the page is blank, use the native Connection recovery menu to restart or explicitly reset the manual proxy to system networking. On Linux the manual proxy excludes bundled and loopback hosts so the launcher can load independently. Test with a stopped proxy and an unreachable server before release.

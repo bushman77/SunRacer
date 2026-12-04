@@ -3401,6 +3401,7 @@ dependencies = [
  "tauri-plugin-updater",
  "tokio",
  "tokio-rustls",
+ "webkit2gtk",
 ]
 
 [[package]]

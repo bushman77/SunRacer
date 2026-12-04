@@ -25,3 +25,13 @@ test("main launcher never navigates to a remote account page", () => {
   assert.ok(config.app.security.capabilities[0].permissions.includes("allow-open-account-page"))
   assert.doesNotMatch(network, /SUNRACER_USE_SOCKS_TUNNEL/)
 })
+
+test("native recovery is independent of the webview and Linux proxy excludes local hosts", () => {
+  const main = readFileSync(new URL("../src-tauri/src/main.rs", import.meta.url), "utf8")
+  const network = readFileSync(new URL("../src-tauri/src/network.rs", import.meta.url), "utf8")
+  assert.match(main, /Submenu::with_items\(app, "Connection recovery"/)
+  assert.match(main, /network::reset_proxy\(&handle\)/)
+  assert.match(network, /save\(app, &NetworkSettings::default\(\)\)/)
+  assert.match(network, /NetworkProxySettings::new\(Some\(proxy.as_str\(\)\), &\["localhost", "tauri.localhost", "ipc.localhost", "127.0.0.1", "::1"\]\)/)
+  assert.match(network, /view.load_uri\("tauri:\/\/localhost\/index.html"\)/)
+})
