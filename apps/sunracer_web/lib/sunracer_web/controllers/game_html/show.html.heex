@@ -731,6 +731,7 @@
         <div id="helmet-relay-mini" hidden
              class="mb-3 flex flex-wrap items-center gap-3 rounded-md border border-cyan-400/30 bg-slate-900/80 p-2 text-xs text-cyan-100">
           <span id="helmet-relay-status" role="status" aria-live="polite">LOCAL LINK / PREPARING</span>
+          <span id="helmet-local-gateway" hidden class="basis-full text-slate-300"></span>
           <button id="helmet-relay-check" hidden type="button" class="nav-button hud-mini-button">CHECK LINK</button>
           <button id="helmet-relay-configure" hidden type="button" class="nav-button hud-mini-button">Certificate setup</button>
         </div>
@@ -739,12 +740,12 @@
             <canvas id="helmet-qr" width="220" height="220" class="rounded-lg bg-white"></canvas>
             <div class="max-w-md space-y-2 text-sm text-slate-300">
               <p>Scan once with your phone. The ship automatically authorizes it as a read-only SBS helmet.</p>
-              <label for="helmet-host" class="block font-semibold text-cyan-100">Reachable laptop address</label>
+              <label id="helmet-host-label" for="helmet-host" class="block font-semibold text-cyan-100">Reachable laptop address</label>
               <input id="helmet-host" type="text" list="helmet-host-candidates"
                      class="w-full rounded border border-slate-600 bg-slate-900 p-2 text-white"
                      placeholder="http://192.168.1.100:4000" />
               <datalist id="helmet-host-candidates"></datalist>
-              <p>The laptop's LAN IP is detected automatically. If you have multiple network interfaces,
+              <p id="helmet-host-help">The laptop's LAN IP is detected automatically. If you have multiple network interfaces,
                 choose another suggested address or enter one manually. The phone must be able to reach this address.</p>
               <p id="helmet-pairing-message" role="status">Open this panel to generate a pairing invitation.</p>
             </div>

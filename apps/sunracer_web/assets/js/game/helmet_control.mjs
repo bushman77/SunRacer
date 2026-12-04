@@ -1,5 +1,6 @@
 import QRCode from "qrcode"
-import {chooseHelmetOrigin, helmetPairingOrigin} from "./helmet_network.mjs"
+import {chooseHelmetOrigin, helmetPairingOrigin, nativeRemoteHelmetMode,
+  localHelmetGatewayOrigin} from "./helmet_network.mjs"
 import {relayQRUrl} from "./helmet_relay_test.mjs"
 
 // The Atlas owns enrollment; the cockpit owns the headset's operating mode.
@@ -24,6 +25,8 @@ export class HelmetControl {
     this.relayVerified = false
     this.relayReconnectQRReady = false
     this.relayPreparing = false
+    this.serverOrigin = root.dataset.serverOrigin || window.SUNRACER_SERVER_ORIGIN || window.location.origin
+    this.remoteNative = nativeRemoteHelmetMode(root.dataset.nativeClient === "true", this.serverOrigin)
   }
 
   nativeRelayInvoke() {
@@ -33,23 +36,41 @@ export class HelmetControl {
       ? window.__TAURI__?.core?.invoke : null
   }
 
+  async discoverLocalGateway() {
+    const invoke = this.nativeRelayInvoke()
+    const info = this.root.querySelector("#helmet-local-gateway")
+    if (!this.remoteNative || !info) return
+    info.hidden = false
+    info.textContent = "Laptop LAN: detecting address…"
+    try {
+      const address = localHelmetGatewayOrigin(invoke ? await invoke("sbs_lan_address") : null)
+      info.textContent = address
+        ? "Laptop LAN suggestion: " + address + " (headset gateway not yet hosted)"
+        : "Laptop LAN address unavailable. Direct server pairing remains available."
+    } catch {
+      info.textContent = "Laptop LAN address unavailable. Direct server pairing remains available."
+    }
+  }
+
   renderRelayStatus() {
     const panel = this.root.querySelector("#helmet-relay-mini")
     const label = this.root.querySelector("#helmet-relay-status")
     const check = this.root.querySelector("#helmet-relay-check")
     const available = Boolean(this.nativeRelayInvoke())
     if (panel) panel.hidden = !available
-    if (label) label.textContent = this.relayStatus
+    if (label) label.textContent = this.remoteNative
+      ? "LOCAL LINK / GATEWAY NOT AVAILABLE IN THIS BUILD"
+      : this.relayStatus
     if (check) {
-      check.hidden = !available
+      check.hidden = !available || this.remoteNative
       check.disabled = this.relayPreparing
       check.textContent = this.relayUrl ? "CHECK LINK" : "RETRY LOCAL LINK"
     }
     const configure = this.root.querySelector("#helmet-relay-configure")
-    if (configure) {configure.hidden = !available; configure.disabled = this.relayPreparing}
+    if (configure) {configure.hidden = !available || this.remoteNative; configure.disabled = this.relayPreparing}
     const reconnect = this.root.querySelector("#helmet-relay-reconnect")
     if (reconnect) reconnect.hidden =
-      !available || !this.status.paired || !this.relayUrl ||
+      !available || this.remoteNative || !this.status.paired || !this.relayUrl ||
       !this.relayReconnectQRReady || this.relayVerified
   }
 
@@ -76,6 +97,7 @@ export class HelmetControl {
   }
 
   async prepareRelayQR(code) {
+    if (this.remoteNative) return this.drawQR() // Direct Phoenix fallback; no local gateway yet.
     if (this.relayPreparing) return
     const invoke = this.nativeRelayInvoke()
     this.relayUrl = null
@@ -177,7 +199,16 @@ export class HelmetControl {
       else void this.drawQR()
     })
     // Do not offer localhost as a QR destination: a phone cannot reach it.
-    if (host) host.value = chooseHelmetOrigin((window.SUNRACER_SERVER_ORIGIN || window.location.origin))
+    if (host) {
+      host.value = chooseHelmetOrigin(this.serverOrigin)
+      if (this.remoteNative) host.readOnly = true
+    }
+    if (this.remoteNative) {
+      const label = this.root.querySelector("#helmet-host-label")
+      const help = this.root.querySelector("#helmet-host-help")
+      if (label) label.textContent = "Direct pairing server"
+      if (help) help.textContent = "This QR pairs through the selected multiplayer server. It is not a local headset link."
+    }
 
     this.channel = this.socket.channel("helmet:control:" + this.playerId, {})
     this.channel.on("helmet_status", data => this.updateStatus(data))
@@ -204,6 +235,9 @@ export class HelmetControl {
   }
 
   suggestNetworkHosts(hosts, lanHttpsOrigin = null) {
+    // A remote Phoenix server can only enumerate its own interfaces.
+    // Never substitute its LAN suggestions for the native laptop's origin.
+    if (this.remoteNative) return
     const address = helmetPairingOrigin(
       (window.SUNRACER_SERVER_ORIGIN || window.location.origin), hosts, lanHttpsOrigin)
     const input = this.root.querySelector("#helmet-host")
@@ -274,14 +308,15 @@ export class HelmetControl {
     this.panel.hidden = false
     this.updateStatus(this.status)
     this.renderRelayStatus()
-    if (this.nativeRelayInvoke()) {
+    if (this.remoteNative) void this.discoverLocalGateway()
+    if (this.nativeRelayInvoke() && !this.remoteNative) {
       this.relayPoll = setInterval(() => {
         if (this.status.connected || this.relayUrl) void this.checkRelay()
       }, 2000)
       void this.checkRelay()
     }
     if (!this.status.paired) this.requestPairing()
-    else if (this.nativeRelayInvoke() && !this.relayVerified) {
+    else if (this.nativeRelayInvoke() && !this.remoteNative && !this.relayVerified) {
       void this.prepareRelayQR(null)
     }
   }
@@ -329,7 +364,8 @@ export class HelmetControl {
 
   async drawQR() {
     if (!this.code || !this.open) return
-    const host = this.root.querySelector("#helmet-host")?.value.trim().replace(/\/+$/, "")
+    const host = this.remoteNative ? this.serverOrigin
+      : this.root.querySelector("#helmet-host")?.value.trim().replace(/\/+$/, "")
     const canvas = this.root.querySelector("#helmet-qr")
     if (!/^https?:\/\/[^/]+$/i.test(host)) {
       this.message("No LAN address detected. Enter the laptop IP and port (find it with: hostname -I).")
@@ -346,7 +382,9 @@ export class HelmetControl {
       await QRCode.toCanvas(canvas, qr, {width: 250, margin: 2, errorCorrectionLevel: "M"})
       this.message(qr !== url.toString()
         ? "Scan once. Phone pairing and the secure local-link test happen automatically."
-        : "Scan to pair through Phoenix. Secure relay is not configured for this address.")
+        : this.remoteNative
+          ? "Scan for direct server pairing. Local headset gateway is not available in this build."
+          : "Scan to pair through Phoenix. Secure relay is not configured for this address.")
     } catch (_error) {
       this.message("Unable to draw QR code. Check the laptop address.")
     }

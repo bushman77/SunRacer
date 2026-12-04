@@ -72,7 +72,7 @@ test("native IPC capabilities are strictly local and explicit", () => {
   assert.equal(capability.local, true)
   assert.deepEqual(capability.windows, ["main"])
   for (const command of [
-    "start_sbs_relay_probe", "configure_sbs_relay_tls", "sbs_relay_probe_status", "stop_sbs_relay_probe",
+    "sbs_lan_address", "start_sbs_relay_probe", "configure_sbs_relay_tls", "sbs_relay_probe_status", "stop_sbs_relay_probe",
     "publish_sbs_relay_world"
   ]) {
     assert.match(main, new RegExp("sbs_relay_probe::" + command))
@@ -138,4 +138,16 @@ test("authenticated LAN stream wakes on publish without 100ms polling delay", ()
   assert.match(native, /tokio::time::timeout\(remaining, &mut notified\)/)
   assert.doesNotMatch(native, /sleep\(Duration::from_millis\(100\)\)/)
   assert.match(native, /Duration::from_secs\(4\)\.saturating_sub\(started\.elapsed\(\)\)/)
+})
+
+test("production native HMD uses direct pairing until a separate local gateway is available", () => {
+  assert.match(native, /pub fn sbs_lan_address\(window: WebviewWindow\)/)
+  assert.match(native, /std::net::UdpSocket::bind\("0\.0\.0\.0:0"\)/)
+  assert.match(native, /socket\.connect\("192\.0\.2\.1:9"\)/)
+  assert.match(control, /if \(this\.remoteNative\) return this\.drawQR\(\)/)
+  assert.match(control, /if \(this\.remoteNative\) return\s+const address/)
+  assert.match(control, /invoke\("sbs_lan_address"\)/)
+  assert.match(control, /const host = this\.remoteNative \? this\.serverOrigin/)
+  assert.match(gameMarkup, /id="helmet-local-gateway"/)
+  assert.match(gameMarkup, /id="helmet-host-label"/)
 })

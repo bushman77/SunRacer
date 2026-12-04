@@ -256,3 +256,27 @@ and traffic measurements.
 - Opening the HMD panel selects the already discovered private HTTPS headset IPv4 and binds port 4455 on that exact interface. The optional developer bind override must match. No wildcard/public/loopback bind, no listener at app startup, no TLS downgrade. Existing trusted local Phoenix certificate/key are discovered in the standard app config directory or the existing ~/SunRacer checkout. A native Certificate setup button selects and validates a certificate/key pair once and saves only local file paths; retry requires no relaunch or environment variables. Existing Phoenix pairing is preserved on relay failure.
 - The trusted HTTPS phone page on the same LAN IP:4443 and phone CA trust remain prerequisites for the optimized local stream. Public EC2 phone origins retain direct Phoenix connectivity; fully automatic trusted certificate provisioning and local asset serving for arbitrary installations remain separate work. No secrets bundled or transferred. Added Rust address validation and native markup/IPC checks; full builds and Galaxy acceptance pending.
 
+
+
+## Production native gateway — stage 1: address separation
+
+When the native client uses a non-loopback multiplayer origin, the remote
+Phoenix node's network interfaces are **not** the laptop's interfaces.
+The HMD panel now labels the existing public QR as direct server pairing,
+ignores server-provided LAN suggestions in this mode, and disables the
+legacy relay startup that assumes local Phoenix serves /helmet on 4443.
+Direct server pairing and existing local-loopback development are preserved.
+
+A local-only Tauri command obtains a private IPv4 route-source suggestion
+without transmitting a UDP packet. The panel displays the proposed laptop
+HTTPS origin separately; it never makes an unhosted address a pairing QR.
+This is route-based discovery, not complete interface enumeration, and VPNs
+or multiple NICs can select the wrong source. The next stage must support
+explicit selection and verify that the phone can reach the local interface.
+
+Remaining: package the phone renderer, serve its assets and authenticated
+read-only APIs on a TLS-only local gateway, define the production pairing
+and control bridge without leaking pilot credentials, and test the full
+phone-to-laptop path before switching the QR to the local origin. No public
+origin wildcard or TLS bypass is allowed. Do not change the production
+deployment until the new client path passes end-to-end tests.

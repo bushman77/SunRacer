@@ -8,6 +8,7 @@ fn main() {
                 "restart_client",
                 "native_loopback_post",
                 "remembered_credential",
+                "sbs_lan_address",
                 "start_sbs_relay_probe",
                 "configure_sbs_relay_tls",
                 "sbs_relay_probe_status",

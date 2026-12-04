@@ -46,3 +46,28 @@ export function helmetPairingOrigin(pageOrigin, networkHosts = [], lanHttpsOrigi
     return fallback
   }
 }
+
+// The selected multiplayer server and the laptop's headset gateway are
+// different origins in an installed client. Only loopback server connections
+// may use the legacy Phoenix-on-this-laptop discovery contract.
+export function nativeRemoteHelmetMode(nativeClient, serverOrigin) {
+  if (!nativeClient) return false
+  try {
+    return !loopback.has(new URL(serverOrigin).hostname.toLowerCase())
+  } catch {
+    return true // fail closed rather than assume the server owns our LAN
+  }
+}
+
+// Native IPC supplies an IPv4 address, not an arbitrary URL. This is a
+// suggestion only: never make it a pairing destination until a gateway runs.
+export function localHelmetGatewayOrigin(address) {
+  if (typeof address !== "string") return null
+  const parts = address.split(".")
+  if (parts.length !== 4 || !parts.every(part =>
+    /^(0|[1-9][0-9]{0,2})$/.test(part) && Number(part) <= 255)) return null
+  const [a, b, , d] = parts.map(Number)
+  if (d === 0 || d === 255 || !(a === 10 || (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127))) return null
+  return "https://" + address + ":4443"
+}

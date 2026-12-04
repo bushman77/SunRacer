@@ -141,7 +141,26 @@ fn private_lan(ip: Ipv4Addr) -> bool {
         (a == 10 || (a == 172 && (16..=31).contains(&b)) ||
          (a == 192 && b == 168) || (a == 100 && (64..=127).contains(&b)))
 }
-// Pairing already discovers a phone-reachable HTTPS origin through Phoenix.
+// Ask the OS which local IPv4 address it would use for an off-link route.
+// UDP connect sets a destination locally; no packets are sent. This is only
+// a suggestion, not interface enumeration or proof of headset reachability.
+// In particular, a VPN/default-route choice may differ from the phone LAN.
+fn suggested_lan_address() -> Option<Ipv4Addr> {
+    let socket = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
+    socket.connect("192.0.2.1:9").ok()?;
+    match socket.local_addr().ok()?.ip() {
+        IpAddr::V4(ip) if private_lan(ip) => Some(ip),
+        _ => None,
+    }
+}
+
+#[tauri::command]
+pub fn sbs_lan_address(window: WebviewWindow) -> Result<Option<String>, String> {
+    crate::network::require_local(&window)?;
+    Ok(suggested_lan_address().map(|ip| ip.to_string()))
+}
+
+// Legacy local Phoenix pairing advertises the headset HTTPS origin.
  // Bind the same local IPv4, not the OS default route (which may be a VPN).
 fn select_bind(helmet_origin: Option<&str>, override_address: Option<&str>) -> Result<SocketAddr, String> {
     let ip: Ipv4Addr = helmet_origin
