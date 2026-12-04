@@ -713,6 +713,7 @@ defmodule Core.World.MapServer do
              pose,
              Core.World.EarthArrival.location(ship.docked_station_id, pose)
            ) do
+      pose = Core.World.SurfaceStructureLayout.recover(pose)
       updated = %{state | station_avatars: Map.put(state.station_avatars, entity_id, pose)}
       {:reply, :ok, updated}
     else
@@ -3136,6 +3137,11 @@ defmodule Core.World.MapServer do
           station_id ->
             StationAttendants.public(station_id)
         end,
+      surface_structure_boxes:
+        if(candidate_station_id(state) == "sol:base:earth",
+          do: Core.World.SurfaceStructureLayout.public(),
+          else: []
+        ),
       # A late-joining desktop/HMD can display the remaining hold without
       # restarting the five-second timer. No private ship state is included.
       docking_holds:

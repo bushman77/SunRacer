@@ -3,6 +3,7 @@
 import {GRID_STEP, terrainVertex, terrainHeight, TERRAIN_COVERAGE_HALF_M} from "./earth_terrain.mjs"
 import {DEM_SHA256} from "./earth_dem_data.mjs"
 import {surfaceViewSpec} from "./surface_view_distance.mjs"
+import {surfaceStructureBoxes} from "./surface_structure_boxes.mjs"
 export const SURFACE_ID = "sol:surface:earth:arrival_site"
 export const SURFACE_HALF_M = TERRAIN_COVERAGE_HALF_M
 export const TILE_M = 500
@@ -134,6 +135,37 @@ export function buildEarthSurface(interior) {
     const mesh = new T.Mesh(g,m)
     interior.geometries.push(g); mesh.position.set(x,y,z); group.add(mesh)
     return mesh
+  }
+  // The server sends the exact surveyed collision wall rectangles as boxes.
+  // The ground offset is the same one used by terrain tiles; no local layout
+  // or dimensions are invented. Roofs are overhead, not horizontal colliders.
+  const structureWall = material(0x72848f)
+  const structureRoof = material(0x354a58)
+  const structureGroup = new T.Group()
+  group.add(structureGroup)
+  let lastStructureInput = null, structureKey = ""
+  const clearStructures = () => {
+    for (const mesh of [...structureGroup.children]) {
+      structureGroup.remove(mesh)
+      mesh.geometry.dispose()
+    }
+  }
+  const disposeTerrain = interior.disposeSurface
+  interior.disposeSurface = () => { clearStructures(); disposeTerrain() }
+  interior.setSurfaceStructures = input => {
+    if (input === lastStructureInput) return
+    lastStructureInput = input
+    const boxes = surfaceStructureBoxes(input)
+    const key = JSON.stringify(boxes)
+    if (key === structureKey) return
+    structureKey = key
+    clearStructures()
+    for (const b of boxes) {
+      const geometry = new T.BoxGeometry(b.width_m,b.height_m,b.depth_m)
+      const mesh = new T.Mesh(geometry,b.kind === "roof" ? structureRoof : structureWall)
+      mesh.position.set(b.x,ground+b.base_m+b.height_m/2,b.z)
+      structureGroup.add(mesh)
+    }
   }
   box(84,.12,84,concrete,0,ground+.06,0)
   for (const x of [-38,38]) box(1,.04,76,yellow,x,ground+.14,0)

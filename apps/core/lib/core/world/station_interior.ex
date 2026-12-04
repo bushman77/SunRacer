@@ -202,7 +202,9 @@ defmodule Core.World.StationInterior do
   end
 
   defp terrain_step?("sol:surface:earth:arrival_site", x, z, next_x, next_z),
-    do: Core.World.EarthTerrain.walkable_step?(x, z, next_x, next_z)
+    do:
+      Core.World.EarthTerrain.walkable_step?(x, z, next_x, next_z) and
+        Core.World.SurfaceStructureLayout.clear_step?({x, z}, {next_x, next_z})
 
   defp terrain_step?(_, _, _, _, _), do: true
 

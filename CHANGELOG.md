@@ -1,3 +1,8 @@
+## 2026-12-04 — Opt-in Continental Gateway structure commissioning
+
+- Owner verified revised imported-DEM geometry and full Mix precommit (419 Core, 175 Sunracer, 124 Web; 718 tests, zero failures) at 9d03d96. Added development-only SUNRACER_EARTH_STRUCTURES=1, startup-built immutable surveyed wall/roof layout, server walking swept collision and legacy blocked/depot checkpoint recovery to existing shuttle arrival. No production enablement, NPCs, story objectives or new assets.
+- Earth map public snapshot emits only bounded geometric boxes derived from the same collision walls, plus overhead roofs. Shared desktop/SBS renderer consumes these boxes and disposes replaced geometry. JS and Rust LAN relay explicitly project only geometry fields, not arbitrary nested state. Rebuild matching server/desktop/phone assets; old clients can omit geometry so do not enable on public servers. No runtime hot-switch supported. Three Core and two JS tests authored; full suite, formatter, native/Rust build and manual desktop/SBS validation not executed in editing environment. Next: private development playthrough, verify wall/door/return and reconnect; then permanent inspector.
+
 ## 2026-12-04 — Preview structure geometry and swept collision
 
 - Owner verified imported DEM terrain tests (10/10) and full Mix precommit (415 Core, 175 Sunracer, 124 Web; 714 total, zero failures) at b68b3d0. Renderer inspection found the actual concrete shuttle pad is 84 x 84 m, not merely the central approach. Revised unapproved survey rectangles outside the full pad: terminal 20 x 40 m, depot 20 x 40 m, office 20 x 30 m. All remain inside the deliberately graded area and existing decorative tree exclusion. No claim of new survey execution.

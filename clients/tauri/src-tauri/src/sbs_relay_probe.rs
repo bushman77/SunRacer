@@ -534,6 +534,11 @@ fn sanitize_world(raw: &Value) -> Result<Value, String> {
             "id","name","display_name","room_id","x","y","z","role","station_id","color",
         ]));
     }
+    if let Some(boxes) = raw.get("surface_structure_boxes") {
+        clean.insert("surface_structure_boxes".into(), picked_array(boxes, 64, &[
+            "kind","x","z","base_m","width_m","depth_m","height_m",
+        ]));
+    }
     if let Some(pilots) = raw.get("station_pilots") {
         clean.insert("station_pilots".into(), picked_array(pilots, 64, &[
             "player_id","pilot_name","room_id","x","z","yaw","station_id",

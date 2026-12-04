@@ -1158,6 +1158,7 @@ export class StereoSpaceView {
       }
       const surface = stationLayout(stationId) === "surface"
       if (surface) {
+        this.hangar.setSurfaceStructures?.(client.surfaceStructureBoxes)
         const spec = surfaceViewSpec(client.surfaceViewDistance, this.hangar.lowPower)
         applyViewFar(this.camera, spec)
         this.hangar.setSurfaceViewDistance?.(spec.id)

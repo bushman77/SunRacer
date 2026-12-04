@@ -5,6 +5,11 @@ config :sunracer,
        :scripted_quests_enabled,
        config_env() == :dev and System.get_env("SUNRACER_SCRIPTED_QUESTS") == "1"
 
+# Private development commissioning only; use matching desktop and SBS builds.
+config :core,
+       :earth_structures_enabled,
+       config_env() == :dev and System.get_env("SUNRACER_EARTH_STRUCTURES") == "1"
+
 # config/runtime.exs is executed for all environments, including
 # during releases. It is executed after compilation and before the
 # system starts, so it is typically used to load production configuration

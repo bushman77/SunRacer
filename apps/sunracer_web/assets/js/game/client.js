@@ -2221,6 +2221,7 @@ class SpaceClient {
     if (Array.isArray(map.station_attendants)) {
       this.stationAttendants = map.station_attendants
     }
+    this.surfaceStructureBoxes = map.surface_structure_boxes || []
     const pose = map.station_avatars?.find(
       avatar => entityKey(avatar.player_id) === this.selfId)
     this.stationPosition = this.docked && pose || null

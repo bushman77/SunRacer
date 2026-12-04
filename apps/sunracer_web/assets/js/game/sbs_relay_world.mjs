@@ -1,5 +1,6 @@
 import {relaySteering} from "./mouse_steering.mjs"
 import {relayRates} from "./local_visual_pose.mjs"
+import {surfaceStructureBoxes} from "./surface_structure_boxes.mjs"
 // Laptop-only, read-only projection of an already authenticated world stream.
 // Never send raw Phoenix join replies, player records, credentials, inventory,
 // currency, station dialogue or full navigation/contact data to the S21.
@@ -131,6 +132,9 @@ export function projectSbsRelayWorld(map, visualPose = null) {
     result.station_attendants = map.station_attendants.slice(0, 64)
       .map(npc => object(npc, ["id","name","display_name","room_id",
         "x","y","z","role","station_id","color"]) || {})
+  }
+  if (Array.isArray(map.surface_structure_boxes)) {
+    result.surface_structure_boxes = surfaceStructureBoxes(map.surface_structure_boxes)
   }
   const visual = projectLocalVisualPose(map, visualPose)
   if (visual) result.visual_pose = visual
