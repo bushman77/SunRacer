@@ -25,15 +25,16 @@ defmodule Core.World.EarthTerrain do
   end
 
   def vertex(x, z) do
-    case Core.World.EarthDem.sample(x, z) do
-      nil ->
-        procedural_vertex(x, z)
-
-      elevation ->
+    Core.World.EarthDem.map_sample(
+      x,
+      z,
+      fn elevation ->
         # Grade the authored spaceport into the satellite-derived landscape.
         t = max(0.0, min(1.0, (max(abs(x), abs(z)) - 70.0) / 530.0))
         elevation * t * t * (3.0 - 2.0 * t)
-    end
+      end,
+      fn -> procedural_vertex(x, z) end
+    )
   end
 
   def procedural_vertex(x, z) do

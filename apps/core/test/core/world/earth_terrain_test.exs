@@ -62,6 +62,30 @@ defmodule Core.World.EarthTerrainTest do
     assert EarthTerrain.walkable_step?(half, 0, half, 0)
   end
 
+  test "build-specific sample selection evaluates only the active terrain source" do
+    expected = if EarthDem.available?(), do: :imported, else: :procedural
+
+    selected =
+      EarthDem.map_sample(
+        0,
+        0,
+        fn elevation ->
+          assert is_float(elevation)
+          send(self(), :imported)
+          :imported
+        end,
+        fn ->
+          send(self(), :procedural)
+          :procedural
+        end
+      )
+
+    assert selected == expected
+    assert_received ^expected
+    refute_received :imported
+    refute_received :procedural
+  end
+
   test "signed DEM grid uses the same triangular interpolation, including its boundaries" do
     samples =
       for j <- 0..322, i <- 0..322, into: <<>> do

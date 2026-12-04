@@ -52,3 +52,7 @@ The inspected source already defines `return_shuttle` as Earth Shuttle Attendant
 ## Candidate footprint survey — 2026-12-04
 
 The first bounded diagnostic surveys use the current Earth arrival terrain, its 10 m triangular grid and local metre coordinates (north is negative Z). Candidate rectangles: terminal X -60..-20, Z -50..-20; depot X 20..60, Z -50..-10; inspection office X 20..50, Z 20..50. Central |X| < 20 m is kept clear for the existing shuttle and passenger approach. These are proposed building footprints, not a replacement for the existing shuttle pad. Provisional survey criteria: maximum triangle gradient 10%, total relief 1 m. Reports identify terrain source and fingerprint; even a passing survey does not approve placement, water classification, obstacle clearance, walking routes, geometry or foundations. Run `Core.World.EarthSettlementSurvey.report()` locally and review results before construction. Five tests authored, execution pending.
+
+## Owner survey verification — 2026-12-04
+
+Local imported DEM fingerprint adfd4aad60c5cb8d5f368a77c4454268ec8ef44ca9f7b382b03fa5246726664f; all three candidates passed with zero relative relief and grade (20, 25, 16 vertices). Procedural baseline also passed. The graded pad is intentionally flat. No permanent placement or pedestrian/obstacle clearance approved. Imported compilation revealed an unreachable fallback warning; build-specific source selection correction authored, pending verification on both terrain configurations.

@@ -24,6 +24,13 @@ defmodule Core.World.EarthDem do
 
   def sample(x, z), do: interpolate(@samples, x, z)
 
+  @doc "Select the imported sample transform or lazy fallback for this build."
+  if @samples do
+    def map_sample(x, z, imported, _fallback), do: imported.(sample(x, z))
+  else
+    def map_sample(_x, _z, _imported, fallback), do: fallback.()
+  end
+
   def interpolate(nil, _, _), do: nil
 
   def interpolate(samples, x, z) do
