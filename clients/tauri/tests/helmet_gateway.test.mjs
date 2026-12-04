@@ -1,7 +1,8 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import {readFileSync} from "node:fs"
-const read = path => readFileSync(new URL(path, import.meta.url), "utf8")
+// Source assertions must behave identically on Windows CRLF and Unix LF checkouts.
+const read = path => readFileSync(new URL(path, import.meta.url), "utf8").replace(/\r\n/g, "\n")
 const gateway = read("../src-tauri/src/helmet_gateway.rs")
 const entry = read("../../../apps/sunracer_web/assets/js/helmet_gateway.js")
 const control = read("../../../apps/sunracer_web/assets/js/game/helmet_control.mjs")
