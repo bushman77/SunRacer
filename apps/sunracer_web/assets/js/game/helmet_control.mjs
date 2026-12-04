@@ -88,6 +88,7 @@ export class HelmetControl {
       const publicUrl = new URL(url)
       publicUrl.hash = ""
       this.gatewayUrl = publicUrl.href
+      this.publishRelayWorld()
       this.gatewayStatus = "LOCAL GATEWAY / SCAN ONE-TIME QR: " + this.gatewayUrl
       this.gatewayPoll = setInterval(() => void this.checkGatewayPairing(generation), 1000)
       if (canvas) {
@@ -118,7 +119,9 @@ export class HelmetControl {
           canvas.getContext("2d")?.clearRect(0, 0, canvas.width, canvas.height)
         }
         this.gatewayStatus = state.paired
-          ? "LOCAL GATEWAY / PHONE PAIRED — DIAGNOSTIC ONLY"
+          ? (state.frames_served > 0
+            ? "LOCAL GATEWAY / STREAMING — " + state.frames_served + " FRAMES"
+            : "LOCAL GATEWAY / PHONE PAIRED — WAITING FOR WORLD")
           : "LOCAL GATEWAY / EXPIRED — START AGAIN"
         if (!state.running && this.gatewayPoll !== null) {
           clearInterval(this.gatewayPoll)

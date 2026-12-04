@@ -72,3 +72,18 @@ test("local pairing uses a fragment-only invitation and a distinct in-memory ses
   assert.match(control, /invoke\("helmet_gateway_status"\)/)
   assert.ok(config.app.security.capabilities[0].permissions.includes("allow-helmet-gateway-status"))
 })
+
+test("paired gateway receives the existing filtered visual world without another upstream connection", () => {
+  const legacy = read("../src-tauri/src/sbs_relay_probe.rs")
+  assert.match(legacy, /sanitize_world\(&world\)\?/)
+  assert.match(legacy, /helmet_gateway::publish_filtered_world\(&filtered\)/)
+  assert.match(gateway, /Route::World\(since\)/)
+  assert.match(gateway, /session_authorized\(&pairing, token\)/)
+  assert.match(gateway, /MAX_WORLD_BYTES: usize = 256 \* 1024/)
+  assert.match(gateway, /notified\.as_mut\(\)\.enable\(\)/)
+  assert.match(gateway, /Some\(WorldFrame \{seq, body: Arc::new\(body\)\}\)/)
+  assert.match(entry, /request\("\/helmet\/world\?since=" \+ since, "GET", session\)/)
+  assert.match(entry, /Number\.isSafeInteger\(frame\.seq\)/)
+  assert.match(entry, /frame\.seq <= since/)
+  assert.match(control, /state\.frames_served > 0/)
+})

@@ -1,5 +1,6 @@
 // Package the actual phone client and its renderer dependencies. Do not
 // initialize a pilot session or connect to Phoenix in this diagnostic.
+// Receive only the desktop's read-only visual projection over the local LAN.
 import {HelmetClient} from "./game/helmet_client.mjs"
 
 // Remove the secret before any asynchronous operation. Keep the resulting
@@ -47,10 +48,41 @@ async function authenticateLocalPhone() {
     const proof = await request("/helmet/session", "GET", session)
     if (!proof.ok || (await proof.json()).paired !== true) throw new Error("Session rejected")
     paired.textContent = "Local pairing: PASS"
-    result.textContent = "LOCAL HEADSET PAIRED — authenticated diagnostic session. Gameplay not enabled."
+    result.textContent = "LOCAL HEADSET PAIRED — waiting for live LAN telemetry."
+    // Explicit gesture is not necessary for read-only telemetry; full SBS
+    // rendering and sensor activation remain a later stage.
+    await receiveWorld(request, session)
   } catch {
     paired.textContent = "Local pairing: FAIL — scan a new QR."
     result.textContent = "Invitation expired, already used or rejected."
   }
 }
+async function receiveWorld(request, session) {
+  const status = document.getElementById("telemetry")
+  let since = 0, frames = 0
+  try {
+    while (true) {
+      const response = await request("/helmet/world?since=" + since, "GET", session)
+      if (response.status === 204) {
+        status.textContent = frames ? "LAN telemetry: idle — " + frames + " frames received" : "LAN telemetry: waiting for world state"
+        continue
+      }
+      if (!response.ok) throw new Error("World stream unavailable")
+      const frame = await response.json()
+      if (!Number.isSafeInteger(frame.seq) || frame.seq <= since ||
+          !Number.isSafeInteger(frame.map?.tick) || typeof frame.map?.map_id !== "string" ||
+          !Array.isArray(frame.map?.entities)) throw new Error("Invalid world frame")
+      since = frame.seq
+      frames++
+      status.textContent = "LAN telemetry: PASS — " + frames + " frames"
+      document.getElementById("world").textContent =
+        "Sector: " + frame.map.map_id + " · Tick: " + frame.map.tick + " · Entities: " + frame.map.entities.length
+      result.textContent = "LOCAL WORLD STREAM ACTIVE — read-only diagnostic. SBS rendering not enabled."
+    }
+  } catch {
+    status.textContent = "LAN telemetry: disconnected — scan a fresh QR to reconnect."
+    result.textContent = "Local session ended. No gameplay controls available."
+  }
+}
+
 void authenticateLocalPhone()

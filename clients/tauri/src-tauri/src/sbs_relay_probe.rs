@@ -366,8 +366,15 @@ pub async fn publish_sbs_relay_world(window: WebviewWindow, world: Value) -> Res
         active().lock().map_err(|_| "Relay state locked.")?
             .as_ref().map(|p| Arc::clone(&p.shared))
     };
-    let Some(shared) = shared else { return Ok(()); };
+    let gateway_active = crate::helmet_gateway::world_active();
+    if shared.is_none() && !gateway_active { return Ok(()); }
     let filtered = sanitize_world(&world)?;
+    // Reuse the existing native security boundary and publisher. Legacy
+    // streaming remains independent of an optional diagnostic gateway.
+    if gateway_active {
+        crate::helmet_gateway::publish_filtered_world(&filtered)?;
+    }
+    let Some(shared) = shared else { return Ok(()); };
     let mut latest = shared.latest.lock().await;
     let seq = latest.as_ref().map_or(1, |v| v.seq.saturating_add(1));
     let body = serde_json::to_string(&serde_json::json!({"seq":seq,"map":filtered}))

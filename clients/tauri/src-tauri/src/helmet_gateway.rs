@@ -1,9 +1,9 @@
 //! Explicitly started, time-limited HTTPS headset gateway and local pairing.
-//! Local pairing grants only the diagnostic session endpoint, not pilot authority.
+//! Local pairing grants read-only filtered world telemetry, never pilot authority.
 use crate::sbs_relay_probe::{gateway_tls, parse_request, private_lan, random_token, tokens_match};
 use std::{net::{Ipv4Addr, IpAddr, SocketAddr}, sync::{Arc, Mutex, OnceLock}, time::{Duration, Instant}};
 use tauri::{AppHandle, WebviewWindow};
-use tokio::{io::{AsyncReadExt, AsyncWriteExt, AsyncWrite}, net::{TcpListener, TcpStream}, sync::Semaphore, time::timeout};
+use tokio::{io::{AsyncReadExt, AsyncWriteExt, AsyncWrite}, net::{TcpListener, TcpStream}, sync::{Semaphore, Notify}, time::timeout};
 use tokio_rustls::TlsAcceptor;
 
 const PAGE: &str = include_str!("../../ui/helmet-gateway.html");
@@ -13,6 +13,22 @@ const GATEWAY_PORT: u16 = 4460;
 const LIFETIME: Duration = Duration::from_secs(600);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(12);
 const MAX_HEADERS: usize = 8192;
+const MAX_WORLD_BYTES: usize = 256 * 1024;
+
+#[derive(Clone)]
+struct WorldFrame {
+    seq: u64,
+    body: Arc<Vec<u8>>,
+}
+
+#[derive(Default)]
+struct WorldStream {
+    latest: Mutex<Option<WorldFrame>>,
+    updated: Notify,
+    frames_served: std::sync::atomic::AtomicU64,
+}
+
+use std::sync::atomic::Ordering;
 struct Pairing {
     invitation: Option<String>,
     session: Option<String>,
@@ -37,6 +53,7 @@ impl Pairing {
 struct ActiveGateway {
     task: tauri::async_runtime::JoinHandle<()>,
     pairing: Arc<Mutex<Pairing>>,
+    world: Arc<WorldStream>,
 }
 static GATEWAY: OnceLock<Mutex<Option<ActiveGateway>>> = OnceLock::new();
 
@@ -48,6 +65,7 @@ fn active() -> &'static Mutex<Option<ActiveGateway>> {
 pub struct GatewayStatus {
     running: bool,
     paired: bool,
+    frames_served: u64,
 }
 
 #[tauri::command]
@@ -57,9 +75,10 @@ pub fn helmet_gateway_status(window: WebviewWindow) -> Result<GatewayStatus, Str
     if let Some(gateway) = state.as_ref() {
         let pair = gateway.pairing.lock().map_err(|_| "Pairing state locked.")?;
         let running = Instant::now() < pair.expires;
-        Ok(GatewayStatus {running, paired: running && pair.session.is_some()})
+        Ok(GatewayStatus {running, paired: running && pair.session.is_some(),
+            frames_served: gateway.world.frames_served.load(Ordering::Relaxed)})
     } else {
-        Ok(GatewayStatus {running: false, paired: false})
+        Ok(GatewayStatus {running: false, paired: false, frames_served: 0})
     }
 }
 
@@ -72,7 +91,7 @@ fn bind_address(value: &str) -> Result<SocketAddr, String> {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-enum Route { Page, Bundle, Pair, Session }
+enum Route { Page, Bundle, Pair, Session, World(u64) }
 
 fn route(method: &str, path: &str) -> Option<Route> {
     match (method, path) {
@@ -80,6 +99,14 @@ fn route(method: &str, path: &str) -> Option<Route> {
         ("GET", "/helmet_gateway.js") => Some(Route::Bundle),
         ("POST", "/helmet/pair") => Some(Route::Pair),
         ("GET", "/helmet/session") => Some(Route::Session),
+        ("GET", path) => {
+            let raw = path.strip_prefix("/helmet/world?since=")?;
+            if raw.is_empty() || raw.len() > 16 || !raw.bytes().all(|c| c.is_ascii_digit()) {
+                return None;
+            }
+            let since = raw.parse::<u64>().ok()?;
+            (since <= 9_007_199_254_740_991).then_some(Route::World(since))
+        }
         _ => None,
     }
 }
@@ -135,10 +162,12 @@ pub async fn start_helmet_gateway(app: AppHandle, window: WebviewWindow, address
         expires: Instant::now() + LIFETIME,
     }));
     let shared = Arc::clone(&pairing);
+    let world = Arc::new(WorldStream::default());
+    let task_world = Arc::clone(&world);
     let task = tauri::async_runtime::spawn(async move {
-        let _ = timeout(LIFETIME, serve(listener, tls, bundle, address, shared)).await;
+        let _ = timeout(LIFETIME, serve(listener, tls, bundle, address, shared, task_world)).await;
     });
-    *state = Some(ActiveGateway {task, pairing});
+    *state = Some(ActiveGateway {task, pairing, world});
     // Fragment-only secret. Do not put it in a query, status label or logs.
     Ok(format!("https://{address}/helmet#{invitation}"))
 }
@@ -160,7 +189,36 @@ pub async fn stop_helmet_gateway(window: WebviewWindow) -> Result<(), String> {
     Ok(())
 }
 
-async fn serve(listener: TcpListener, tls: TlsAcceptor, bundle: Arc<Vec<u8>>, address: SocketAddr, pairing: Arc<Mutex<Pairing>>) {
+// Called only by the existing local-only desktop publishing command, with
+// the native allowlisted projection. No new network subscription or IPC.
+pub(crate) fn world_active() -> bool {
+    active().lock().ok().and_then(|state| {
+        state.as_ref().and_then(|gateway| gateway.pairing.lock().ok()
+            .map(|pair| Instant::now() < pair.expires))
+    }).unwrap_or(false)
+}
+
+pub(crate) fn publish_filtered_world(map: &serde_json::Value) -> Result<(), String> {
+    let state = active().lock().map_err(|_| "Gateway state locked.")?;
+    let Some(gateway) = state.as_ref() else { return Ok(()) };
+    let pair = gateway.pairing.lock().map_err(|_| "Pairing unavailable.")?;
+    if Instant::now() >= pair.expires { return Ok(()) }
+    let mut latest = gateway.world.latest.lock().map_err(|_| "World state locked.")?;
+    let seq = latest.as_ref().map_or(1, |frame| frame.seq.saturating_add(1));
+    let body = serde_json::to_vec(&serde_json::json!({"seq":seq,"map":map}))
+        .map_err(|_| "Cannot encode gateway world.")?;
+    if body.len() > MAX_WORLD_BYTES { return Err("Gateway world exceeds maximum LAN payload.".into()) }
+    *latest = Some(WorldFrame {seq, body: Arc::new(body)});
+    drop(latest);
+    gateway.world.updated.notify_waiters();
+    Ok(())
+}
+
+fn session_authorized(pairing: &Mutex<Pairing>, token: &str) -> bool {
+    pairing.lock().map(|state| state.authorized(token)).unwrap_or(false)
+}
+
+async fn serve(listener: TcpListener, tls: TlsAcceptor, bundle: Arc<Vec<u8>>, address: SocketAddr, pairing: Arc<Mutex<Pairing>>, world: Arc<WorldStream>) {
     let permits = Arc::new(Semaphore::new(8));
     // Keep accepted tasks owned by this listener so stop/expiry aborts them.
     let mut tasks = tokio::task::JoinSet::new();
@@ -174,14 +232,15 @@ async fn serve(listener: TcpListener, tls: TlsAcceptor, bundle: Arc<Vec<u8>>, ad
         let tls = tls.clone();
         let bundle = Arc::clone(&bundle);
         let pairing = Arc::clone(&pairing);
+        let world = Arc::clone(&world);
         tasks.spawn(async move {
             let _permit = permit;
-            let _ = timeout(REQUEST_TIMEOUT, serve_one(socket, tls, bundle, address, pairing)).await;
+            let _ = timeout(REQUEST_TIMEOUT, serve_one(socket, tls, bundle, address, pairing, world)).await;
         });
     }
 }
 
-async fn serve_one(socket: TcpStream, tls: TlsAcceptor, bundle: Arc<Vec<u8>>, address: SocketAddr, pairing: Arc<Mutex<Pairing>>) -> std::io::Result<()> {
+async fn serve_one(socket: TcpStream, tls: TlsAcceptor, bundle: Arc<Vec<u8>>, address: SocketAddr, pairing: Arc<Mutex<Pairing>>, world: Arc<WorldStream>) -> std::io::Result<()> {
     let mut stream = tls.accept(socket).await?;
     let mut data = Vec::new();
     let mut buffer = [0u8; 1024];
@@ -220,7 +279,38 @@ async fn serve_one(socket: TcpStream, tls: TlsAcceptor, bundle: Arc<Vec<u8>>, ad
                     respond(&mut stream, "401 Unauthorized", "text/plain", b"Session invalid or expired.").await
                 }
             }
-            (Some(Route::Pair | Route::Session), _) => respond(&mut stream, "401 Unauthorized", "text/plain", b"Authorization required.").await,
+            (Some(Route::World(since)), Some(token)) => {
+                // Register before reading the latest frame, avoiding a lost
+                // wake between the snapshot check and the long poll.
+                let started = Instant::now();
+                loop {
+                    if !session_authorized(&pairing, token) {
+                        return respond(&mut stream, "401 Unauthorized", "text/plain", b"Session invalid or expired.").await;
+                    }
+                    let notified = world.updated.notified();
+                    tokio::pin!(notified);
+                    notified.as_mut().enable();
+                    let frame = world.latest.lock()
+                        .map_err(|_| std::io::Error::other("World unavailable"))?
+                        .as_ref().filter(|frame| frame.seq > since).cloned();
+                    if let Some(frame) = frame {
+                        if !session_authorized(&pairing, token) {
+                            return respond(&mut stream, "401 Unauthorized", "text/plain", b"Session invalid or expired.").await;
+                        }
+                        let outcome = respond(&mut stream, "200 OK", "application/json", frame.body.as_slice()).await;
+                        if outcome.is_ok() { world.frames_served.fetch_add(1, Ordering::Relaxed); }
+                        return outcome;
+                    }
+                    let remaining = Duration::from_secs(4).saturating_sub(started.elapsed());
+                    if remaining.is_zero() || timeout(remaining, &mut notified).await.is_err() {
+                        if !session_authorized(&pairing, token) {
+                            return respond(&mut stream, "401 Unauthorized", "text/plain", b"Session invalid or expired.").await;
+                        }
+                        return respond(&mut stream, "204 No Content", "text/plain", b"").await;
+                    }
+                }
+            }
+            (Some(Route::Pair | Route::Session | Route::World(_)), _) => respond(&mut stream, "401 Unauthorized", "text/plain", b"Authorization required.").await,
             _ => respond(&mut stream, "404 Not Found", "text/plain", b"Not found.").await,
         },
         _ => respond(&mut stream, "400 Bad Request", "text/plain", b"Invalid request.").await,
@@ -260,6 +350,13 @@ mod tests {
         assert_eq!(route("GET", "/helmet/session"), Some(Route::Session));
         assert_eq!(route("GET", "/helmet/pair"), None);
         assert_eq!(route("POST", "/helmet/session"), None);
+        assert_eq!(route("GET", "/helmet/world?since=0"), Some(Route::World(0)));
+        assert_eq!(route("GET", "/helmet/world?since=42"), Some(Route::World(42)));
+        for path in ["/helmet/world", "/helmet/world?since=-1", "/helmet/world?since=1&token=x",
+            "/helmet/world?since=9007199254740992", "/helmet/world?since="] {
+            assert_eq!(route("GET", path), None);
+        }
+        assert_eq!(route("POST", "/helmet/world?since=0"), None);
     }
     #[test]
     fn invitation_is_single_use_and_session_is_separate_and_expires() {

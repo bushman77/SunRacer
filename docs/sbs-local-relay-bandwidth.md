@@ -319,3 +319,18 @@ gameplay authority or world telemetry on 4460 yet. Legacy 4443/4455 behavior
 remains unchanged. Phone refresh requires a fresh QR. Test valid enrollment,
 replay rejection and panel-close revocation before adding the renderer and
 world stream. Local session pairing is not server-side headset enrollment.
+
+
+## Stage 4: authenticated visual-world diagnostic on 4460
+
+The existing native desktop publisher now also supplies the dedicated
+gateway with its Rust-sanitized visual projection. Only an authenticated
+local session can GET /helmet/world?since=N. The gateway retains one
+bounded snapshot, uses a separate sequence counter and wakes waiting
+requests on publication. Idle polls return 204 after four seconds.
+No additional Phoenix connection or pilot credentials are introduced.
+The diagnostic shows frame count, map identity, tick and entity count.
+It still expires after ten minutes and stops when the panel closes.
+This is not yet SBS rendering or a replacement for the legacy viewer.
+Verify phone certificate trust before transmitting live world data;
+a browser secure-context flag alone does not prove certificate trust.
