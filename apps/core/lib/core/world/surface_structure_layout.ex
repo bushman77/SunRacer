@@ -40,6 +40,7 @@ defmodule Core.World.SurfaceStructureLayout do
             :roof,
             building.facility_id
           )
+
         walls ++ [roof]
       end)
 
