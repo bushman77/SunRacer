@@ -72,3 +72,7 @@ Owner saw initial buildings but reported inadequate height and apparent pass-thr
 ## Exterior detailing — 2026-12-04
 
 Owner reports the revised structures look good in SBS. The first exterior pass distinguishes the terminal, restricted depot and inspection office using their canonical facility IDs, practical colored cladding, wall seams, opaque glazing-style panels and pad-facing signs derived from existing commissioned wall boxes. Collision and doorway geometry remain unchanged. No real window apertures, ground props, furnishings or Elias Mercer spawn yet. Chapter 3 remains gated by the implementation and playtest of Following the Money. Native and phone rebuild required for the new public facility identity field; verification pending.
+
+## Site approaches — 2026-12-04
+
+First ground treatment connects actual public terminal/office wall gaps to the existing pad edge (X ±42), using low-profile paving and colored guide markings. The closed freight depot receives only a restricted marked apron, not a new entry. All details derive from commissioned facility geometry and remain within the graded terrain. No collision, route permissions, transport changes or quest activation. Solid furniture, genuine openings, NPCs and interior layout are later milestones. Owner reports prior automated tests passed; new local verification pending.
