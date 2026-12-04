@@ -40,16 +40,35 @@ fn route(method: &str, path: &str) -> Option<Route> {
 
 fn bundled_renderer(app: &AppHandle) -> Result<Vec<u8>, String> {
     let resolver = app.asset_resolver();
-    // AssetResolver::get can fall back to index.html for a missing key.
-    // Require an exact embedded key before reading; never serve that fallback.
-    if !resolver.iter().any(|(key, _)| key.trim_start_matches('/') == BUNDLE) {
-        return Err("Packaged headset bundle missing. Rebuild native assets.".into());
+    // The Tauri CLI may serve frontendDist from its dev server rather than
+    // embed it. In debug builds, read ONLY the fixed staged bundle in that
+    // case. Never accept an IPC/request-supplied filesystem path.
+    let bytes = if let Some(key) = resolver.iter().find_map(|(key, _)| {
+        (key.trim_start_matches('/') == BUNDLE).then(|| key.to_string())
+    }) {
+        resolver.get(key).ok_or("Cannot load packaged headset bundle.")?.bytes
+    } else {
+        #[cfg(debug_assertions)]
+        {
+            let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../dist/ui").join(BUNDLE);
+            std::fs::read(path).map_err(|error| format!(
+                "Staged headset bundle missing: {error}. Run npm run dev from clients/tauri."
+            ))?
+        }
+        #[cfg(not(debug_assertions))]
+        {
+            return Err("Packaged headset bundle missing. Rebuild native assets.".into());
+        }
+    };
+    if bytes.is_empty() {
+        return Err("Headset bundle is empty.".into());
     }
-    let asset = resolver.get(BUNDLE.to_owned()).ok_or("Cannot load packaged headset bundle.")?;
-    if asset.bytes.is_empty() {
-        return Err("Packaged headset bundle is empty.".into());
+    // No index.html fallback or arbitrary file serving.
+    if bytes.iter().copied().find(|byte| !byte.is_ascii_whitespace()) == Some(b'<') {
+        return Err("Headset bundle resolved to HTML instead of JavaScript.".into());
     }
-    Ok(asset.bytes)
+    Ok(bytes)
 }
 
 #[tauri::command]

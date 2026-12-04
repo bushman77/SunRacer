@@ -20,7 +20,7 @@ test("gateway has local-only permissions, strict HTTPS routes and an exact asset
   assert.ok(cap.permissions.includes("allow-stop-helmet-gateway"))
   assert.match(gateway, /gateway_tls\(&app\)/)
   assert.match(gateway, /parse_request\(s, address\)/)
-  assert.match(gateway, /resolver\.iter\(\)\.any/)
+  assert.match(gateway, /resolver\.iter\(\)\.find_map/)
   assert.match(gateway, /connect-src 'none'/)
   assert.match(gateway, /timeout\(LIFETIME, serve/)
   assert.match(control, /invoke\("start_helmet_gateway", \{address\}\)/)
@@ -47,4 +47,13 @@ test("native diagnostic is independently available with local or remote Phoenix"
   const legacy = read("../src-tauri/src/sbs_relay_probe.rs")
   assert.match(legacy, /SocketAddr::from\(\(ip, 4455\)\)/)
   assert.match(legacy, /strip_suffix\(":4443"\)/)
+})
+
+test("dev gateway reads only the fixed staged JS when embedded assets are unavailable", () => {
+  assert.match(gateway, /#\[cfg\(debug_assertions\)\]/)
+  assert.match(gateway, /env!\("CARGO_MANIFEST_DIR"\)/)
+  assert.match(gateway, /\.join\("\.\.\/dist\/ui"\)\.join\(BUNDLE\)/)
+  assert.match(gateway, /#\[cfg\(not\(debug_assertions\)\)\]/)
+  assert.match(gateway, /Headset bundle resolved to HTML instead of JavaScript/)
+  assert.match(gateway, /const BUNDLE: &str = "helmet_gateway\.js"/)
 })
