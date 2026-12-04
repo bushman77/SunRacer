@@ -19,6 +19,9 @@ const preview = document.querySelector("#preview-local")
 const probe = document.querySelector("#probe-native-server")
 const probeResult = document.querySelector("#probe-result")
 const storageKey = "sbs-space-server-origin"
+const connection = document.querySelector("#selected-server")
+const saveServer = document.querySelector("#save-server")
+const publicServer = document.querySelector("#use-public")
 
 try {
   input.value = initialServerOrigin(localStorage.getItem(storageKey))
@@ -26,28 +29,37 @@ try {
   input.value = DEFAULT_SERVER_URL
 }
 
-local.addEventListener("click", () => {
-  input.value = LOCAL_SERVER_URL
+function selectServer(value) {
   error.hidden = true
-  input.focus()
-})
+  const origin = serverOrigin(value)
+  localStorage.setItem(storageKey, origin)
+  sessionStorage.setItem("sunracer-native-server", origin)
+  input.value = origin
+  connection.textContent = origin
+  return origin
+}
+function saveSelection(value) {
+  try { selectServer(value) }
+  catch (cause) {
+    error.textContent = cause.message || "Unable to save the server address."
+    error.hidden = false
+  }
+}
+connection.textContent = input.value
+local.addEventListener("click", () => saveSelection(LOCAL_SERVER_URL))
+publicServer.addEventListener("click", () => saveSelection(DEFAULT_SERVER_URL))
+saveServer.addEventListener("click", () => saveSelection(input.value))
+input.addEventListener("change", () => saveSelection(input.value))
 
-function navigateTo(destinationFor) {
+async function navigateTo(destinationFor) {
   error.hidden = true
   try {
-    const origin = serverOrigin(input.value)
-    const destination = destinationFor(origin)
-    try {
-      localStorage.setItem(storageKey, origin)
-    } catch {
-      // Private webview storage should not prevent a connection.
-    }
-    // Navigate the top-level webview, not an iframe: Phoenix cookies,
-    // CSRF protection, LiveView and /socket keep their same-origin model.
-    // The remote web page has no native Tauri capabilities.
-    window.location.assign(destination)
+    const destination = destinationFor(selectServer(input.value))
+    const invoke = window.__TAURI__?.core?.invoke
+    if (!invoke) throw Error("Open this page from the installed desktop client.")
+    await invoke("open_account_page", {destination})
   } catch (cause) {
-    error.textContent = cause.message || "Unable to use that server address."
+    error.textContent = cause?.message || String(cause)
     error.hidden = false
   }
 }
@@ -58,9 +70,7 @@ form.addEventListener("submit", event => {
   event.preventDefault()
   error.hidden = true
   try {
-    const origin = serverOrigin(input.value)
-    sessionStorage.setItem("sunracer-native-server", origin)
-    localStorage.setItem(storageKey, origin)
+    selectServer(input.value)
     window.location.assign("./game.html")
   } catch (cause) {
     error.textContent = cause.message || "Unable to select that game server."

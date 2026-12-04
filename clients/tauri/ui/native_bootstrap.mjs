@@ -33,7 +33,15 @@ server.textContent = origin
 vault = rememberedLogin(origin)
 // Recovery stays on the selected server's CSRF-protected hosted form.
 // The remote page does not receive the native Tauri command capability.
-document.querySelector("#native-password-reset").href = passwordResetUrl(origin)
+const resetLink = document.querySelector("#native-password-reset")
+resetLink.addEventListener("click", async event => {
+  event.preventDefault()
+  try {
+    const invoke = window.__TAURI__?.core?.invoke
+    if (!invoke) throw Error("The installed client is required.")
+    await invoke("open_account_page", {destination: passwordResetUrl(origin)})
+  } catch (cause) { showError(nativeErrorMessage(cause)) }
+})
 
 async function postJson(route, payload, bearer = null) {
   const response = await nativePostJson(origin, route, payload, bearer)

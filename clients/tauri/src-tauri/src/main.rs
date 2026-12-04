@@ -34,6 +34,7 @@ fn main() {
             network::get_network_settings,
             network::save_network_settings,
             network::restart_client,
+            network::open_account_page,
             native_loopback::native_loopback_post,
             remembered_login::remembered_credential,
             helmet_gateway::start_helmet_gateway,
@@ -53,7 +54,8 @@ fn main() {
             // configuration, with an optional native SOCKS5 tunnel override.
             // Never expose this control to the remote page or enable it by default.
             let window_config = &app.config().app.windows[0];
-            let mut window = tauri::WebviewWindowBuilder::from_config(app.handle(), window_config)?;
+            let mut window = tauri::WebviewWindowBuilder::from_config(app.handle(), window_config)?
+                .on_navigation(network::bundled_url);
 
             if let Some(proxy_url) = network::startup_proxy(app.handle()) {
                 window = window.proxy_url(proxy_url.parse()?);

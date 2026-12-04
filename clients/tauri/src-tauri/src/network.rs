@@ -2,7 +2,7 @@
 //! the Tauri capability for these commands. No SSH credentials are stored.
 use serde::{Deserialize, Serialize};
 use std::{fs, path::PathBuf};
-use tauri::{AppHandle, Manager, WebviewWindow};
+use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct NetworkSettings {
@@ -24,7 +24,7 @@ impl Default for NetworkSettings {
 #[derive(Serialize)]
 pub struct NetworkView {
     pub saved: NetworkSettings,
-    pub forced_ssh_tunnel: bool,
+    pub warning: Option<String>,
 }
 
 fn settings_path(app: &AppHandle) -> Result<PathBuf, String> {
@@ -104,10 +104,7 @@ pub(crate) fn require_local(window: &WebviewWindow) -> Result<(), String> {
 }
 
 pub fn startup_proxy(app: &AppHandle) -> Option<String> {
-    // Keep the pre-existing launch flag working exactly as before.
-    if std::env::var("SUNRACER_USE_SOCKS_TUNNEL").as_deref() == Ok("1") {
-        return Some("socks5://127.0.0.1:1080".into());
-    }
+    // Saved launcher preferences are the sole proxy authority.
     match load(app) {
         Ok(settings) if settings.mode == "socks5" => {
             Some(format!("socks5://{}:{}", settings.host, settings.port))
@@ -126,10 +123,12 @@ pub fn get_network_settings(
     window: WebviewWindow,
 ) -> Result<NetworkView, String> {
     require_local(&window)?;
-    Ok(NetworkView {
-        saved: load(&app)?,
-        forced_ssh_tunnel: std::env::var("SUNRACER_USE_SOCKS_TUNNEL").as_deref()
-            == Ok("1"),
+    Ok(match load(&app) {
+        Ok(saved) => NetworkView { saved, warning: None },
+        Err(error) => NetworkView {
+            saved: NetworkSettings::default(),
+            warning: Some(format!("Invalid saved preferences: {error}. Choose and save new settings.")),
+        },
     })
 }
 
@@ -149,6 +148,52 @@ pub fn restart_client(app: AppHandle, window: WebviewWindow) -> Result<(), Strin
     app.restart();
 }
 
+// Never replace the bundled launcher with a remote network page.
+pub(crate) fn bundled_url(url: &Url) -> bool {
+    (url.scheme() == "tauri" && url.host_str() == Some("localhost")) ||
+        (matches!(url.scheme(), "http" | "https") &&
+            url.host_str() == Some("tauri.localhost") && url.port().is_none())
+}
+
+fn account_destination(raw: &str) -> Result<Url, String> {
+    let url = Url::parse(raw).map_err(|_| "Invalid account page address.")?;
+    let local = matches!(url.host_str(), Some("127.0.0.1" | "localhost" | "[::1]"));
+    let network = match url.scheme() {
+        "https" => matches!(url.port_or_known_default(), Some(443 | 4000)),
+        "http" => local && url.port() == Some(4000),
+        _ => false,
+    };
+    if !network || bundled_url(&url) || url.host_str().is_none() ||
+        !url.username().is_empty() || url.password().is_some() ||
+        url.query().is_some() || url.fragment().is_some() ||
+        !matches!(url.path(), "/" | "/register" | "/forgot-password") {
+        return Err("Unsupported account page address.".into());
+    }
+    Ok(url)
+}
+
+// No native IPC capability is granted to the account window. Async IPC
+// avoids synchronous WebView2 window creation deadlocks.
+#[tauri::command]
+pub async fn open_account_page(app: AppHandle, window: WebviewWindow, destination: String) -> Result<(), String> {
+    require_local(&window)?;
+    let url = account_destination(&destination)?;
+    if let Some(existing) = app.get_webview_window("account") {
+        existing.set_focus().map_err(|e| e.to_string())?;
+        return Err("Close the existing website window before opening another page.".into());
+    }
+    let origin = url.origin();
+    let mut builder = WebviewWindowBuilder::new(&app, "account", WebviewUrl::External(url))
+        .title("SpaceNova — Account / Website")
+        .inner_size(1050.0, 760.0)
+        .on_navigation(move |next| next.origin() == origin && !bundled_url(next));
+    if let Some(proxy) = startup_proxy(&app) {
+        builder = builder.proxy_url(proxy.parse().map_err(|_| "Invalid proxy address.")?);
+    }
+    builder.build().map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -160,6 +205,20 @@ mod tests {
         assert!(require_main_window_label("remote").is_err());
         assert!(require_main_window_label("popup").is_err());
         assert!(require_main_window_label("").is_err());
+    }
+
+    #[test]
+    fn bundled_and_account_origins_stay_separate() {
+        assert!(bundled_url(&Url::parse("tauri://localhost/index.html").unwrap()));
+        assert!(bundled_url(&Url::parse("http://tauri.localhost/game.html").unwrap()));
+        assert!(!bundled_url(&Url::parse("https://sunracer.ddns.net/register").unwrap()));
+        assert!(account_destination("https://sunracer.ddns.net/register").is_ok());
+        assert!(account_destination("http://127.0.0.1:4000/forgot-password").is_ok());
+        for invalid in ["tauri://localhost/index.html", "http://tauri.localhost/",
+            "https://tauri.localhost/", "https://sunracer.ddns.net/play",
+            "http://example.com/register", "https://user:secret@example.com/register"] {
+            assert!(account_destination(invalid).is_err(), "{invalid}");
+        }
     }
 
     #[test]

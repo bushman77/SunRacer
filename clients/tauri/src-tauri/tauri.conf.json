@@ -37,6 +37,7 @@
             "allow-get-network-settings",
             "allow-save-network-settings",
             "allow-restart-client",
+            "allow-open-account-page",
             "allow-native-loopback-post",
             "allow-remembered-credential",
             "allow-start-helmet-gateway",

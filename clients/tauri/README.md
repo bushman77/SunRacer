@@ -252,37 +252,19 @@ not local asset bundling or an offline mode. See `docs/sunracer-ui.md`.
 
 The public release version now comes exclusively from the umbrella root `mix.exs`. For future versions, use `./scripts/sunracer version X.Y.Z` rather than editing Tauri, npm or Cargo version fields manually. The unified release workflow derives those mandatory internal version fields in its build workspaces, publishes version-free public asset names, and includes the Linux dedicated server alongside the signed desktop installers. See `docs/sunracer-release.md`. The original `./scripts/sunracer publish` command remains as an alias for `release`.
 
-## Installed production client through an SSH tunnel (Fortinet-filtered networks)
+## Installed production client through an SSH tunnel
 
-The **installed** Linux client has an explicit native WebKitGTK SOCKS5 mode
-that is disabled by default. It is only activated when the process is launched
-with `SUNRACER_USE_SOCKS_TUNNEL=1`; the native webview uses
-`socks5://127.0.0.1:1080`. This does not grant permissions to remote web
-pages, bypass TLS certificate verification or change the server URL.
+The bundled launcher is the authority for the client proxy. Choose
+Network settings → Manual SOCKS5 proxy, set host and port (for example
+127.0.0.1:1080), then Save and restart client. Select System network settings
+to remove the manual proxy. No environment-variable launch override exists.
 
-If the local network performs HTTPS interception and substitutes an untrusted
-Fortinet certificate, use the repository's integrated production test runner:
-
-```sh
-cd ~/SunRacer
-./scripts/sunracer-tunnel
-```
-
-The script uses an existing validated local SOCKS5 tunnel or creates one
-with SSH to the configured EC2 host, validates the remote Let's Encrypt
-certificate with curl, runs the **installed** `sunracer-client` executable
-with the native SOCKS5 opt-in, and closes only the SSH process it created.
-It does not alter GNOME's desktop-wide proxy settings. A normal Applications
-menu launch still uses the default network and requires a trusted certificate.
-
-To use the native proxy with your own already-running tunnel, run:
-
-```sh
-SUNRACER_USE_SOCKS_TUNNEL=1 sunracer-client
-```
-
-Do not pass `--insecure` or trust arbitrary TLS certificates. This feature
-requires reinstalling a client build that includes the native proxy option.
+A SOCKS5 proxy must already be running; the game does not create SSH tunnels.
+The optional developer helper `./scripts/sunracer-tunnel` verifies or starts
+the configured tunnel, independently of the game process. Keep its terminal
+open if it created a tunnel. Launch the client normally from Applications.
+Use System networking for direct local development where appropriate.
+TLS certificate validation remains enabled.
 
 ## Native asset staging and local render check (migration milestone 1)
 
@@ -324,10 +306,12 @@ client to apply the choice to its WebKitGTK/WebView2 webview.
 This does **not** create an SSH tunnel, modify GNOME settings, store SSH keys,
 or disable TLS validation. Keep the existing `tunnel()` function or
 `scripts/sunracer-tunnel` running when selecting localhost port 1080.
-The original `SUNRACER_USE_SOCKS_TUNNEL=1` launch override is preserved and
-takes precedence over the saved profile until the app is started without it.
+The saved profile is authoritative. Invalid saved preferences fall back to
+system networking and can be repaired from the launcher. Account creation,
+password recovery and the website open in an isolated same-origin window
+without native IPC permissions, leaving the bundled launcher available.
 
-Only locally bundled launcher pages can call the three Tauri commands.
+Only locally bundled main-window pages can call native networking commands.
 Permission generation explicitly enumerates them in `build.rs` and the
 local-only capability excludes remote origins; Rust independently rejects
 commands from nonlocal webview URLs. The Phoenix /play page cannot manage

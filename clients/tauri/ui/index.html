@@ -14,7 +14,7 @@
   <body>
     <div class="launcher-stage nova-title-screen">
       <div class="launcher-settings">
-        <button type="button" id="networking-open" class="networking-open" aria-label="Settings" title="Settings" aria-expanded="false" aria-controls="networking-panel">
+        <button type="button" id="networking-open" class="networking-open" aria-label="Connection settings" title="Connection settings" aria-expanded="false" aria-controls="networking-panel">
           <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
         </button>
         <section id="networking-panel" class="networking-panel" hidden aria-label="Settings">
@@ -33,7 +33,7 @@
             <label for="proxy-port">Proxy port</label>
             <input id="proxy-port" type="number" value="1080" min="1" max="65535" required>
           </div>
-          <p id="networking-override" class="networking-note" hidden>The SUNRACER_USE_SOCKS_TUNNEL=1 launch option currently forces 127.0.0.1:1080. Restart without that option to apply your saved preference.</p>
+          <p class="networking-note">Your saved selection is used for every launch. System networking removes the manual proxy.</p>
           <p id="networking-status" role="status" class="networking-note"></p>
           <button class="primary" type="submit" disabled>Save and restart client</button>
         </form>
@@ -46,7 +46,9 @@
               <label for="server-url">Game server address</label>
               <input id="server-url" form="connect-form" type="url" inputmode="url" autocomplete="url" spellcheck="false" placeholder="https://sunracer.ddns.net" required>
               <p class="hint">Public: <code>https://sunracer.ddns.net</code><br>Local: <code>http://127.0.0.1:4000</code></p>
+              <button type="button" id="use-public" class="text-button">Use production server</button>
               <button type="button" id="use-local" class="text-button">Use local server / port 4000</button>
+              <button type="button" id="save-server" class="primary">Save server</button>
               <button type="button" id="probe-native-server" class="text-button">Test server connection (no login)</button>
               <p id="probe-result" role="status" aria-live="polite" class="hint" hidden></p>
             </div>
@@ -67,6 +69,7 @@
           <h1 id="nova-title" class="nova-wordmark">Space<span>Nova</span></h1>
           <p class="nova-tagline">Space exploration <span>·</span> Trade <span>·</span> Combat <span>·</span> Adventure</p>
         </header>
+        <p class="connection-summary">Selected server: <span id="selected-server"></span></p>
         <form id="connect-form" class="nova-menu" aria-label="SpaceNova main menu" novalidate>
           <button type="submit" class="nova-button nova-button-primary">
             <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m8 5 12 7-12 7Z"/></svg>

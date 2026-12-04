@@ -6,6 +6,7 @@ fn main() {
                 "get_network_settings",
                 "save_network_settings",
                 "restart_client",
+                "open_account_page",
                 "native_loopback_post",
                 "remembered_credential",
                 "start_helmet_gateway",

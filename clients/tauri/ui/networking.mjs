@@ -10,8 +10,7 @@ export function bindNetworkSettings(root = document, nativeInvoke = () => window
   const port = root.querySelector("#proxy-port")
   const fields = root.querySelector("#proxy-fields")
   const status = root.querySelector("#networking-status")
-  const override = root.querySelector("#networking-override")
-  if (![panel, open, details, form, mode, host, port, fields, status, override].every(Boolean)) return
+  if (![panel, open, details, form, mode, host, port, fields, status].every(Boolean)) return
   const submit = form.querySelector('[type="submit"]')
   let ready = false
   let busy = false
@@ -49,10 +48,9 @@ export function bindNetworkSettings(root = document, nativeInvoke = () => window
       mode.value = settings.saved.mode
       host.value = settings.saved.host
       port.value = String(settings.saved.port)
-      override.hidden = !settings.forced_ssh_tunnel
       updateFields()
       ready = true
-      message("Settings are stored on this computer and applied at startup.")
+      message(settings.warning || "Your saved settings apply to every client launch.", Boolean(settings.warning))
     } catch (cause) {
       if (request === generation) message(String(cause), true)
     } finally {

@@ -49,3 +49,5 @@ button:focus-visible,input:focus-visible,select:focus-visible {outline:2px solid
 .networking-note {font-size:12px;line-height:1.5;color:#b6ceda;overflow-wrap:anywhere}
 .networking-note[data-error="true"] {color:#ffb3ad}
 #networking-override {color:#ffdf9d}
+
+.connection-summary {font-size:.78rem;color:#b9efff;text-align:center;overflow-wrap:anywhere}
