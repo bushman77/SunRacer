@@ -225,7 +225,47 @@ fn visual_context(view: Option<&serde_json::Value>) -> serde_json::Value {
     let combat = self_id.is_some() &&
         view.and_then(|v| v.get("mode")).and_then(serde_json::Value::as_str) == Some("combat");
     let navigation = visual_navigation(view.and_then(|v| v.get("navigation")));
-    serde_json::json!({"self_id":self_id,"mode":if combat {"combat"} else {"standby"},"navigation":navigation})
+    let effects = visual_combat_effects(if combat { view.and_then(|v| v.get("combat_effects")) } else { None });
+    serde_json::json!({"self_id":self_id,"mode":if combat {"combat"} else {"standby"},"navigation":navigation,"combat_effects":effects})
+}
+
+// Visual-only laser data: bounded arrays, numeric coordinates and durations.
+// No raw combat events, damage claims, dialogue, or control commands.
+fn visual_combat_effects(input: Option<&serde_json::Value>) -> serde_json::Value {
+    use serde_json::{json, Value};
+    fn id(v: &Value) -> Option<u64> {
+        v.as_u64().filter(|n| *n > 0 && *n <= 9_007_199_254_740_991)
+    }
+    fn positive(v: &Value, max: f64) -> Option<f64> {
+        v.as_f64().filter(|n| n.is_finite() && *n > 0.0 && *n <= max)
+    }
+    fn point(v: &Value) -> Option<Value> {
+        let n = |k: &str| v.get(k)?.as_f64().filter(|n| n.is_finite() && n.abs() <= 1e12);
+        Some(json!({"x":n("x")?,"y":n("y")?,"z":n("z")?}))
+    }
+    fn beam(v: &Value) -> Option<Value> {
+        let shooter = v.get("shooter_id")?.as_str()
+            .filter(|s| !s.is_empty() && s.len() <= 96)?;
+        let duration = positive(v.get("duration_ms")?, 550.0)?;
+        let remaining = positive(v.get("remaining_ms")?, duration)?;
+        let side = v.get("side").and_then(Value::as_str)
+            .filter(|s| matches!(*s, "left" | "right"));
+        Some(json!({"id":id(v.get("id")?)?,"shooter_id":shooter,
+            "from":point(v.get("from")?)?,"to":point(v.get("to")?)?,
+            "side":side,"hit":v.get("hit")?.as_bool()?,
+            "hostile":v.get("hostile")?.as_bool()?,
+            "duration_ms":duration,"remaining_ms":remaining}))
+    }
+    fn feedback(v: &Value) -> Option<Value> {
+        Some(json!({"id":id(v.get("id")?)?,"hit":v.get("hit")?.as_bool()?,
+            "remaining_ms":positive(v.get("remaining_ms")?, 1600.0)?}))
+    }
+    let Some(v) = input else { return Value::Null };
+    let Some(map_id) = v.get("map_id").and_then(Value::as_str)
+        .filter(|s| !s.is_empty() && s.len() <= 96) else { return Value::Null };
+    let beams: Vec<Value> = v.get("beams").and_then(Value::as_array)
+        .map(|rows| rows.iter().take(32).filter_map(beam).collect()).unwrap_or_default();
+    json!({"map_id":map_id,"beams":beams,"feedback":v.get("feedback").and_then(feedback)})
 }
 
 // Second allowlist at the native boundary. Never relay raw navigation,
@@ -435,6 +475,32 @@ mod tests {
             assert_eq!(route("GET", path), None);
         }
         assert_eq!(route("POST", "/helmet/world?since=0"), None);
+    }
+    #[test]
+    fn gateway_combat_projection_bounds_and_strips_nonvisual_fields() {
+        use serde_json::json;
+        let beam = json!({"id":1,"shooter_id":"12","side":"left","hit":true,"hostile":false,
+            "from":{"x":1,"y":2,"z":3,"secret":"no"},"to":{"x":4,"y":5,"z":6},
+            "duration_ms":550,"remaining_ms":400,"damage":900,"secret":"no"});
+        let mut invalid = beam.clone();
+        invalid["remaining_ms"] = json!(551);
+        let mut bad_point = beam.clone();
+        bad_point["to"]["x"] = json!(1e13);
+        let input = json!({"self_id":"12","mode":"combat","combat_effects":{
+            "map_id":"sol:free_earth","beams":[beam,invalid,bad_point],
+            "feedback":{"id":2,"hit":true,"remaining_ms":1500,"secret":"no"},
+            "secret":"no"}});
+        let result = visual_context(Some(&input));
+        let effects = &result["combat_effects"];
+        assert_eq!(effects["beams"].as_array().unwrap().len(), 1);
+        assert_eq!(effects["beams"][0]["hit"], true);
+        assert_eq!(effects["beams"][0]["side"], "left");
+        assert_eq!(effects["feedback"]["hit"], true);
+        assert!(!effects.to_string().contains("secret"));
+        assert!(!effects.to_string().contains("damage"));
+        let mut standby = input;
+        standby["mode"] = json!("standby");
+        assert!(visual_context(Some(&standby))["combat_effects"].is_null());
     }
     #[test]
     fn visual_navigation_keeps_real_earth_orbital_preview() {

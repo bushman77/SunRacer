@@ -2,6 +2,7 @@ import {HelmetClient} from "./helmet_client.mjs"
 import {gatewayPresentation} from "./local_gateway_presentation.mjs"
 import {localVisualPose} from "./local_visual_pose.mjs"
 import {projectGatewayNavigation} from "./helmet_planetary_navigation.mjs"
+import {GatewayCombatReceiver} from "./gateway_combat_effects.mjs"
 
 // Reuse the existing presentation, never its Phoenix connection.
 export class LocalGatewayHelmet extends HelmetClient {
@@ -9,6 +10,7 @@ export class LocalGatewayHelmet extends HelmetClient {
     super(root)
     this.credential = null
     this.gatewayDiagnostics = true
+    this.gatewayCombat = new GatewayCombatReceiver()
     this.lastFrameReceivedAt = -Infinity
     this.watchdog = null
     this.sessionEnded = false
@@ -44,6 +46,9 @@ export class LocalGatewayHelmet extends HelmetClient {
     this.lastFrameReceivedAt = performance.now()
     const {kind, self} = gatewayPresentation(map, view)
     if (kind !== "flight" && kind !== "station") {
+      this.gatewayCombat.clear()
+      this.beams = []
+      this.lastLaserFeedback = null
       if (this.mode === "combat") this.setMode("standby")
       this.message(kind === "standby" ? "Waiting for desktop cockpit mode." :
         kind === "waiting_station" ? "Waiting for station avatar telemetry." :
@@ -54,12 +59,19 @@ export class LocalGatewayHelmet extends HelmetClient {
     const snap = this.mode !== "combat" || this.selfId !== self ||
       this.mapId !== map.map_id || this.docked !== (kind === "station")
     this.selfId = self
-    if (snap) this.entities.clear()
+    if (snap) {
+      this.entities.clear()
+      this.gatewayCombat.clear()
+    }
     this.mode = "combat"
     this.localRelayActive = true
     // Replace on every frame: departures and absent metadata clear old scenery.
     this.navComputer.solarNavigation = projectGatewayNavigation(view?.navigation)
     this.applyWorld(map, {snap})
+    const effects = this.gatewayCombat.apply(kind === "flight" ? view?.combat_effects : null,
+      map.map_id, performance.now())
+    this.beams = effects.beams
+    this.lastLaserFeedback = effects.feedback
     this.localVisualPose = kind === "flight" ? localVisualPose(map, self, performance.now()) : null
     if (this.immersiveReady && !this.running) this.startRendering()
     return kind

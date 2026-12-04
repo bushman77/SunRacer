@@ -51,6 +51,7 @@ import {smoothOrientation, orientationTelemetry} from "./orientation_interpolati
 import {SpaceLaserTrigger} from "./space_laser_trigger.mjs"
 import {applyLaserBurstDamage, visualLaserRays} from "./laser_burst.mjs"
 import {laserFeedback, LASER_FEEDBACK_MS} from "./laser_feedback.mjs"
+import {GatewayCombatPublisher} from "./gateway_combat_effects.mjs"
 import {instantLaserPreview,takePreviewForConfirmedShot,
   LOCAL_LASER_MATCH_MS,REMOTE_LASER_DISPLAY_MS} from "./instant_laser_preview.mjs"
 import {nextFlightMode, validFlightMode} from "./display_modes.mjs"
@@ -159,6 +160,7 @@ class SpaceClient {
     this.worldStream = null
     this.worldResyncInFlight = false
     this.beams = []
+    this.gatewayCombat = new GatewayCombatPublisher()
     this.pendingLocalLaserPreviews = []
     this.manualShotSequence = 0
     this.lastLaserFeedback = null
@@ -179,6 +181,7 @@ class SpaceClient {
         ? window.__TAURI__?.core?.invoke : null,
       gatewayView: () => ({self_id: this.selfId,
         navigation: projectGatewayNavigation(this.navComputer?.solarNavigation),
+        combat_effects: this.gatewayCombat.snapshot(this.mapId, performance.now()),
         mode: this.channel?.state === "joined" && this.selfId && this.navComputer?.isOpen === false ? "combat" : "standby"}),
     })
     this.docked = false
@@ -1118,6 +1121,7 @@ class SpaceClient {
     this.worldStream = null
     this.worldResyncInFlight = false
     this.beams = []
+    this.gatewayCombat.clear()
     this.pendingLocalLaserPreviews = []
     this.setSolarEncounter(null)
     this.applyPlanetaryWarning(null, {announce: false})
@@ -1134,6 +1138,7 @@ class SpaceClient {
     // Join replies are not delivered to channel.on listeners.
     this.bandwidth.record("in", "world", "join_ack", response)
     this.mapId = response.map.map_id
+    this.gatewayCombat.clear()
     this.clientLedCamera.reset()
     this.ownShipCameraReconciler.reset()
     this.worldStream = response.stream === "delta_v1"
@@ -1921,6 +1926,9 @@ class SpaceClient {
       this.beams.push(...preview.map(ray => ({
         ...ray,shooterId:this.selfId,hostile:false,
       })))
+      this.gatewayCombat.add(preview, this.selfId, false, startedAt,
+        preview[0].expiresAt - startedAt, true)
+      this.publishGatewayCombatEffects()
     }
 
     // The client supplies the aim seen at the instant of fire, not a target
@@ -1944,6 +1952,8 @@ class SpaceClient {
           this.pendingLocalLaserPreviews.filter(p => p.at !== startedAt)
         this.beams = this.beams.filter(
           beam => !(beam.preview && beam.startedAt === startedAt))
+        this.gatewayCombat.removePreview(startedAt)
+        this.publishGatewayCombatEffects()
         this.setCombatMessage(this.attackError(response.reason))
         done(false, response.reason)
       })
@@ -1952,6 +1962,8 @@ class SpaceClient {
           this.pendingLocalLaserPreviews.filter(p => p.at !== startedAt)
         this.beams = this.beams.filter(
           beam => !(beam.preview && beam.startedAt === startedAt))
+        this.gatewayCombat.removePreview(startedAt)
+        this.publishGatewayCombatEffects()
         this.setCombatMessage("Manual laser command timed out.")
         done(false, "timeout")
       })
@@ -2060,11 +2072,17 @@ class SpaceClient {
     const localPreview = entityKey(attack.attacker_id) === this.selfId
       ? takePreviewForConfirmedShot(this.pendingLocalLaserPreviews,startedAt)
       : null
+    const rays = visualLaserRays(attack, attacker, target)
+    // The gateway may have missed the short preview in a coalesced frame.
+    // Replace it with confirmed rays; never display both in one snapshot.
+    if (localPreview) this.gatewayCombat.removePreview(localPreview.at)
+    this.gatewayCombat.add(rays, entityKey(attack.attacker_id), attacker?.kind === "npc",
+      startedAt, REMOTE_LASER_DISPLAY_MS)
     // The locally aimed manual shot is already visible. A second, delayed
     // world-space beam would appear behind the pointer during a turn.
     // All server hit/miss/damage and feedback are still applied below.
     if (!localPreview) {
-      for (const ray of visualLaserRays(attack, attacker, target)) {
+      for (const ray of rays) {
         this.beams.push({
           ...ray,
           hostile: attacker?.kind === "npc",
@@ -2078,10 +2096,18 @@ class SpaceClient {
     if (entityKey(attack.attacker_id) === this.selfId) {
       this.lastLaserFeedback = laserFeedback(attack, this.entities, startedAt)
       const feedback = this.lastLaserFeedback
+      this.gatewayCombat.confirm(feedback.hit, startedAt)
       this.setCombatMessage(feedback.label + "  " + feedback.detail)
     }
 
+    this.publishGatewayCombatEffects()
     this.updateCombatHud()
+  }
+
+  publishGatewayCombatEffects() {
+    if (this.helmet?.gatewayPaired && this.worldStream?.map) {
+      this.sbsRelayWorld.publish(this.worldStream.map, true)
+    }
   }
 
   planetaryProximityChanged(event) {
@@ -2618,6 +2644,7 @@ class SpaceClient {
         this.worldStream = null
         this.worldResyncInFlight = false
         this.beams = []
+        this.gatewayCombat.clear()
         this.setSolarEncounter(null)
         this.applyPlanetaryWarning(null, {announce: false})
         this.applyStationWarning(null, {announce: false})
