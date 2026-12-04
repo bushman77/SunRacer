@@ -1,7 +1,7 @@
-//! Stage 2: explicitly started, time-limited HTTPS headset asset diagnostic.
-//! This is not a game endpoint, authentication bridge or filesystem server.
-use crate::sbs_relay_probe::{gateway_tls, parse_request, private_lan};
-use std::{net::{Ipv4Addr, IpAddr, SocketAddr}, sync::{Arc, Mutex, OnceLock}, time::Duration};
+//! Explicitly started, time-limited HTTPS headset gateway and local pairing.
+//! Local pairing grants only the diagnostic session endpoint, not pilot authority.
+use crate::sbs_relay_probe::{gateway_tls, parse_request, private_lan, random_token, tokens_match};
+use std::{net::{Ipv4Addr, IpAddr, SocketAddr}, sync::{Arc, Mutex, OnceLock}, time::{Duration, Instant}};
 use tauri::{AppHandle, WebviewWindow};
 use tokio::{io::{AsyncReadExt, AsyncWriteExt, AsyncWrite}, net::{TcpListener, TcpStream}, sync::Semaphore, time::timeout};
 use tokio_rustls::TlsAcceptor;
@@ -13,10 +13,54 @@ const GATEWAY_PORT: u16 = 4460;
 const LIFETIME: Duration = Duration::from_secs(600);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(12);
 const MAX_HEADERS: usize = 8192;
-static GATEWAY: OnceLock<Mutex<Option<tauri::async_runtime::JoinHandle<()>>>> = OnceLock::new();
+struct Pairing {
+    invitation: Option<String>,
+    session: Option<String>,
+    expires: Instant,
+}
+impl Pairing {
+    fn redeem(&mut self, candidate: &str) -> Result<Option<String>, String> {
+        if Instant::now() >= self.expires ||
+            !self.invitation.as_deref().is_some_and(|expected| tokens_match(expected, candidate)) {
+            return Ok(None);
+        }
+        let session = random_token()?;
+        self.invitation = None;
+        self.session = Some(session.clone());
+        Ok(Some(session))
+    }
+    fn authorized(&self, candidate: &str) -> bool {
+        Instant::now() < self.expires &&
+            self.session.as_deref().is_some_and(|expected| tokens_match(expected, candidate))
+    }
+}
+struct ActiveGateway {
+    task: tauri::async_runtime::JoinHandle<()>,
+    pairing: Arc<Mutex<Pairing>>,
+}
+static GATEWAY: OnceLock<Mutex<Option<ActiveGateway>>> = OnceLock::new();
 
-fn active() -> &'static Mutex<Option<tauri::async_runtime::JoinHandle<()>>> {
+fn active() -> &'static Mutex<Option<ActiveGateway>> {
     GATEWAY.get_or_init(|| Mutex::new(None))
+}
+
+#[derive(serde::Serialize)]
+pub struct GatewayStatus {
+    running: bool,
+    paired: bool,
+}
+
+#[tauri::command]
+pub fn helmet_gateway_status(window: WebviewWindow) -> Result<GatewayStatus, String> {
+    crate::network::require_local(&window)?;
+    let state = active().lock().map_err(|_| "Gateway state locked.")?;
+    if let Some(gateway) = state.as_ref() {
+        let pair = gateway.pairing.lock().map_err(|_| "Pairing state locked.")?;
+        let running = Instant::now() < pair.expires;
+        Ok(GatewayStatus {running, paired: running && pair.session.is_some()})
+    } else {
+        Ok(GatewayStatus {running: false, paired: false})
+    }
 }
 
 fn bind_address(value: &str) -> Result<SocketAddr, String> {
@@ -28,12 +72,14 @@ fn bind_address(value: &str) -> Result<SocketAddr, String> {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-enum Route { Page, Bundle }
+enum Route { Page, Bundle, Pair, Session }
 
 fn route(method: &str, path: &str) -> Option<Route> {
     match (method, path) {
         ("GET", "/helmet") => Some(Route::Page),
         ("GET", "/helmet_gateway.js") => Some(Route::Bundle),
+        ("POST", "/helmet/pair") => Some(Route::Pair),
+        ("GET", "/helmet/session") => Some(Route::Session),
         _ => None,
     }
 }
@@ -82,22 +128,39 @@ pub async fn start_helmet_gateway(app: AppHandle, window: WebviewWindow, address
     if state.is_some() {
         return Err("Stop the previous gateway first.".into());
     }
-    *state = Some(tauri::async_runtime::spawn(async move {
-        let _ = timeout(LIFETIME, serve(listener, tls, bundle, address)).await;
+    let invitation = random_token()?;
+    let pairing = Arc::new(Mutex::new(Pairing {
+        invitation: Some(invitation.clone()),
+        session: None,
+        expires: Instant::now() + LIFETIME,
     }));
-    Ok(format!("https://{address}/helmet"))
+    let shared = Arc::clone(&pairing);
+    let task = tauri::async_runtime::spawn(async move {
+        let _ = timeout(LIFETIME, serve(listener, tls, bundle, address, shared)).await;
+    });
+    *state = Some(ActiveGateway {task, pairing});
+    // Fragment-only secret. Do not put it in a query, status label or logs.
+    Ok(format!("https://{address}/helmet#{invitation}"))
 }
 
 #[tauri::command]
-pub fn stop_helmet_gateway(window: WebviewWindow) -> Result<(), String> {
+pub async fn stop_helmet_gateway(window: WebviewWindow) -> Result<(), String> {
     crate::network::require_local(&window)?;
-    if let Some(task) = active().lock().map_err(|_| "Gateway state locked.")?.take() {
-        task.abort();
+    let gateway = active().lock().map_err(|_| "Gateway state locked.")?.take();
+    if let Some(gateway) = gateway {
+        {
+            let mut pair = gateway.pairing.lock().map_err(|_| "Pairing state locked.")?;
+            pair.invitation = None;
+            pair.session = None;
+            pair.expires = Instant::now();
+        }
+        gateway.task.abort();
+        let _ = gateway.task.await;
     }
     Ok(())
 }
 
-async fn serve(listener: TcpListener, tls: TlsAcceptor, bundle: Arc<Vec<u8>>, address: SocketAddr) {
+async fn serve(listener: TcpListener, tls: TlsAcceptor, bundle: Arc<Vec<u8>>, address: SocketAddr, pairing: Arc<Mutex<Pairing>>) {
     let permits = Arc::new(Semaphore::new(8));
     // Keep accepted tasks owned by this listener so stop/expiry aborts them.
     let mut tasks = tokio::task::JoinSet::new();
@@ -110,14 +173,15 @@ async fn serve(listener: TcpListener, tls: TlsAcceptor, bundle: Arc<Vec<u8>>, ad
         let Ok(permit) = Arc::clone(&permits).try_acquire_owned() else { continue };
         let tls = tls.clone();
         let bundle = Arc::clone(&bundle);
+        let pairing = Arc::clone(&pairing);
         tasks.spawn(async move {
             let _permit = permit;
-            let _ = timeout(REQUEST_TIMEOUT, serve_one(socket, tls, bundle, address)).await;
+            let _ = timeout(REQUEST_TIMEOUT, serve_one(socket, tls, bundle, address, pairing)).await;
         });
     }
 }
 
-async fn serve_one(socket: TcpStream, tls: TlsAcceptor, bundle: Arc<Vec<u8>>, address: SocketAddr) -> std::io::Result<()> {
+async fn serve_one(socket: TcpStream, tls: TlsAcceptor, bundle: Arc<Vec<u8>>, address: SocketAddr, pairing: Arc<Mutex<Pairing>>) -> std::io::Result<()> {
     let mut stream = tls.accept(socket).await?;
     let mut data = Vec::new();
     let mut buffer = [0u8; 1024];
@@ -131,10 +195,33 @@ async fn serve_one(socket: TcpStream, tls: TlsAcceptor, bundle: Arc<Vec<u8>>, ad
     }
     let request = std::str::from_utf8(&data).ok().and_then(|s| parse_request(s, address));
     match request {
-        Some((method, path, None)) => match route(method, path) {
-            Some(Route::Page) => respond(&mut stream, "200 OK", "text/html; charset=utf-8", PAGE.as_bytes()).await,
-            Some(Route::Bundle) => respond(&mut stream, "200 OK", "text/javascript; charset=utf-8", bundle.as_slice()).await,
-            None => respond(&mut stream, "404 Not Found", "text/plain", b"Not found.").await,
+        Some((method, path, bearer)) => match (route(method, path), bearer) {
+            (Some(Route::Page), None) => respond(&mut stream, "200 OK", "text/html; charset=utf-8", PAGE.as_bytes()).await,
+            (Some(Route::Bundle), None) => respond(&mut stream, "200 OK", "text/javascript; charset=utf-8", bundle.as_slice()).await,
+            (Some(Route::Pair), Some(token)) => {
+                let result = {
+                    let mut state = pairing.lock().map_err(|_| std::io::Error::other("Pairing unavailable"))?;
+                    state.redeem(token)
+                };
+                match result {
+                    Ok(Some(session)) => {
+                        let body = serde_json::json!({"session": session}).to_string();
+                        respond(&mut stream, "200 OK", "application/json", body.as_bytes()).await
+                    }
+                    Ok(None) => respond(&mut stream, "401 Unauthorized", "text/plain", b"Invitation invalid, expired or used.").await,
+                    Err(_) => respond(&mut stream, "503 Service Unavailable", "text/plain", b"Pairing unavailable.").await,
+                }
+            }
+            (Some(Route::Session), Some(token)) => {
+                let authorized = pairing.lock().map_err(|_| std::io::Error::other("Pairing unavailable"))?.authorized(token);
+                if authorized {
+                    respond(&mut stream, "200 OK", "application/json", b"{\"paired\":true}").await
+                } else {
+                    respond(&mut stream, "401 Unauthorized", "text/plain", b"Session invalid or expired.").await
+                }
+            }
+            (Some(Route::Pair | Route::Session), _) => respond(&mut stream, "401 Unauthorized", "text/plain", b"Authorization required.").await,
+            _ => respond(&mut stream, "404 Not Found", "text/plain", b"Not found.").await,
         },
         _ => respond(&mut stream, "400 Bad Request", "text/plain", b"Invalid request.").await,
     }
@@ -144,7 +231,7 @@ async fn respond<S: AsyncWrite + Unpin>(stream: &mut S, status: &str, content_ty
     let header = format!(
         "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\n\
          Cache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\n\
-         Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'\r\n\
+         Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'\r\n\
          Connection: close\r\n\r\n", body.len());
     stream.write_all(header.as_bytes()).await?;
     stream.write_all(body).await?;
@@ -169,5 +256,28 @@ mod tests {
             assert_eq!(route("GET", path), None, "{path}");
         }
         assert_eq!(route("POST", "/helmet"), None);
+        assert_eq!(route("POST", "/helmet/pair"), Some(Route::Pair));
+        assert_eq!(route("GET", "/helmet/session"), Some(Route::Session));
+        assert_eq!(route("GET", "/helmet/pair"), None);
+        assert_eq!(route("POST", "/helmet/session"), None);
+    }
+    #[test]
+    fn invitation_is_single_use_and_session_is_separate_and_expires() {
+        let invitation = random_token().unwrap();
+        let mut state = Pairing { invitation: Some(invitation.clone()), session: None,
+            expires: Instant::now() + LIFETIME };
+        assert!(!state.authorized(&invitation));
+        assert!(state.redeem("wrong").unwrap().is_none());
+        let session = state.redeem(&invitation).unwrap().unwrap();
+        assert_ne!(session, invitation);
+        assert_eq!(session.len(), 48);
+        assert!(state.redeem(&invitation).unwrap().is_none());
+        assert!(state.authorized(&session));
+        assert!(!state.authorized(&invitation));
+        state.expires = Instant::now();
+        assert!(!state.authorized(&session));
+        let mut expired = Pairing { invitation: Some(invitation.clone()), session: None,
+            expires: Instant::now() };
+        assert!(expired.redeem(&invitation).unwrap().is_none());
     }
 }

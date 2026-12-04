@@ -272,7 +272,7 @@ pub(crate) fn gateway_tls(app: &AppHandle) -> Result<Arc<ServerConfig>, String> 
     tls_config(&credentials(app)?)
 }
 
-fn random_token() -> Result<String, String> {
+pub(crate) fn random_token() -> Result<String, String> {
     let mut bytes = [0u8; 24];
     SystemRandom::new().fill(&mut bytes)
         .map_err(|_| "Secure random generator unavailable; refusing pairing.".to_string())?;
@@ -547,7 +547,7 @@ fn sanitize_world(raw: &Value) -> Result<Value, String> {
 
 // Tokens are generated as fixed-length hex strings. Compare their contents
 // without data-dependent early exit; lengths are not secret.
-fn tokens_match(expected: &str, candidate: &str) -> bool {
+pub(crate) fn tokens_match(expected: &str, candidate: &str) -> bool {
     bool::from(expected.as_bytes().ct_eq(candidate.as_bytes()))
 }
 

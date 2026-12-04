@@ -38,6 +38,7 @@ fn main() {
             remembered_login::remembered_credential,
             helmet_gateway::start_helmet_gateway,
             helmet_gateway::stop_helmet_gateway,
+            helmet_gateway::helmet_gateway_status,
             sbs_relay_probe::sbs_lan_address,
             sbs_relay_probe::start_sbs_relay_probe,
             sbs_relay_probe::configure_sbs_relay_tls,

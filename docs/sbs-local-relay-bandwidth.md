@@ -304,3 +304,18 @@ Local Phoenix may remain running on 4000/4443 while the native client
 serves /helmet on 4460. The legacy proof iframe still trusts only the
 4443 parent and is deliberately unchanged until authenticated gateway
 integration is implemented. A QR on 4460 is not a pairing invitation.
+
+## Stage 3: local invitation and authenticated diagnostic session
+
+The native gateway on 4460 now generates a random 192-bit invitation in the
+QR fragment. The phone clears the fragment, redeems it once using a same-origin
+HTTPS bearer request, and verifies a distinct random session token. Neither
+token is a Phoenix pilot credential or persisted in browser storage.
+The listener, invitation and session share a ten-minute lifetime. Closing
+the panel or starting a new gateway revokes both secrets and stops the
+listener. Desktop status shows local pairing without exposing the invitation.
+The only authenticated API is a diagnostic session check; there is no
+gameplay authority or world telemetry on 4460 yet. Legacy 4443/4455 behavior
+remains unchanged. Phone refresh requires a fresh QR. Test valid enrollment,
+replay rejection and panel-close revocation before adding the renderer and
+world stream. Local session pairing is not server-side headset enrollment.

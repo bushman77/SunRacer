@@ -30,6 +30,7 @@ export class HelmetControl {
     this.gatewayUrl = null
     this.gatewayGeneration = 0
     this.gatewayPreparing = false
+    this.gatewayPoll = null
     this.gatewayStatus = "LOCAL GATEWAY / NOT TESTED"
   }
 
@@ -74,6 +75,8 @@ export class HelmetControl {
     const canvas = this.root.querySelector("#helmet-gateway-qr")
     if (canvas) canvas.hidden = true
     this.gatewayStatus = "LOCAL GATEWAY / STARTING"
+    if (this.gatewayPoll !== null) clearInterval(this.gatewayPoll)
+    this.gatewayPoll = null
     this.renderRelayStatus()
     try {
       await invoke("stop_helmet_gateway")
@@ -82,8 +85,11 @@ export class HelmetControl {
         await invoke("stop_helmet_gateway")
         return
       }
-      this.gatewayUrl = url
-      this.gatewayStatus = "LOCAL GATEWAY / OPEN ON PHONE: " + url
+      const publicUrl = new URL(url)
+      publicUrl.hash = ""
+      this.gatewayUrl = publicUrl.href
+      this.gatewayStatus = "LOCAL GATEWAY / SCAN ONE-TIME QR: " + this.gatewayUrl
+      this.gatewayPoll = setInterval(() => void this.checkGatewayPairing(generation), 1000)
       if (canvas) {
         await QRCode.toCanvas(canvas, url, {width: 190, margin: 2, errorCorrectionLevel: "M"})
         if (this.open && generation === this.gatewayGeneration) canvas.hidden = false
@@ -96,6 +102,32 @@ export class HelmetControl {
     } finally {
       this.gatewayPreparing = false
       this.renderRelayStatus()
+    }
+  }
+
+  async checkGatewayPairing(generation) {
+    const invoke = this.nativeRelayInvoke()
+    if (!invoke || !this.open || generation !== this.gatewayGeneration) return
+    try {
+      const state = await invoke("helmet_gateway_status")
+      if (!this.open || generation !== this.gatewayGeneration) return
+      if (state.paired || !state.running) {
+        const canvas = this.root.querySelector("#helmet-gateway-qr")
+        if (canvas) {
+          canvas.hidden = true
+          canvas.getContext("2d")?.clearRect(0, 0, canvas.width, canvas.height)
+        }
+        this.gatewayStatus = state.paired
+          ? "LOCAL GATEWAY / PHONE PAIRED — DIAGNOSTIC ONLY"
+          : "LOCAL GATEWAY / EXPIRED — START AGAIN"
+        if (!state.running && this.gatewayPoll !== null) {
+          clearInterval(this.gatewayPoll)
+          this.gatewayPoll = null
+        }
+        this.renderRelayStatus()
+      }
+    } catch {
+      // The next poll retries; never display token material in status.
     }
   }
 
@@ -389,6 +421,8 @@ export class HelmetControl {
     this.panel.hidden = true
     if (this.nativeRelayInvoke()) {
       ++this.gatewayGeneration
+      if (this.gatewayPoll !== null) clearInterval(this.gatewayPoll)
+      this.gatewayPoll = null
       this.gatewayUrl = null
       this.gatewayStatus = "LOCAL GATEWAY / NOT TESTED"
       const canvas = this.root.querySelector("#helmet-gateway-qr")

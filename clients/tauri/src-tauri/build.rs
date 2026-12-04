@@ -10,6 +10,7 @@ fn main() {
                 "remembered_credential",
                 "start_helmet_gateway",
                 "stop_helmet_gateway",
+                "helmet_gateway_status",
                 "sbs_lan_address",
                 "start_sbs_relay_probe",
                 "configure_sbs_relay_tls",

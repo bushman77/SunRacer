@@ -41,6 +41,7 @@
             "allow-remembered-credential",
             "allow-start-helmet-gateway",
             "allow-stop-helmet-gateway",
+            "allow-helmet-gateway-status",
             "allow-sbs-lan-address",
             "allow-start-sbs-relay-probe",
             "allow-configure-sbs-relay-tls",
