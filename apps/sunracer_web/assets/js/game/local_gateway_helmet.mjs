@@ -1,5 +1,5 @@
 import {HelmetClient} from "./helmet_client.mjs"
-import {pilotBerthedInWorld} from "./green_starbase_interior_state.mjs"
+import {gatewayPresentation} from "./local_gateway_presentation.mjs"
 import {localVisualPose} from "./local_visual_pose.mjs"
 import {projectGatewayNavigation} from "./helmet_planetary_navigation.mjs"
 
@@ -41,15 +41,17 @@ export class LocalGatewayHelmet extends HelmetClient {
   acceptGatewayFrame({map, view}) {
     if (this.sessionEnded) return
     this.lastFrameReceivedAt = performance.now()
-    const self = view?.self_id == null ? null : String(view.self_id)
-    const own = self && map.entities.find(e => String(e.id) === self)
-    if (view?.mode !== "combat" || !own || pilotBerthedInWorld(map, self)) {
+    const {kind, self} = gatewayPresentation(map, view)
+    if (kind !== "flight" && kind !== "station") {
       if (this.mode === "combat") this.setMode("standby")
-      this.message(view?.mode !== "combat" ? "Waiting for desktop cockpit mode." :
-        !own ? "Waiting for own-ship telemetry." : "Station interior not enabled on this flight headset.")
-      return
+      this.message(kind === "standby" ? "Waiting for desktop cockpit mode." :
+        kind === "waiting_station" ? "Waiting for station avatar telemetry." :
+        "Waiting for own-ship telemetry. Sector: " + map.map_id +
+          " · Entities: " + map.entities.length)
+      return kind
     }
-    const snap = this.mode !== "combat" || this.selfId !== self || this.mapId !== map.map_id
+    const snap = this.mode !== "combat" || this.selfId !== self ||
+      this.mapId !== map.map_id || this.docked !== (kind === "station")
     this.selfId = self
     if (snap) this.entities.clear()
     this.mode = "combat"
@@ -57,8 +59,9 @@ export class LocalGatewayHelmet extends HelmetClient {
     // Replace on every frame: departures and absent metadata clear old scenery.
     this.navComputer.solarNavigation = projectGatewayNavigation(view?.navigation)
     this.applyWorld(map, {snap})
-    this.localVisualPose = localVisualPose(map, self, performance.now())
+    this.localVisualPose = kind === "flight" ? localVisualPose(map, self, performance.now()) : null
     if (this.immersiveReady && !this.running) this.startRendering()
+    return kind
   }
   // Read-only flight: no server-side gaze actions.
   updateHelmetGaze(target, time) {

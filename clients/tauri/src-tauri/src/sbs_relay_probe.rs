@@ -532,10 +532,15 @@ fn sanitize_world(raw: &Value) -> Result<Value, String> {
             "id","name","display_name","room_id","x","y","z","role","station_id",
         ]));
     }
+    if let Some(pilots) = raw.get("station_pilots") {
+        clean.insert("station_pilots".into(), picked_array(pilots, 64, &[
+            "player_id","pilot_name","room_id","x","z","yaw","station_id",
+        ]));
+    }
     if let Some(avatars) = raw.get("station_avatars").and_then(Value::as_array) {
         let limited = avatars.iter().take(64).map(|avatar| {
             let mut item = pick_scalars(avatar, &[
-                "player_id","heading","room_id","x","y","z",
+                "player_id","heading","room_id","x","y","z","yaw","pitch","station_id",
             ]);
             if let Some(position) = avatar.get("position") {
                 item.as_object_mut().unwrap().insert(
@@ -775,6 +780,21 @@ mod tests {
         })).is_err());
     }
 
+    #[test]
+    fn station_projection_preserves_authoritative_pose_and_strips_private_data() {
+        let map = sanitize_world(&serde_json::json!({
+            "map_id":"sol:earth","tick":3,"entities":[],"docked_pilots":[12],
+            "station_avatars":[{"player_id":12,"station_id":"sol:base:earth",
+                "room_id":"main_hangar","x":2,"z":43,"yaw":1.5,"pitch":0.2,"secret":"private"}],
+            "station_pilots":[{"player_id":13,"station_id":"sol:base:earth","x":3,"z":4,"yaw":0,"secret":"private"}]
+        })).unwrap();
+        assert_eq!(map["station_avatars"][0]["station_id"], "sol:base:earth");
+        assert_eq!(map["station_avatars"][0]["yaw"], 1.5);
+        assert_eq!(map["station_avatars"][0]["pitch"], 0.2);
+        assert_eq!(map["station_pilots"][0]["player_id"], 13);
+        assert!(map["station_avatars"][0].get("secret").is_none());
+        assert!(map["station_pilots"][0].get("secret").is_none());
+    }
     #[test]
     fn local_pose_is_numeric_scoped_and_never_mixes_private_fields() {
         let entities = vec![serde_json::json!({"id":3,"kind":"pilot"})];

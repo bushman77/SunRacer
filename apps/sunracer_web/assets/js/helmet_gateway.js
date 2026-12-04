@@ -81,8 +81,8 @@ async function receiveWorld(request, session, headset) {
       status.textContent = "LAN telemetry: PASS — " + frames + " frames"
       document.getElementById("world").textContent =
         "Sector: " + frame.map.map_id + " · Tick: " + frame.map.tick + " · Entities: " + frame.map.entities.length
-      headset.acceptGatewayFrame(frame)
-      result.textContent = "LOCAL WORLD STREAM ACTIVE — enter VR for flight."
+      const presentation = headset.acceptGatewayFrame(frame)
+      result.textContent = "LOCAL WORLD STREAM ACTIVE — " + (presentation || "standby")
     }
   } catch {
     status.textContent = "LAN telemetry: disconnected — scan a fresh QR to reconnect."

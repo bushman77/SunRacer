@@ -166,3 +166,21 @@ test("visual pose carries the laptop sample time", () => {
   assert.equal(projectSbsRelayWorld(map(), {...pose, t: -1}).visual_pose.t, undefined)
   assert.equal(projectSbsRelayWorld(map(), {...pose, t: Infinity}).visual_pose.t, undefined)
 })
+
+import {gatewayPresentation} from "./local_gateway_presentation.mjs"
+
+test("native presentation distinguishes flight, docking and missing own telemetry", () => {
+  const view = {self_id:"12",mode:"combat"}
+  assert.equal(gatewayPresentation(map(),view).kind,"flight")
+  const docked = {...map(), map_id:"sol:earth", entities:[],
+    docked_pilots:[12], station_avatars:[{player_id:12,station_id:"sol:base:earth",
+      room_id:"main_hangar",x:2,z:43,yaw:1.5,pitch:0.2,secret:"private"}]}
+  const projected = projectSbsRelayWorld(docked)
+  assert.equal(gatewayPresentation(projected,view).kind,"station")
+  assert.equal(projected.station_avatars[0].pitch,0.2)
+  assert.equal(projected.station_avatars[0].secret,undefined)
+  assert.equal(gatewayPresentation({...projected,station_avatars:[]},view).kind,"waiting_station")
+  assert.equal(gatewayPresentation({...projected,docked_pilots:[]},view).kind,"waiting_ship")
+  assert.equal(gatewayPresentation(projected,{...view,self_id:"13"}).kind,"waiting_ship")
+  assert.equal(gatewayPresentation(map(),{...view,mode:"standby"}).kind,"standby")
+})

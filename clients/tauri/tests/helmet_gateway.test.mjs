@@ -94,7 +94,7 @@ test("local flight uses existing renderer without a server channel", () => {
   assert.match(local, /extends HelmetClient/)
   assert.match(local, /this.applyWorld\(map, \{snap\}\)/)
   assert.match(local, /this.startRendering\(\)/)
-  assert.match(local, /pilotBerthedInWorld\(map, self\)/)
+  assert.match(local, /gatewayPresentation\(map, view\)/)
   assert.doesNotMatch(local, /new Socket|\.channel\.push\(|\.join\(\)/)
   assert.match(entry, /headset.acceptGatewayFrame\(frame\)/)
   assert.match(gateway, /fn visual_context\(/)
