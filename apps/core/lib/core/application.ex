@@ -15,6 +15,7 @@ defmodule Core.Application do
     # See https://hexdocs.pm/elixir/Supervisor.html
     # for other strategies and supported options
     opts = [strategy: :one_for_one, name: Core.Supervisor]
+
     with :ok <-
            Core.World.SurfaceStructureLayout.configure(
              Application.get_env(:core, :earth_structures_enabled, false)

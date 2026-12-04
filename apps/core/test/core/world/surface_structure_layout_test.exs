@@ -41,6 +41,7 @@ defmodule Core.World.SurfaceStructureLayoutTest do
     assert SurfaceStructureLayout.recover(layout, depot) == arrival
     assert SurfaceStructureLayout.recover(layout, wall) == arrival
     assert SurfaceStructureLayout.recover(layout, office) == office
+
     assert SurfaceStructureLayout.recover(layout, EarthArrival.orbital_return()) ==
              EarthArrival.orbital_return()
   end

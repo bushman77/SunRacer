@@ -158,7 +158,7 @@ test("client wiring: no idle stop, F recentres, line is presentation-only", () =
   assert.match(client, /span: \(\) => \(\{width: this\.canvas\?\.clientWidth/)
   assert.match(client, /"sunracer:mouse-stick-sensitivity:"/)
   assert.match(client, /this\.drawMouseSteeringVector\(\)/)
-  assert.match(markup, /<svg id="mouse-steering-vector" hidden/)
+  assert.match(markup, /<svg\s+id="mouse-steering-vector"\s+hidden\b/)
   assert.match(markup, /id="mouse-steering-vector-line"/)
   // Only the presentation deflection rides the LAN pose, never Phoenix.
   assert.match(client, /if \(steering\) \{\n\s+visual\.steering = steering/)

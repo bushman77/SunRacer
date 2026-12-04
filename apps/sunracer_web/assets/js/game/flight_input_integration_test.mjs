@@ -9,7 +9,7 @@ const markup = readFileSync(new URL(
 
 test("single ship icon toggles authoritative cruise and Newtonian", () => {
   assert.match(markup, /id="flight-mode-toggle" class="flight-mode-toggle"/)
-  assert.match(markup, /id="flight-mode-toggle-button" data-flight-mode-toggle/)
+  assert.match(markup, /id="flight-mode-toggle-button"\s+data-flight-mode-toggle/)
   assert.doesNotMatch(markup, /id="flight-mode-cruise"|id="flight-mode-newtonian"/)
   assert.match(client, /this\.flightControls\.setMode\(mode === "cruise" \? "newtonian" : "cruise"\)/)
   assert.match(client, /syncFlightModeButtons\(mode = this\.entities\.get\(this\.selfId\)\?\.flightMode\)/)
@@ -25,8 +25,8 @@ test("Atlas and cockpit share a persistent live-adjustable 0.4x to 10x mouse sen
   assert.match(client, /"#nav-mouse-sensitivity", "#cockpit-mouse-sensitivity"/)
   assert.match(client, /"#nav-mouse-steering", "#cockpit-mouse-steering"/)
   assert.match(client, /localStorage\.setItem\(this\.mouseSensitivityKey, String\(sensitivity\)\)/)
-  assert.match(markup, /id="cockpit-mouse-sensitivity" type="range" min="40" max="1000"/)
-  assert.match(markup, /id="nav-mouse-sensitivity" type="range" min="40" max="1000"/)
+  assert.match(markup, /id="cockpit-mouse-sensitivity"\s+type="range"\s+min="40"\s+max="1000"/)
+  assert.match(markup, /id="nav-mouse-sensitivity"\s+type="range"\s+min="40"\s+max="1000"/)
 })
 
 test("native fallback mouse impulses must stop even without pointer lock", () => {

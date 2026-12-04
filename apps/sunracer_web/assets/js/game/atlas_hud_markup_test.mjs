@@ -8,9 +8,9 @@ const css=readFileSync(new URL("../../css/app.css",import.meta.url),"utf8")
 test("Solar Atlas uses one full-screen map and independent HUD overlay",()=>{
   assert.match(markup,/class="nav-shell atlas-hud-shell"/)
   assert.match(markup,/class="atlas-hud-top"/)
-  assert.match(markup,/id="nav-solar-view" class="solar-atlas-layout"/)
-  assert.match(markup,/id="nav-flight-panel" class="hud-flight-widget"/)
-  assert.match(markup,/id="nav-target-panel" class="solar-atlas-panel hud-target-widget"/)
+  assert.match(markup,/id="nav-solar-view"\s+class="solar-atlas-layout"/)
+  assert.match(markup,/id="nav-flight-panel"\s+class="hud-flight-widget"/)
+  assert.match(markup,/id="nav-target-panel"\s+class="solar-atlas-panel hud-target-widget"/)
   assert.doesNotMatch(markup,/class="solar-operations-panel"/)
   assert.match(css,/\.navigation-computer #nav-solar-chart \{/)
   assert.match(css,/\.navigation-computer #nav-sector-view .nav-layout \{/)
@@ -28,7 +28,7 @@ test("critical game, navigation and HUD controls remain unique",()=>{
     const matches=markup.match(new RegExp('id="'+id+'"',"g"))??[]
     assert.equal(matches.length,1,id)
   }
-  assert.match(markup,/id="nav-target-panel"[^>]*hidden>/s)
+  assert.match(markup,/id="nav-target-panel"[^>]*\s+hidden\s*>/s)
 })
 
 // Branding invariant: the in-game Atlas must use the current public name.
@@ -44,7 +44,7 @@ test("desktop cockpit exposes only one flight mode toggle and one visible SVG", 
   const client=readFileSync(new URL("./client.js",import.meta.url),"utf8")
   assert.equal((markup.match(/data-flight-mode-toggle/g) || []).length, 1)
   assert.equal((markup.match(/data-mode-icon=/g) || []).length, 2)
-  assert.match(markup, /data-mode-icon="newtonian"[^>]*hidden>/s)
+  assert.match(markup, /data-mode-icon="newtonian"[^>]*\s+hidden\s*>/s)
   assert.doesNotMatch(markup, /id="flight-mode-cruise"|id="flight-mode-newtonian"/)
   assert.match(client, /icon\.hidden = icon\.dataset\.modeIcon !==/)
   assert.match(client, /this\.flightControls\.setMode\(mode === "cruise" \? "newtonian" : "cruise"\)/)

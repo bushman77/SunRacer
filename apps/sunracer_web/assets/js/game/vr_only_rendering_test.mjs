@@ -61,7 +61,7 @@ test("render suppression only skips WebGL; simulation, mouse and relay keep runn
 test("desktop has a reversible cockpit control and a non-intercepting blackout layer", () => {
   assert.equal((markup.match(/id="desktop-vr-render-toggle"/g) || []).length, 1)
   assert.equal((markup.match(/id="desktop-vr-only-overlay"/g) || []).length, 1)
-  assert.match(markup, /id="desktop-vr-only-overlay" hidden/)
+  assert.match(markup, /id="desktop-vr-only-overlay"\s+hidden\b/)
   assert.match(markup, /pointer-events-none absolute inset-0/)
   assert.match(css, /#desktop-vr-only-overlay\[hidden\] \{ display: none !important; \}/)
   assert.match(css, /data-vr-only-active="true"\] #space-viewport-3d/)

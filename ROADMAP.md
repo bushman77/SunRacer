@@ -1,3 +1,7 @@
+## 2026-12-04 — Formatter-compatible integration checks
+
+- Owner reported 3/3 new Core layout tests and both new JS geometry tests passing at 1a2b87f. Mix precommit stopped on two blank-line formatting differences; JS suite reported 661/673 with twelve source-text assertions failing after the repository-wide HEEx/Elixir formatter cleanup. Corrected only whitespace-sensitive test patterns and the two exact formatter differences; retained event names, argument patterns, control IDs, hidden attributes and remaining assertions. No game behavior changed. Full local Mix/Node suites and native playthrough remain pending.
+
 ## 2026-12-04 — Opt-in Continental Gateway structure commissioning
 
 - Owner verified revised imported-DEM geometry and full Mix precommit (419 Core, 175 Sunracer, 124 Web; 718 tests, zero failures) at 9d03d96. Added development-only SUNRACER_EARTH_STRUCTURES=1, startup-built immutable surveyed wall/roof layout, server walking swept collision and legacy blocked/depot checkpoint recovery to existing shuttle arrival. No production enablement, NPCs, story objectives or new assets.
