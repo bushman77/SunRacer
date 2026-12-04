@@ -156,7 +156,7 @@ pub(crate) fn reset_proxy(app: &AppHandle) -> Result<(), String> {
 // proxy route. Do not change certificate validation or remote routing.
 #[cfg(target_os = "linux")]
 pub(crate) fn local_proxy_bypass(window: &WebviewWindow, proxy: String, reload_launcher: bool) -> tauri::Result<()> {
-    use webkit2gtk::{NetworkProxyMode, NetworkProxySettings, WebContextExt, WebViewExt, WebsiteDataManagerExtManual};
+    use webkit2gtk::{NetworkProxyMode, NetworkProxySettings, WebContextExt, WebViewExt, WebsiteDataManagerExt};
     window.with_webview(move |platform| {
         let view = platform.inner();
         if let Some(manager) = view.context().and_then(|context| context.website_data_manager()) {
