@@ -12,7 +12,6 @@ const point = p => {
 }
 const shooter = id => typeof id === "string" && id.length > 0 && id.length <= 96
   ? id : null
-}
 
 export class GatewayCombatPublisher {
   constructor() {
@@ -33,7 +32,7 @@ export class GatewayCombatPublisher {
       this.beams.push({id: ++this.sequence, shooterId, from, to,
         side: ray.side === "left" || ray.side === "right" ? ray.side : null,
         hit: !preview && ray.hit === true, hostile: hostile === true,
-        preview, startedAt: at, expiresAt: at + duration})
+        preview, duration, startedAt: at, expiresAt: at + duration})
     }
     this.beams = this.beams.slice(-MAX_BEAMS)
   }
@@ -48,8 +47,8 @@ export class GatewayCombatPublisher {
     const beams = this.beams.map(b => ({
       id: b.id, shooter_id: b.shooterId, from: b.from, to: b.to,
       side: b.side, hit: b.hit, hostile: b.hostile,
-      duration_ms: b.expiresAt - b.startedAt,
-      remaining_ms: Math.min(b.expiresAt - b.startedAt, b.expiresAt - now),
+      duration_ms: b.duration,
+      remaining_ms: Math.min(b.duration, b.expiresAt - now),
     }))
     const f = this.feedback
     const remaining = f ? Math.min(MAX_FEEDBACK_MS, f.at + MAX_FEEDBACK_MS - now) : 0
