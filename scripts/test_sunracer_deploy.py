@@ -18,7 +18,7 @@ class DeploymentOptionTest(unittest.TestCase):
         self.assertIn("sunracer deploy", result.stdout)
         self.assertIn("Deploy verified Ubuntu server build", result.stdout)
 
-    def run_mock_deploy(self, corrupt=False):
+    def run_mock_deploy(self, corrupt=False, tagged=False, configured=True):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             fakebin = root / "bin"
@@ -36,7 +36,8 @@ class DeploymentOptionTest(unittest.TestCase):
                 '  "auth status") exit 0 ;;\n'
                 '  "run list") printf "123\\tcompleted\\tsuccess\\n" ;;\n'
                 '  "run view") echo success ;;\n'
-                '  "run download")\n'
+                '  "release view") echo false ;;\n'
+                '  "run download"|"release download")\n'
                 '    while [ "$#" -gt 0 ]; do\n'
                 '      if [ "$1" = --dir ]; then shift; cp "$MOCK_DATA/release.tar.gz" "$1/sunracer-server-linux-x64.tar.gz"; cp "$MOCK_DATA/SHA256SUMS" "$1/SHA256SUMS"; break; fi\n'
                 '      shift\n'
@@ -60,15 +61,21 @@ class DeploymentOptionTest(unittest.TestCase):
             import hashlib
             digest = hashlib.sha256(release.read_bytes()).hexdigest()
             (data / "SHA256SUMS").write_text(
-                f"{'0'*64 if corrupt else digest}  sunracer-server-linux-x64.tar.gz\n"
+                f"{'0'*64 if corrupt else digest}  {'server/' if tagged else ''}sunracer-server-linux-x64.tar.gz\n"
             )
             env = os.environ.copy()
             env["PATH"] = str(fakebin) + os.pathsep + env["PATH"]
             env["MOCK_DATA"] = str(data)
             env["SUNRACER_DEPLOY_SSH_KEY"] = str(fakebin / "git")
-            env["SUNRACER_DEPLOY_HOST"] = "ubuntu@server.example.test"
+            if configured:
+                env["SUNRACER_DEPLOY_HOST"] = "ubuntu@server.example.test"
+            else:
+                env.pop("SUNRACER_DEPLOY_HOST", None)
             env["SUNRACER_DEPLOY_CONFIG"] = str(root / "missing.conf")
-            result = subprocess.run(["bash", str(SCRIPT), "deploy"],
+            args = ["bash", str(SCRIPT), "deploy"]
+            if tagged:
+                args.append("v0.3.10")
+            result = subprocess.run(args,
                                     input="NO\n", text=True, capture_output=True,
                                     env=env)
             self.assertNotIn("UNEXPECTED_REMOTE_ACCESS", result.stderr)
@@ -78,6 +85,22 @@ class DeploymentOptionTest(unittest.TestCase):
         result = self.run_mock_deploy(corrupt=False)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Cancelled", result.stderr)
+
+    def test_published_release_checksum_and_confirmation(self):
+        result = self.run_mock_deploy(tagged=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("published release v0.3.10", result.stdout)
+        self.assertIn("Cancelled", result.stderr)
+
+    def test_corrupted_published_release_never_reaches_ssh(self):
+        result = self.run_mock_deploy(tagged=True, corrupt=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("checksum mismatch", result.stderr)
+
+    def test_missing_deployment_target_fails_closed(self):
+        result = self.run_mock_deploy(configured=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Set SUNRACER_DEPLOY_HOST", result.stderr)
 
     def test_remote_migration_does_not_consume_ssh_script_stdin(self):
         source = SCRIPT.read_text()
