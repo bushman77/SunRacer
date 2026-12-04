@@ -733,9 +733,11 @@
           <span id="helmet-relay-status" role="status" aria-live="polite">LOCAL LINK / PREPARING</span>
           <span id="helmet-local-gateway" hidden class="basis-full text-slate-300"></span>
           <div id="helmet-gateway-test" hidden class="basis-full space-y-2">
-            <label for="helmet-gateway-ip">Laptop LAN IPv4 (gateway test only)</label>
+            <label for="helmet-gateway-ip">Laptop LAN IPv4 (HTTPS gateway :4460)</label>
             <input id="helmet-gateway-ip" type="text" placeholder="192.168.0.48"
                    class="w-full rounded border border-slate-600 bg-slate-900 p-2 text-white" />
+            <button id="helmet-gateway-start" type="button" class="nav-button hud-mini-button">TEST LOCAL GATEWAY</button>
+            <p id="helmet-gateway-status" role="status" aria-live="polite">LOCAL GATEWAY / NOT TESTED</p>
             <canvas id="helmet-gateway-qr" hidden width="190" height="190"
                     class="rounded-md bg-white" aria-label="Local headset gateway diagnostic QR"></canvas>
             <p>Test QR loads the packaged renderer from this laptop; it does not pair a headset or stream gameplay.</p>

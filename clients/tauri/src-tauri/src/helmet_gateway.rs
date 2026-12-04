@@ -8,6 +8,8 @@ use tokio_rustls::TlsAcceptor;
 
 const PAGE: &str = include_str!("../../ui/helmet-gateway.html");
 const BUNDLE: &str = "helmet_gateway.js";
+// Separate from Phoenix's legacy HTTPS headset (4443) and telemetry (4455).
+const GATEWAY_PORT: u16 = 4460;
 const LIFETIME: Duration = Duration::from_secs(600);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(12);
 const MAX_HEADERS: usize = 8192;
@@ -22,7 +24,7 @@ fn bind_address(value: &str) -> Result<SocketAddr, String> {
     if !private_lan(ip) || ip.to_string() != value {
         return Err("The gateway requires an explicit private IPv4 address.".into());
     }
-    Ok(SocketAddr::from((ip, 4443)))
+    Ok(SocketAddr::from((ip, GATEWAY_PORT)))
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -135,7 +137,7 @@ mod tests {
     use super::*;
     #[test]
     fn private_explicit_bind_only() {
-        assert_eq!(bind_address("192.168.0.48").unwrap().to_string(), "192.168.0.48:4443");
+        assert_eq!(bind_address("192.168.0.48").unwrap().to_string(), "192.168.0.48:4460");
         for ip in ["0.0.0.0", "127.0.0.1", "8.8.8.8", "192.168.0.48:4443", "192.168.0.255", "https://192.168.0.48"] {
             assert!(bind_address(ip).is_err(), "{ip}");
         }

@@ -284,10 +284,10 @@ deployment until the new client path passes end-to-end tests.
 
 ## Production native gateway — stage 2: TLS asset smoke test
 
-In remote-native mode, PILOT HMD now offers a separate TEST LOCAL GATEWAY
+With either a local or remote native game server, PILOT HMD offers a separate TEST LOCAL GATEWAY
 button and explicit private IPv4 input. The existing certificate picker is
 used for the laptop's own trusted certificate and matching key. A TLS-only
-listener binds the selected local address on port 4443. It serves a diagnostic
+listener binds the selected local address on port 4460, independent of Phoenix HTTPS on 4443 and the legacy telemetry listener on 4455. It serves a diagnostic
 /helmet page and a dedicated build-time headset JavaScript bundle. The phone
 checks secure-context status, WebGL2 availability and that the actual
 HelmetClient module loaded. No pilot tokens, world state, arbitrary filesystem
@@ -298,3 +298,9 @@ after ten minutes. The separate direct Phoenix pairing QR is unchanged.
 This does not initialize the renderer, authenticate the phone, or serve its
 models yet. Those steps remain gated on the production pairing protocol.
 The local certificate must cover the selected IP and be trusted on the phone.
+
+The diagnostic has its own button and status, separate from CHECK LINK.
+Local Phoenix may remain running on 4000/4443 while the native client
+serves /helmet on 4460. The legacy proof iframe still trusts only the
+4443 parent and is deliberately unchanged until authenticated gateway
+integration is implemented. A QR on 4460 is not a pairing invitation.

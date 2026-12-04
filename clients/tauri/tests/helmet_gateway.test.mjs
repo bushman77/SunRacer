@@ -34,3 +34,17 @@ test("gateway uses bounded owned tasks without requiring Tokio macros", () => {
   assert.match(gateway, /try_acquire_owned\(\)/)
   assert.doesNotMatch(gateway, /tokio::select!/)
 })
+
+test("native diagnostic is independently available with local or remote Phoenix", () => {
+  assert.match(gateway, /const GATEWAY_PORT: u16 = 4460;/)
+  assert.match(gateway, /SocketAddr::from\(\(ip, GATEWAY_PORT\)\)/)
+  assert.match(control, /if \(gateway\) gateway.hidden = !available\n/)
+  assert.match(control, /if \(!this.open \|\| !invoke \|\| this.gatewayPreparing \|\| this.relayPreparing\) return/)
+  assert.match(control, /#helmet-gateway-start/)
+  assert.match(control, /gatewayLabel.textContent = this.gatewayStatus/)
+  assert.match(control, /label.textContent = this.relayStatus/)
+  assert.match(control, /if \(this.nativeRelayInvoke\(\)\) \{\s+\+\+this.gatewayGeneration/)
+  const legacy = read("../src-tauri/src/sbs_relay_probe.rs")
+  assert.match(legacy, /SocketAddr::from\(\(ip, 4455\)\)/)
+  assert.match(legacy, /strip_suffix\(":4443"\)/)
+})

@@ -47,7 +47,7 @@ test("native production pairing never assumes the remote Phoenix server owns the
 
 test("native LAN suggestion is restricted to canonical private IPv4 addresses", () => {
   for (const address of ["192.168.0.48", "10.0.0.5", "172.31.1.2", "100.64.0.2"]) {
-    assert.equal(localHelmetGatewayOrigin(address), "https://" + address + ":4443")
+    assert.equal(localHelmetGatewayOrigin(address), "https://" + address + ":4460")
   }
   for (const address of [null, "localhost", "127.0.0.1", "8.8.8.8", "192.168.0.0",
     "192.168.0.255", "192.168.0.256", "192.168.00.48", "192.168.0.48:4443",
