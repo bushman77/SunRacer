@@ -29,8 +29,9 @@ defmodule Sunracer.OutfittingTest do
     assert view.ship.laser_slots == 1
     assert view.ship.generator_slots == 1
     assert Enum.map(view.configurations, & &1.number) == [1, 2]
+
     assert {:error, :not_enough_equipment} =
-      Outfitting.preview(pilot.id, ship.id, 1, "laser", 0, "beryl")
+             Outfitting.preview(pilot.id, ship.id, 1, "laser", 0, "beryl")
 
     assert {:ok, _} = Inventory.add_lasers(pilot.id, "beryl", 1)
     assert {:ok, _} = Inventory.add_equipment(pilot.id, "sg1", 1)
@@ -41,14 +42,19 @@ defmodule Sunracer.OutfittingTest do
     assert {:ok, shield} = Outfitting.preview(pilot.id, ship.id, 2, "generator", 0, "sg1")
     assert shield.before.shields == 0
     assert shield.after.shields == 1_000
+
     assert {:error, :slot_locked} =
-      Outfitting.preview(pilot.id, ship.id, 1, "laser", 1, "beryl")
+             Outfitting.preview(pilot.id, ship.id, 1, "laser", 1, "beryl")
+
     assert {:error, :incompatible_equipment} =
-      Outfitting.preview(pilot.id, ship.id, 1, "laser", 0, "sg1")
+             Outfitting.preview(pilot.id, ship.id, 1, "laser", 0, "sg1")
+
     assert {:error, :invalid_configuration} =
-      Outfitting.preview(pilot.id, ship.id, 3, "laser", 0, "beryl")
+             Outfitting.preview(pilot.id, ship.id, 3, "laser", 0, "beryl")
+
     assert {:error, :invalid_outfitting_command} =
-      Outfitting.preview(pilot.id, ship.id, 1, "laser", "zero", "beryl")
+             Outfitting.preview(pilot.id, ship.id, 1, "laser", "zero", "beryl")
+
     assert Inventory.laser_count(pilot.id, "beryl") == 1
   end
 
@@ -66,13 +72,22 @@ defmodule Sunracer.OutfittingTest do
     solar = Module.concat(Core.World.SessionManager, Navigation)
     assert {:ok, _} = Navigation.snapshot(solar, pilot.id)
     starbase = GreenStarbase.position_km()
+
     :sys.replace_state(solar, fn state ->
       voyage = Map.fetch!(state.voyages, pilot.id)
-      at_station = %{voyage |
-        status: :idle, location_id: nil, origin_id: nil,
-        arrival_origin_id: nil, destination_id: nil,
-        position_km: starbase, origin_position_km: starbase,
-        destination_position_km: nil}
+
+      at_station = %{
+        voyage
+        | status: :idle,
+          location_id: nil,
+          origin_id: nil,
+          arrival_origin_id: nil,
+          destination_id: nil,
+          position_km: starbase,
+          origin_position_km: starbase,
+          destination_position_km: nil
+      }
+
       %{state | voyages: Map.put(state.voyages, pilot.id, at_station)}
     end)
 
@@ -81,31 +96,48 @@ defmodule Sunracer.OutfittingTest do
     assert session.map_id == FreeFlightRegion.map_id(pilot.id)
     assert {:error, :not_docked} = GameWorld.outfitting_snapshot(session.id)
     assert {:error, :not_docked} = GameWorld.outfitting_purchase(session.id, "beryl")
+
     assert {:error, :not_docked} =
-      GameWorld.outfitting_fit(session.id, 1, "laser", 0, "beryl")
+             GameWorld.outfitting_fit(session.id, 1, "laser", 0, "beryl")
+
     assert Inventory.laser_count(pilot.id, "beryl") == 1
 
     origin = GreenStarbase.local_site()
+
     position = %World.Position{
-      x: origin.x, y: origin.y - 10.0 / 0.06, z: origin.z
+      x: origin.x,
+      y: origin.y - 10.0 / 0.06,
+      z: origin.z
     }
-    [{map_pid, _}] = Registry.lookup(Core.World.Registry,
-      {:world_map, session.map_id})
+
+    [{map_pid, _}] =
+      Registry.lookup(
+        Core.World.Registry,
+        {:world_map, session.map_id}
+      )
+
     :sys.replace_state(map_pid, fn state ->
       entity = Map.fetch!(state.entities, pilot.id)
-      %{state | entities: Map.put(state.entities, pilot.id,
-        %{entity | position: position})}
+      %{state | entities: Map.put(state.entities, pilot.id, %{entity | position: position})}
     end)
+
     assert {:ok, %{docked: true}} = GameWorld.dock(session.id)
+
     assert {:error, :station_attendant_out_of_range} =
-      GameWorld.outfitting_fit(session.id, 1, "laser", 0, "beryl")
+             GameWorld.outfitting_fit(session.id, 1, "laser", 0, "beryl")
+
     assert {:error, :station_attendant_out_of_range} =
-      GameWorld.outfitting_purchase(session.id, "beryl")
+             GameWorld.outfitting_purchase(session.id, "beryl")
+
     assert Inventory.laser_count(pilot.id, "beryl") == 1
 
     # Only the server's station-position restore helper can set a test pose.
-    assert :ok = World.restore_station_position(session.id,
-      %{room_id: "outfitting", x: -49.0, z: -181.0, yaw: 0.0})
+    assert :ok =
+             World.restore_station_position(
+               session.id,
+               %{room_id: "outfitting", x: -49.0, z: -181.0, yaw: 0.0}
+             )
+
     assert {:ok, view} = GameWorld.outfitting_snapshot(session.id)
     assert view.active_configuration == 1
     assert Enum.any?(view.inventory, &(&1.id == "beryl" and &1.quantity == 1))
@@ -145,29 +177,36 @@ defmodule Sunracer.OutfittingTest do
     assert Sunracer.Accounts.get_player_account!(pilot.id).credits == pilot.credits
 
     assert {:error, :insufficient_credits} =
-      GameWorld.outfitting_purchase(session.id, "beryl")
+             GameWorld.outfitting_purchase(session.id, "beryl")
+
     assert {:error, :not_for_sale} =
-      GameWorld.outfitting_purchase(session.id, "fake")
+             GameWorld.outfitting_purchase(session.id, "fake")
+
     assert Inventory.laser_count(pilot.id, "beryl") == 1
 
     account = Sunracer.Accounts.get_player_account!(pilot.id)
+
     {:ok, _funded} =
       account
       |> Ecto.Changeset.change(credits: 80_000)
       |> Repo.update()
 
     assert {:ok, %{receipt: first, outfitting: stocked}} =
-      GameWorld.outfitting_purchase(session.id, "beryl")
+             GameWorld.outfitting_purchase(session.id, "beryl")
+
     assert first.price == 35_000
     assert first.credits_remaining == 45_000
     assert stocked.credits == 45_000
     assert Enum.find(stocked.inventory, &(&1.id == "beryl")).quantity == 2
 
     assert {:ok, %{receipt: second}} =
-      GameWorld.outfitting_purchase(session.id, "beryl")
+             GameWorld.outfitting_purchase(session.id, "beryl")
+
     assert second.credits_remaining == 10_000
+
     assert {:error, :insufficient_credits} =
-      GameWorld.outfitting_purchase(session.id, "beryl")
+             GameWorld.outfitting_purchase(session.id, "beryl")
+
     assert Inventory.laser_count(pilot.id, "beryl") == 3
     assert Sunracer.Accounts.get_player_account!(pilot.id).credits == 10_000
 
@@ -175,9 +214,11 @@ defmodule Sunracer.OutfittingTest do
     assert launched.damage == 10
     assert launched.hull == damaged.hull
     assert launched.shields == 0
+
     assert {:error, :not_docked} =
-      GameWorld.outfitting_fit(session.id, 1, "laser", 0, "beryl")
+             GameWorld.outfitting_fit(session.id, 1, "laser", 0, "beryl")
+
     assert {:error, :not_docked} =
-      GameWorld.outfitting_purchase(session.id, "beryl")
+             GameWorld.outfitting_purchase(session.id, "beryl")
   end
 end

@@ -4,18 +4,27 @@ defmodule SunracerWeb.PartyChatChannel do
   alias SunracerWeb.{ChatLimiter, ChatMessage, PartyManager, PilotPresence}
 
   @impl true
-  def join("chat:party", _payload,
-           %{assigns: %{socket_role: :pilot, current_player_id: id, current_pilot_name: name}} = socket)
+  def join(
+        "chat:party",
+        _payload,
+        %{assigns: %{socket_role: :pilot, current_player_id: id, current_pilot_name: name}} =
+          socket
+      )
       when is_integer(id) and is_binary(name) do
     case Process.whereis(PartyManager) do
-      nil -> {:error, %{reason: "party_unavailable"}}
+      nil ->
+        {:error, %{reason: "party_unavailable"}}
+
       manager ->
         ref = Process.monitor(manager)
+
         case PartyManager.register(id, name) do
           {:ok, snapshot} ->
             send(self(), :after_join)
             {:ok, snapshot, assign(socket, :party_manager_ref, ref)}
-          {:error, reason} -> {:error, %{reason: reason}}
+
+          {:error, reason} ->
+            {:error, %{reason: reason}}
         end
     end
   end
@@ -24,8 +33,11 @@ defmodule SunracerWeb.PartyChatChannel do
 
   @impl true
   def handle_info(:after_join, socket) do
-    {:ok, _} = PilotPresence.track(socket, to_string(socket.assigns.current_player_id),
-      %{pilot_name: socket.assigns.current_pilot_name})
+    {:ok, _} =
+      PilotPresence.track(socket, to_string(socket.assigns.current_player_id), %{
+        pilot_name: socket.assigns.current_pilot_name
+      })
+
     push(socket, "presence_state", PilotPresence.list(socket))
     {:noreply, socket}
   end
@@ -39,17 +51,22 @@ defmodule SunracerWeb.PartyChatChannel do
     unless message.pilot_id in Accounts.chat_ignored_ids(socket.assigns.current_player_id) do
       push(socket, "party_message", message)
     end
+
     {:noreply, socket}
   end
 
-  def handle_info({:DOWN, ref, :process, _pid, _}, %{assigns: %{party_manager_ref: ref}} = socket),
-    do: {:stop, :party_manager_restarted, socket}
+  def handle_info(
+        {:DOWN, ref, :process, _pid, _},
+        %{assigns: %{party_manager_ref: ref}} = socket
+      ),
+      do: {:stop, :party_manager_restarted, socket}
 
   def handle_info(_, socket), do: {:noreply, socket}
 
   @impl true
   def handle_in("invite", %{"pilot_name" => name}, socket) when is_binary(name) do
     id = socket.assigns.current_player_id
+
     with true <- ChatLimiter.allow?(id),
          %{id: target} when target != id <- Accounts.get_chat_pilot(name),
          false <- blocked?(id, target) do
@@ -62,7 +79,9 @@ defmodule SunracerWeb.PartyChatChannel do
 
   def handle_in("accept", %{"invitation_id" => token}, socket) when is_integer(token) do
     id = socket.assigns.current_player_id
-    with {:ok, %{invitation: %{id: ^token, inviter_id: inviter}}} <- PartyManager.action(:snapshot),
+
+    with {:ok, %{invitation: %{id: ^token, inviter_id: inviter}}} <-
+           PartyManager.action(:snapshot),
          false <- blocked?(id, inviter) do
       action_reply(PartyManager.action({:accept, token}), socket)
     else
@@ -78,6 +97,7 @@ defmodule SunracerWeb.PartyChatChannel do
   def handle_in(event, %{"pilot_id" => target}, socket)
       when event in ["remove", "transfer"] and is_integer(target) do
     action = if event == "remove", do: :remove, else: :transfer
+
     if ChatLimiter.allow?(socket.assigns.current_player_id),
       do: action_reply(PartyManager.action({action, target}), socket),
       else: action_reply({:error, "rate_limited"}, socket)

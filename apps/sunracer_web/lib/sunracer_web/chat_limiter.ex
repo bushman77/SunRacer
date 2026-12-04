@@ -30,9 +30,12 @@ defmodule SunracerWeb.ChatLimiter do
   @impl true
   def handle_info(:prune, state) do
     now = System.monotonic_time(:millisecond)
-    state = Map.reject(state, fn {_id, times} ->
-      Enum.all?(times, &(&1 <= now - @window_ms))
-    end)
+
+    state =
+      Map.reject(state, fn {_id, times} ->
+        Enum.all?(times, &(&1 <= now - @window_ms))
+      end)
+
     Process.send_after(self(), :prune, @window_ms)
     {:noreply, state}
   end

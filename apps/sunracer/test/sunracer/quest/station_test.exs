@@ -23,14 +23,28 @@ defmodule Sunracer.Quest.StationTest do
     now = DateTime.utc_now()
     p = ctx.mission.prerequisite
 
-    Repo.insert!(%Progress{
-      user_id: ctx.pilot, chapter: Prologue.chapter(), step: 10, skipped: false,
-      flags: %{}, step_started_at: now, completed_at: now
-    }, on_conflict: :nothing, conflict_target: [:user_id, :chapter])
+    Repo.insert!(
+      %Progress{
+        user_id: ctx.pilot,
+        chapter: Prologue.chapter(),
+        step: 10,
+        skipped: false,
+        flags: %{},
+        step_started_at: now,
+        completed_at: now
+      },
+      on_conflict: :nothing,
+      conflict_target: [:user_id, :chapter]
+    )
 
     Repo.insert!(%Progress{
-      user_id: ctx.pilot, chapter: p.chapter, step: 10, skipped: false,
-      flags: Map.new(p.flags, &{&1, true}), step_started_at: now, completed_at: now
+      user_id: ctx.pilot,
+      chapter: p.chapter,
+      step: 10,
+      skipped: false,
+      flags: Map.new(p.flags, &{&1, true}),
+      step_started_at: now,
+      completed_at: now
     })
 
     for {id, credits} <- Enum.zip(p.receipts, [200, 400, 600]) do
@@ -43,7 +57,10 @@ defmodule Sunracer.Quest.StationTest do
   defp reply(contact) do
     npc = Enum.find(StationAttendants.public(contact.station), &(&1.id == contact.npc))
     pose = %{room_id: npc.room_id, x: npc.x, z: npc.z}
-    assert {:ok, response} = StationAttendants.talk(contact.station, pose, @ship, npc.id, "greeting")
+
+    assert {:ok, response} =
+             StationAttendants.talk(contact.station, pose, @ship, npc.id, "greeting")
+
     response
   end
 
@@ -94,7 +111,7 @@ defmodule Sunracer.Quest.StationTest do
       assert {:error, :quest_offer_required} = talk(ctx, ctx.mission.accept, wrong)
     end
 
-    assert context.expires_at - System.monotonic_time(:second) in 295..300
+    assert (context.expires_at - System.monotonic_time(:second)) in 295..300
 
     expired = %{context | expires_at: System.monotonic_time(:second) - 1}
     assert {:error, :quest_offer_expired} = talk(ctx, ctx.mission.accept, expired)
@@ -112,7 +129,10 @@ defmodule Sunracer.Quest.StationTest do
     assert {:ok, preview, context} = talk(ctx, ctx.sera.fee.preview)
     assert preview.message =~ "Forty credits"
     assert credits(ctx) == 500
-    assert {:error, :quest_fee_preview_required} = talk(ctx, ctx.sera.contact, %{context | session_id: 999})
+
+    assert {:error, :quest_fee_preview_required} =
+             talk(ctx, ctx.sera.contact, %{context | session_id: 999})
+
     expired = %{context | expires_at: System.monotonic_time(:second) - 1}
     assert {:error, :quest_fee_preview_expired} = talk(ctx, ctx.sera.contact, expired)
     assert credits(ctx) == 500
@@ -173,26 +193,41 @@ defmodule Sunracer.Quest.StationTest do
 
     assert Station.story_snapshot(ctx.pilot) == nil
     qualify(ctx, 39)
-    assert %{chapter: "sol.following_money", step: 1, total_steps: 4,
-      complete: false, can_skip: false, reward: nil} = Station.story_snapshot(ctx.pilot)
+
+    assert %{
+             chapter: "sol.following_money",
+             step: 1,
+             total_steps: 4,
+             complete: false,
+             can_skip: false,
+             reward: nil
+           } = Station.story_snapshot(ctx.pilot)
 
     greeting = reply(ctx.mission.offer)
-    assert Station.attach_topics(greeting, ctx.pilot, "greeting").message =~ "lead on the clearing account"
+
+    assert Station.attach_topics(greeting, ctx.pilot, "greeting").message =~
+             "lead on the clearing account"
+
     accept(ctx)
+
     assert %{step: 2, prompt: %{checks: [%{done: false}, %{done: false}]}} =
              Station.story_snapshot(ctx.pilot)
 
     assert {:ok, _, nil} = talk(ctx, ctx.tarek.contact)
+
     assert %{step: 3, prompt: %{checks: [%{done: true}, %{done: false}]}} =
              Station.story_snapshot(ctx.pilot)
 
     assert {:ok, _, context} = talk(ctx, ctx.sera.fee.preview)
     assert {:ok, _, nil} = talk(ctx, ctx.sera.contact, context)
+
     assert %{step: 4, complete: false, prompt: %{objective: objective}} =
              Station.story_snapshot(ctx.pilot)
+
     assert objective =~ "Return to Juno"
 
     assert {:ok, _, nil} = talk(ctx, ctx.mission.turn_in)
+
     assert %{complete: true, reward: %{credits: 260}, prompt: %{action: nil}} =
              Station.story_snapshot(ctx.pilot)
 
@@ -208,12 +243,21 @@ defmodule Sunracer.Quest.StationTest do
     qualify(ctx, 500)
     accept(ctx)
     wrong = reply(%{station: @green, npc: "missions"})
+
     assert {:error, :invalid_station_topic} =
              Station.handle(ctx.catalog, @session, ctx.pilot, wrong, ctx.tarek.contact.topic, nil)
 
     mercury = reply(%{station: "sol:base:mercury", npc: "operations"})
+
     assert {:error, :invalid_station_topic} =
-             Station.handle(ctx.catalog, @session, ctx.pilot, mercury, ctx.tarek.contact.topic, nil)
+             Station.handle(
+               ctx.catalog,
+               @session,
+               ctx.pilot,
+               mercury,
+               ctx.tarek.contact.topic,
+               nil
+             )
 
     assert {:ok, state} = state(ctx)
     assert MapSet.size(state.completed) == 0

@@ -38,13 +38,25 @@ defmodule Sunracer.Quest.DialogueTest do
   end
 
   defp options(ctx, npc, previous \\ nil) do
-    Dialogue.options(ctx.mission, ctx.state, ctx.registry, reply(@green, npc), ctx.facts, previous)
+    Dialogue.options(
+      ctx.mission,
+      ctx.state,
+      ctx.registry,
+      reply(@green, npc),
+      ctx.facts,
+      previous
+    )
   end
 
   defp transition(ctx, kind, contact, id) do
     event = %Event{
-      id: id, kind: kind, pilot_id: 42, mission_id: ctx.mission.id,
-      revision: ctx.mission.revision, system_id: "sol", contact: contact
+      id: id,
+      kind: kind,
+      pilot_id: 42,
+      mission_id: ctx.mission.id,
+      revision: ctx.mission.revision,
+      system_id: "sol",
+      contact: contact
     }
 
     assert {:ok, state, _effects} = Engine.apply(ctx.mission, ctx.state, event, ctx.facts)
@@ -55,8 +67,15 @@ defmodule Sunracer.Quest.DialogueTest do
     assert [%{kind: :offer}] = options(ctx, "missions")
     assert [] = options(ctx, "trade")
     assert [] = options(ctx, "resupply")
-    assert [] = Dialogue.options(ctx.mission, ctx.state, ctx.registry,
-      reply("sol:base:mercury", "operations"), ctx.facts)
+
+    assert [] =
+             Dialogue.options(
+               ctx.mission,
+               ctx.state,
+               ctx.registry,
+               reply("sol:base:mercury", "operations"),
+               ctx.facts
+             )
   end
 
   test "prerequisite and pilot isolation prevent premature offer visibility", ctx do
@@ -68,14 +87,22 @@ defmodule Sunracer.Quest.DialogueTest do
   test "explicit acceptance only appears after the exact offer context", ctx do
     assert [%{kind: :offer}] = options(ctx, "missions")
     assert [%{kind: :offer}] = options(ctx, "missions", {:offer, ctx.tarek.contact})
+
     assert [%{kind: :accept, id: id}] =
              options(ctx, "missions", {:offer, ctx.mission.offer})
 
     assert id == ctx.mission.accept.topic
 
     assert {:error, :invalid_station_topic} =
-             Dialogue.resolve(ctx.mission, ctx.state, ctx.registry, reply(@green, "missions"),
-               ctx.facts, nil, id)
+             Dialogue.resolve(
+               ctx.mission,
+               ctx.state,
+               ctx.registry,
+               reply(@green, "missions"),
+               ctx.facts,
+               nil,
+               id
+             )
   end
 
   test "accepted mission exposes parallel objectives but hides the hand-in", ctx do
@@ -107,14 +134,28 @@ defmodule Sunracer.Quest.DialogueTest do
 
   test "dialogue resolves authored content only for an eligible exact contact and action", ctx do
     assert {:ok, %{kind: :offer, response: response}} =
-             Dialogue.resolve(ctx.mission, ctx.state, ctx.registry, reply(@green, "missions"),
-               ctx.facts, nil, ctx.mission.offer.topic)
+             Dialogue.resolve(
+               ctx.mission,
+               ctx.state,
+               ctx.registry,
+               reply(@green, "missions"),
+               ctx.facts,
+               nil,
+               ctx.mission.offer.topic
+             )
 
     assert response =~ "clearing account"
 
     assert {:error, :invalid_station_topic} =
-             Dialogue.resolve(ctx.mission, ctx.state, ctx.registry, reply(@green, "trade"),
-               ctx.facts, nil, ctx.mission.offer.topic)
+             Dialogue.resolve(
+               ctx.mission,
+               ctx.state,
+               ctx.registry,
+               reply(@green, "trade"),
+               ctx.facts,
+               nil,
+               ctx.mission.offer.topic
+             )
 
     mismatched = Map.put(reply(@green, "missions"), :station_id, "sol:base:mercury")
     assert [] = Dialogue.options(ctx.mission, ctx.state, ctx.registry, mismatched, ctx.facts)

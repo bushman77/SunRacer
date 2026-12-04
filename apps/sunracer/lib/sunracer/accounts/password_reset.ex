@@ -21,13 +21,14 @@ defmodule Sunracer.Accounts.PasswordReset do
 
   def allowed?(previous, now) do
     last = previous["requested_at"]
+
     (not is_integer(last) or now - last >= 60) and
       (not within_window?(previous, now) or (previous["count"] || 0) < 5)
   end
 
   def valid?(%{"hash" => expected, "expires_at" => expiry}, token, now)
       when is_binary(expected) and byte_size(expected) == 64 and
-           is_binary(token) and byte_size(token) == 43 and is_integer(expiry) do
+             is_binary(token) and byte_size(token) == 43 and is_integer(expiry) do
     now < expiry and :crypto.hash_equals(expected, digest(token))
   end
 

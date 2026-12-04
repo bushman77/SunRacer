@@ -6,12 +6,13 @@ defmodule Core.Universe.TacticalIdentityTest do
   test "only the pilot holding a live claim can read strategic cargo and faction" do
     server = :"#{__MODULE__}.#{System.unique_integer([:positive])}"
 
-    start_supervised!({Navigation,
-      name: server,
-      auto_tick: false,
-      tick_ms: 1_000,
-      event_sink: fn _map_id, _event, _payload -> :ok end
-    })
+    start_supervised!(
+      {Navigation,
+       name: server,
+       auto_tick: false,
+       tick_ms: 1_000,
+       event_sink: fn _map_id, _event, _payload -> :ok end}
+    )
 
     assert {:ok, _} = Navigation.set_course(server, 700, "venus")
 
@@ -23,8 +24,10 @@ defmodule Core.Universe.TacticalIdentityTest do
       end)
 
     assert %{id: encounter_id, classification: :neutral_flyby} = pending
+
     assert {:ok, %{tactical_encounter: tactical}} =
-      Navigation.enter_tactical(server, 700, encounter_id)
+             Navigation.enter_tactical(server, 700, encounter_id)
+
     assert tactical.id == encounter_id
 
     assert {:ok, contact} = Navigation.tactical_contact(server, 700, encounter_id)
@@ -36,13 +39,15 @@ defmodule Core.Universe.TacticalIdentityTest do
     assert contact.ship_class == "scow"
 
     assert {:error, :no_tactical_encounter} =
-      Navigation.tactical_contact(server, 701, encounter_id)
+             Navigation.tactical_contact(server, 701, encounter_id)
+
     assert {:error, :no_tactical_encounter} =
-      Navigation.tactical_contact(server, 700, "forged-id")
+             Navigation.tactical_contact(server, 700, "forged-id")
 
     assert :ok = Navigation.set_faction_standing(server, 700, "helios_couriers", -30)
     assert :sys.get_state(server).pilot_reputations[700]["helios_couriers"] == -30
+
     assert :sys.get_state(server).pilot_reputations[701] == %{} or
-           not Map.has_key?(:sys.get_state(server).pilot_reputations, 701)
+             not Map.has_key?(:sys.get_state(server).pilot_reputations, 701)
   end
 end

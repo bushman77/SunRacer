@@ -12,8 +12,11 @@ defmodule Sunracer.Repo.Migrations.CreatePilotLocationCheckpoints do
       add :pose_attitude, :map
       timestamps(type: :utc_datetime_usec)
     end
+
     create unique_index(:pilot_location_checkpoints, [:player_id])
+
     create constraint(:pilot_location_checkpoints, :pilot_location_pose_voyage_valid,
-      check: "pose_voyage_number IS NULL OR pose_voyage_number >= 0")
+             check: "pose_voyage_number IS NULL OR pose_voyage_number >= 0"
+           )
   end
 end

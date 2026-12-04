@@ -25,8 +25,12 @@ defmodule SunracerWeb.EquipmentController do
       items =
         EquipmentCatalog.all()
         |> Enum.map(fn item ->
-          %{id: item.id, name: item.name, category: item.category,
-            count: Inventory.equipment_count(account.id, item.id)}
+          %{
+            id: item.id,
+            name: item.name,
+            category: item.category,
+            count: Inventory.equipment_count(account.id, item.id)
+          }
         end)
 
       standings =
@@ -55,7 +59,8 @@ defmodule SunracerWeb.EquipmentController do
         lasers: Enum.filter(items, &(&1.category == :laser)),
         generators: Enum.filter(items, &(&1.category in [:generator, :shield])),
         laser_slots: loadout.lasers["ship"] |> Enum.take(ship.laser_slots) |> Enum.with_index(),
-        generator_slots: loadout.generators["ship"] |> Enum.take(ship.generator_slots) |> Enum.with_index()
+        generator_slots:
+          loadout.generators["ship"] |> Enum.take(ship.generator_slots) |> Enum.with_index()
       )
     else
       _ -> conn |> put_flash(:error, "Equipment locker unavailable.") |> redirect(to: ~p"/")
@@ -69,12 +74,16 @@ defmodule SunracerWeb.EquipmentController do
         case Accounts.activate_configuration(conn.assigns.current_player.id, configuration) do
           {:ok, _} ->
             conn
-            |> put_flash(:info, "Configuration #{configuration} selected. Return to cockpit to apply it.")
+            |> put_flash(
+              :info,
+              "Configuration #{configuration} selected. Return to cockpit to apply it."
+            )
             |> redirect(to: ~p"/equipment?config=#{configuration}")
 
           {:error, _} ->
-            conn |> put_flash(:error, "Could not activate configuration.")
-                 |> redirect(to: ~p"/equipment")
+            conn
+            |> put_flash(:error, "Could not activate configuration.")
+            |> redirect(to: ~p"/equipment")
         end
 
       _ ->
@@ -87,8 +96,7 @@ defmodule SunracerWeb.EquipmentController do
   end
 
   @doc "An equip/unequip transfer is performed only for this account's active ship."
-  def update(conn, %{"config" => cfg, "field" => field, "slot" => slot,
-                     "item_id" => item_id}) do
+  def update(conn, %{"config" => cfg, "field" => field, "slot" => slot, "item_id" => item_id}) do
     account = conn.assigns.current_player
 
     with {:ok, configuration} <- parse_configuration(cfg),

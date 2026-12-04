@@ -33,11 +33,14 @@ defmodule SunracerWeb.UserSocket do
   def connect(%{"helmet_token" => credential}, socket, _connect_info) do
     case Helmets.authenticate(credential) do
       {:ok, device} ->
-        {:ok, socket
+        {:ok,
+         socket
          |> assign(:socket_role, :helmet)
          |> assign(:helmet_player_id, device.player_id)
          |> assign(:helmet_device_id, device.id)}
-      :error -> :error
+
+      :error ->
+        :error
     end
   end
 
@@ -46,5 +49,6 @@ defmodule SunracerWeb.UserSocket do
   @impl true
   def id(%{assigns: %{socket_role: :pilot, current_player_id: player_id}}),
     do: "player_socket:#{player_id}"
+
   def id(_socket), do: nil
 end

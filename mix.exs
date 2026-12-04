@@ -73,6 +73,7 @@ defmodule Sunracer.Umbrella.MixProject do
       ]
     ]
   end
+
   defp run_web_asset_task(task) do
     project_dir = Path.expand("apps/sunracer_web", __DIR__)
     Mix.shell().info("Building assets in #{project_dir} via mix #{task}")
@@ -87,5 +88,4 @@ defmodule Sunracer.Umbrella.MixProject do
         Mix.raise("Web asset task #{task} failed with exit code #{exit_code}")
     end
   end
-
 end

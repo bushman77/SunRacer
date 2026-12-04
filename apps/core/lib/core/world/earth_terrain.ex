@@ -26,7 +26,9 @@ defmodule Core.World.EarthTerrain do
 
   def vertex(x, z) do
     case Core.World.EarthDem.sample(x, z) do
-      nil -> procedural_vertex(x, z)
+      nil ->
+        procedural_vertex(x, z)
+
       elevation ->
         # Grade the authored spaceport into the satellite-derived landscape.
         t = max(0.0, min(1.0, (max(abs(x), abs(z)) - 70.0) / 530.0))
@@ -42,8 +44,14 @@ defmodule Core.World.EarthTerrain do
     broad = 45.0 + 35.0 * :math.sin(x / 310.0) * :math.cos(z / 380.0)
     detail = 8.0 * :math.sin((x + z) / 63.0) + 5.0 * :math.cos((x - z) / 39.0)
     ridge = 220.0 * :math.exp(-:math.pow((z + 930.0 + 180.0 * :math.sin(x / 480.0)) / 260.0, 2))
-    hill = 95.0 * :math.exp(-(:math.pow((x - 520.0) / 280.0, 2) +
-      :math.pow((z - 340.0) / 410.0, 2)))
+
+    hill =
+      95.0 *
+        :math.exp(
+          -(:math.pow((x - 520.0) / 280.0, 2) +
+              :math.pow((z - 340.0) / 410.0, 2))
+        )
+
     blend * (broad + detail + ridge + hill)
   end
 

@@ -16,7 +16,10 @@ defmodule Core.Universe.InterstellarCatalogTest do
     systems = StarSystems.all()
     assert length(systems) >= 21
     assert length(Enum.uniq_by(systems, & &1.id)) == length(systems)
-    assert {:ok, %{name: "Alpha Centauri", provisional?: true}} = StarSystems.fetch("alpha_centauri")
+
+    assert {:ok, %{name: "Alpha Centauri", provisional?: true}} =
+             StarSystems.fetch("alpha_centauri")
+
     assert {:ok, []} = StarSystems.bodies("alpha_centauri")
     assert :error = StarSystems.body("alpha_centauri", "haven")
     assert :error = StarSystems.game_position_km("alpha_centauri", "haven")
@@ -27,19 +30,27 @@ defmodule Core.Universe.InterstellarCatalogTest do
   test "campaign is one ordered chain from SOL through every charted system" do
     systems = StarSystems.all()
     assert Enum.map(systems, & &1.campaign_phase) == Enum.to_list(1..length(systems))
+
     assert Enum.take(Enum.map(systems, & &1.id), 6) ==
              ["sol", "alpha_centauri", "barnard", "sirius", "epsilon_eridani", "tau_ceti"]
+
     links = Wormholes.campaign_links()
     assert length(links) == length(systems) - 1
 
     for {[from, to], link} <- Enum.zip(Enum.chunk_every(systems, 2, 1, :discard), links) do
-      assert link == %{from_system_id: from.id, to_system_id: to.id,
-        unlock_after_phase: from.campaign_phase}
+      assert link == %{
+               from_system_id: from.id,
+               to_system_id: to.id,
+               unlock_after_phase: from.campaign_phase
+             }
     end
 
     for %{mouths: [from, to]} <- Wormholes.all() do
-      assert Enum.any?(links, &(&1.from_system_id == from.system_id and
-        &1.to_system_id == to.system_id))
+      assert Enum.any?(
+               links,
+               &(&1.from_system_id == from.system_id and
+                   &1.to_system_id == to.system_id)
+             )
     end
   end
 
@@ -57,9 +68,16 @@ defmodule Core.Universe.InterstellarCatalogTest do
   end
 
   test "Alpha Centauri approach is beyond Pluto in the east-southeast Atlas sector" do
-    assert [%{id: "sol_alpha_mouth", position_km: point,
-      destination_system_id: "alpha_centauri", transit_available: false,
-      name: "Alpha Centauri Wormhole"}] = Wormholes.charted_mouths("sol")
+    assert [
+             %{
+               id: "sol_alpha_mouth",
+               position_km: point,
+               destination_system_id: "alpha_centauri",
+               transit_available: false,
+               name: "Alpha Centauri Wormhole"
+             }
+           ] = Wormholes.charted_mouths("sol")
+
     assert {:ok, ^point} = Sol.waypoint(point)
     assert point.x > 0 and point.y > 0 and point.z == 0
     radius = :math.sqrt(point.x * point.x + point.y * point.y)
@@ -72,8 +90,10 @@ defmodule Core.Universe.InterstellarCatalogTest do
   test "a mouth in another system cannot be resolved as a local entry" do
     assert {:error, :unknown_wormhole} =
              Wormholes.paired_mouth("sol", "alpha_sol_mouth")
+
     assert {:error, :unknown_wormhole} =
              Wormholes.paired_mouth("sol", "invented")
+
     assert [%{id: "sol_alpha_mouth"}] = Wormholes.mouths("sol")
     assert length(Wormholes.mouths("alpha_centauri")) == 2
     assert Wormholes.mouths("unknown") == []

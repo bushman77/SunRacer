@@ -33,7 +33,9 @@ defmodule Sunracer.Email.ProbeTest do
   test "rejects invalid destination email addresses" do
     Application.put_env(:sunracer_web, :email_delivery_configured, true)
     assert {:error, :invalid_recipient} = Probe.send_test("not an email")
-    assert {:error, :invalid_recipient} = Probe.send_test("pilot@example.test\nbcc:someone@example.test")
+
+    assert {:error, :invalid_recipient} =
+             Probe.send_test("pilot@example.test\nbcc:someone@example.test")
   end
 
   test "delivers an operator smoke test using Swoosh.Test without account creation" do
@@ -44,6 +46,7 @@ defmodule Sunracer.Email.ProbeTest do
     assert_email_sent(fn email ->
       assert email.subject == "SunRacer email delivery test"
       assert email.text_body =~ "No pilot account was created"
+
       assert Enum.any?(email.to, fn {_name, address} ->
                address == "pilot@example.test"
              end)

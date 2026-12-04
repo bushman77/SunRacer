@@ -1,8 +1,9 @@
 import Config
 
 # Experimental scripted campaign is opt-in on the development server only.
-config :sunracer, :scripted_quests_enabled,
-  config_env() == :dev and System.get_env("SUNRACER_SCRIPTED_QUESTS") == "1"
+config :sunracer,
+       :scripted_quests_enabled,
+       config_env() == :dev and System.get_env("SUNRACER_SCRIPTED_QUESTS") == "1"
 
 # config/runtime.exs is executed for all environments, including
 # during releases. It is executed after compilation and before the
@@ -12,8 +13,9 @@ config :sunracer, :scripted_quests_enabled,
 # The block below contains prod specific runtime configuration.
 
 # Coarse global terrain is opt-in; an unset directory leaves delivery disabled.
-config :sunracer_web, :terrain_pack_directory,
-  if(config_env() != :test, do: System.get_env("SUNRACER_TERRAIN_PACK_DIR"), else: nil)
+config :sunracer_web,
+       :terrain_pack_directory,
+       if(config_env() != :test, do: System.get_env("SUNRACER_TERRAIN_PACK_DIR"), else: nil)
 
 # Local Phoenix listens on TCP 4000. Production supports HTTPS via Caddy
 # on 443, or optional direct Phoenix TLS on 4000.
@@ -96,6 +98,7 @@ if config_env() == :prod do
       if(System.get_env("RESEND_API_KEY"), do: "resend", else: "none")
 
   registration_from = System.get_env("REGISTRATION_FROM_EMAIL")
+
   sender_valid? =
     is_binary(registration_from) and
       Regex.match?(~r/\A[^\s@]+@[^\s@]+\.[^\s@]+\z/, registration_from)
@@ -108,6 +111,7 @@ if config_env() == :prod do
   end
 
   smtp_host = System.get_env("SMTP_HOST")
+
   smtp_port =
     case Integer.parse(System.get_env("SMTP_PORT") || "587") do
       {port, ""} when port in [465, 587, 2525] -> port
@@ -140,7 +144,9 @@ if config_env() == :prod do
   cond do
     not transport_ready? ->
       if email_provider != "none" do
-        IO.warn("SunRacer email configuration is incomplete; outbound mail and public registration are disabled")
+        IO.warn(
+          "SunRacer email configuration is incomplete; outbound mail and public registration are disabled"
+        )
       end
 
     email_provider == "resend" ->
@@ -171,21 +177,24 @@ if config_env() == :prod do
           [ssl: false, tls_options: tls_options]
         end
 
-      config :sunracer, Sunracer.Mailer,
-        [
-          adapter: Swoosh.Adapters.SMTP,
-          relay: smtp_host,
-          port: smtp_port,
-          username: System.fetch_env!("SMTP_USERNAME"),
-          password: System.fetch_env!("SMTP_PASSWORD"),
-          auth: :always,
-          tls: :always,
-          retries: 1
-        ] ++ connection_options
+      config :sunracer,
+             Sunracer.Mailer,
+             [
+               adapter: Swoosh.Adapters.SMTP,
+               relay: smtp_host,
+               port: smtp_port,
+               username: System.fetch_env!("SMTP_USERNAME"),
+               password: System.fetch_env!("SMTP_PASSWORD"),
+               auth: :always,
+               tls: :always,
+               retries: 1
+             ] ++ connection_options
   end
 
   if registration_open? and not transport_ready? do
-    IO.warn("SunRacer registration was requested but mail delivery is not ready; signup remains disabled")
+    IO.warn(
+      "SunRacer registration was requested but mail delivery is not ready; signup remains disabled"
+    )
   end
 
   config :sunracer, :dns_cluster_query, System.get_env("DNS_CLUSTER_QUERY")

@@ -23,8 +23,12 @@ defmodule Sunracer.ShipConditionTest do
     assert {:error, :unverified_repair} =
              ShipCondition.save_verified(account.id, ship.id, initial)
 
-    assert {:ok, updated} = ShipCondition.load_or_initialize(account.id, ship.id,
-      %{hit_points: initial.max_hull + 100, shields: initial.max_shields + 100})
+    assert {:ok, updated} =
+             ShipCondition.load_or_initialize(account.id, ship.id, %{
+               hit_points: initial.max_hull + 100,
+               shields: initial.max_shields + 100
+             })
+
     assert updated.hull == report.hull
     assert updated.shields == report.shields
     assert updated.max_hull == initial.max_hull + 100
@@ -38,7 +42,9 @@ defmodule Sunracer.ShipConditionTest do
 
     assert {:error, :ship_not_owned} =
              ShipCondition.load_or_initialize(stranger.id, ship.id, stats)
+
     assert {:ok, initial} = ShipCondition.load_or_initialize(owner.id, ship.id, stats)
+
     assert {:error, :ship_not_owned} =
              ShipCondition.save_verified(stranger.id, ship.id, initial)
   end
@@ -55,10 +61,13 @@ defmodule Sunracer.ShipConditionTest do
 
     destroyed = %{initial | hull: 0, shields: 0, status: :destroyed}
     assert :ok = ShipCondition.save_verified(owner.id, ship.id, destroyed)
+
     assert {:error, :ship_not_owned} =
              ShipCondition.repair_for_respawn(stranger.id, ship.id, stats)
+
     assert {:ok, ^initial} = ShipCondition.repair_for_respawn(owner.id, ship.id, stats)
     assert {:ok, ^initial} = ShipCondition.load_or_initialize(owner.id, ship.id, stats)
+
     assert {:error, :ship_not_destroyed} =
              ShipCondition.repair_for_respawn(owner.id, ship.id, stats)
   end
@@ -71,8 +80,10 @@ defmodule Sunracer.ShipConditionTest do
     assert {:ok, initial} = ShipCondition.load_or_initialize(owner.id, ship.id, stats)
     destroyed = %{initial | hull: 0, shields: 0, status: :destroyed}
     assert :ok = ShipCondition.save_verified(owner.id, ship.id, destroyed)
+
     assert {:ok, ^destroyed} =
              ShipCondition.load_or_initialize(owner.id, ship.id, stats)
+
     assert {:error, :invalid_ship_condition} =
              ShipCondition.save_verified(owner.id, ship.id, %{destroyed | hull: 1})
   end

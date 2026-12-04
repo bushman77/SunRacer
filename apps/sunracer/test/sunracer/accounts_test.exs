@@ -120,6 +120,7 @@ defmodule Sunracer.AccountsTest do
       assert byte_size(stored.verification["hash"]) == 64
       refute stored.verification["hash"] == account.verification_token
       assert is_nil(stored.verification_token)
+
       assert {:error, :invalid_or_expired_token} =
                Accounts.verify_account(account.id, "wrong-token")
 
@@ -137,6 +138,7 @@ defmodule Sunracer.AccountsTest do
       assert {:ok, verified} = Accounts.verify_account(account.id, resent.verification_token)
       assert verified.verification["verified"] == true
       refute Map.has_key?(verified.verification, "hash")
+
       assert {:error, :already_verified} =
                Accounts.verify_account(account.id, resent.verification_token)
     end
@@ -194,12 +196,19 @@ defmodule Sunracer.AccountsTest do
     test "active loadout configuration persists, defaults to C-1 and rejects invalid choices" do
       account = player_account_fixture()
       assert Sunracer.World.active_configuration(account.id) == 1
+
       assert {:error, :invalid_configuration} =
-        Accounts.activate_configuration(account.id, 3)
+               Accounts.activate_configuration(account.id, 3)
+
       assert {:ok, _} = Accounts.activate_configuration(account.id, 2)
       assert Sunracer.World.active_configuration(account.id) == 2
-      assert {:ok, status} = Sunracer.World.player_status(account.id,
-        Sunracer.World.active_configuration(account.id))
+
+      assert {:ok, status} =
+               Sunracer.World.player_status(
+                 account.id,
+                 Sunracer.World.active_configuration(account.id)
+               )
+
       assert status.configuration.number == 2
     end
 

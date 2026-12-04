@@ -54,7 +54,7 @@ defmodule Sunracer.Helmets do
   def calibration(device_id) when is_integer(device_id) do
     case Repo.get(Device, device_id) do
       %Device{eye_gap_px: gap, eye_sep_mm: sep}
-          when is_integer(gap) and is_integer(sep) ->
+      when is_integer(gap) and is_integer(sep) ->
         %{eye_gap_px: gap, eye_sep_mm: sep}
 
       _ ->
@@ -77,6 +77,7 @@ defmodule Sunracer.Helmets do
         |> case do
           {:ok, saved} ->
             {:ok, %{eye_gap_px: saved.eye_gap_px, eye_sep_mm: saved.eye_sep_mm}}
+
           {:error, _changeset} ->
             {:error, :invalid_alignment}
         end
@@ -90,7 +91,9 @@ defmodule Sunracer.Helmets do
 
   def forget(player_id) when is_integer(player_id) do
     case device(player_id) do
-      nil -> :ok
+      nil ->
+        :ok
+
       device ->
         {:ok, _deleted} = Repo.delete(device)
         :ok

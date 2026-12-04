@@ -22,7 +22,7 @@ defmodule SunracerWeb.NativeClientController do
       when is_binary(username) and is_binary(password) do
     cond do
       byte_size(username) > 80 or byte_size(password) > 512 or
-          String.trim(username) == "" or password == "" ->
+        String.trim(username) == "" or password == "" ->
         invalid_login(conn)
 
       not NativeLoginLimiter.allow?(username) ->
@@ -36,10 +36,13 @@ defmodule SunracerWeb.NativeClientController do
           {:ok, account} ->
             NativeLoginLimiter.clear(username)
             payload = credentials(account)
+
             payload =
               if params["remember_me"] == true do
-                Map.merge(payload, %{remember_token: GameAuth.remember_token(account, :native),
-                  remember_expires_in: GameAuth.remember_max_age()})
+                Map.merge(payload, %{
+                  remember_token: GameAuth.remember_token(account, :native),
+                  remember_expires_in: GameAuth.remember_max_age()
+                })
               else
                 payload
               end

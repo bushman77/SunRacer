@@ -13,7 +13,9 @@ defmodule SunracerWeb.EquipmentControllerTest do
     assert redirected_to(post(conn, ~p"/equipment", %{})) == ~p"/login"
   end
 
-  test "Sunracer shows authentic starter systems and two independent configurations", %{conn: conn} do
+  test "Sunracer shows authentic starter systems and two independent configurations", %{
+    conn: conn
+  } do
     account = verified_player_account_fixture()
     conn = signed_in(conn, account)
     response = html_response(get(conn, ~p"/equipment"), 200)
@@ -29,8 +31,15 @@ defmodule SunracerWeb.EquipmentControllerTest do
     assert Enum.count(LazyHTML.query(doc, "#generator-0")) == 1
     assert Enum.count(LazyHTML.query(doc, "[name='_csrf_token']")) == 3
 
-    response = html_response(get(signed_in(build_conn(), account),
-      ~p"/equipment?config=2"), 200)
+    response =
+      html_response(
+        get(
+          signed_in(build_conn(), account),
+          ~p"/equipment?config=2"
+        ),
+        200
+      )
+
     assert response =~ "Configuration 2"
   end
 
@@ -42,8 +51,7 @@ defmodule SunracerWeb.EquipmentControllerTest do
     response = html_response(get(conn, ~p"/equipment"), 200)
     assert response =~ "Beryl beam (15)"
 
-    request = %{"config" => "1", "field" => "lasers",
-                "slot" => "0", "item_id" => "beryl"}
+    request = %{"config" => "1", "field" => "lasers", "slot" => "0", "item_id" => "beryl"}
 
     result = post(signed_in(build_conn(), account), ~p"/equipment", request)
     assert redirected_to(result) == ~p"/equipment?config=1"
@@ -57,8 +65,7 @@ defmodule SunracerWeb.EquipmentControllerTest do
     assert {:ok, original} = ShipStats.for_active_ship(account.id, 2)
     assert original.damage == 10
 
-    unequip = %{"config" => "1", "field" => "lasers",
-                "slot" => "0", "item_id" => ""}
+    unequip = %{"config" => "1", "field" => "lasers", "slot" => "0", "item_id" => ""}
     result = post(signed_in(build_conn(), account), ~p"/equipment", unequip)
     assert redirected_to(result) == ~p"/equipment?config=1"
     assert Inventory.equipment_count(account.id, "beryl") == 1
@@ -75,12 +82,15 @@ defmodule SunracerWeb.EquipmentControllerTest do
     assert redirected_to(res) == ~p"/equipment?config=2"
     assert Sunracer.World.active_configuration(account.id) == 2
 
-    {:ok, status} = Sunracer.World.player_status(account.id,
-      Sunracer.World.active_configuration(account.id))
+    {:ok, status} =
+      Sunracer.World.player_status(
+        account.id,
+        Sunracer.World.active_configuration(account.id)
+      )
+
     assert status.configuration.number == 2
 
-    res = post(signed_in(build_conn(), account),
-      ~p"/equipment/activate", %{"config" => "3"})
+    res = post(signed_in(build_conn(), account), ~p"/equipment/activate", %{"config" => "3"})
     assert redirected_to(res) == ~p"/equipment"
     assert Sunracer.World.active_configuration(account.id) == 2
   end
@@ -89,15 +99,16 @@ defmodule SunracerWeb.EquipmentControllerTest do
     account = verified_player_account_fixture()
     other = verified_player_account_fixture()
     {:ok, _} = Inventory.add_equipment(other.id, "sapphire", 1)
+
     for params <- [
-      %{"config" => "1", "field" => "lasers", "slot" => "0", "item_id" => "sapphire"},
-      %{"config" => "1", "field" => "lasers", "slot" => "1", "item_id" => "beryl"},
-      %{"config" => "1", "field" => "lasers", "slot" => "-1", "item_id" => "beryl"},
-      %{"config" => "1", "field" => "lasers", "slot" => "not-a-number", "item_id" => "beryl"},
-      %{"config" => "42", "field" => "lasers", "slot" => "0", "item_id" => "beryl"}
-    ] do
-      assert redirected_to(post(signed_in(build_conn(), account),
-        ~p"/equipment", params)) =~ "/equipment"
+          %{"config" => "1", "field" => "lasers", "slot" => "0", "item_id" => "sapphire"},
+          %{"config" => "1", "field" => "lasers", "slot" => "1", "item_id" => "beryl"},
+          %{"config" => "1", "field" => "lasers", "slot" => "-1", "item_id" => "beryl"},
+          %{"config" => "1", "field" => "lasers", "slot" => "not-a-number", "item_id" => "beryl"},
+          %{"config" => "42", "field" => "lasers", "slot" => "0", "item_id" => "beryl"}
+        ] do
+      assert redirected_to(post(signed_in(build_conn(), account), ~p"/equipment", params)) =~
+               "/equipment"
     end
 
     assert {:ok, unchanged} = ShipStats.for_active_ship(account.id, 1)
@@ -107,6 +118,8 @@ defmodule SunracerWeb.EquipmentControllerTest do
 
   defp signed_in(conn, account) do
     Plug.Test.init_test_session(conn,
-      player_id: account.id, account_session_id: account.session_id)
+      player_id: account.id,
+      account_session_id: account.session_id
+    )
   end
 end

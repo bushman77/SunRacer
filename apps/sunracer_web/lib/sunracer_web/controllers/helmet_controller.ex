@@ -12,6 +12,7 @@ defmodule SunracerWeb.HelmetController do
   """
   def pair(conn, %{"code" => code} = params) when is_binary(code) do
     name = Map.get(params, "device_name", "Phone headset")
+
     conn =
       conn
       |> put_resp_header("cache-control", "no-store")
@@ -20,10 +21,13 @@ defmodule SunracerWeb.HelmetController do
     case HelmetManager.redeem(code, name) do
       {:ok, %{credential: credential}} ->
         json(conn, %{credential: credential})
+
       {:error, :invalid_pairing} ->
         conn |> put_status(:gone) |> json(%{error: "invalid_pairing"})
+
       {:error, :already_paired} ->
         conn |> put_status(:conflict) |> json(%{error: "already_paired"})
+
       {:error, _reason} ->
         conn |> put_status(:unprocessable_entity) |> json(%{error: "pairing_failed"})
     end
@@ -35,7 +39,6 @@ defmodule SunracerWeb.HelmetController do
     |> put_status(:unprocessable_entity)
     |> json(%{error: "invalid_pairing"})
   end
-
 
   @doc "Verify an existing read-only HMD credential (never accept bearer tokens in URLs)."
   def verify(conn, _params) do

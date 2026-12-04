@@ -32,10 +32,18 @@ defmodule Core.NPC.Entity do
   ]
   # surrender_at: scripted hull fraction at which a story NPC gives up.
   # private_to: the only pilot who is shown a private story actor.
-  defstruct @enforce_keys ++ [:destination, :target_id, :course, :strategic_vessel_id,
-                              :surrender_at, :private_to]
+  defstruct @enforce_keys ++
+              [
+                :destination,
+                :target_id,
+                :course,
+                :strategic_vessel_id,
+                :surrender_at,
+                :private_to
+              ]
 
-  @type state :: :idle | :patrol | :pursue | :attack | :cruise | :evade | :surrendered | :destroyed
+  @type state ::
+          :idle | :patrol | :pursue | :attack | :cruise | :evade | :surrendered | :destroyed
 
   @type t :: %__MODULE__{
           id: String.t(),

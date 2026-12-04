@@ -20,8 +20,13 @@ defmodule Core.Universe.PlanetaryView do
     with {:ok, radius} <- Sol.planet_radius_km(id) do
       fraction =
         if voyage.travel_distance_km > 0 do
-          min(1.0, max(0.0,
-            voyage.distance_travelled_km / voyage.travel_distance_km))
+          min(
+            1.0,
+            max(
+              0.0,
+              voyage.distance_travelled_km / voyage.travel_distance_km
+            )
+          )
         else
           0.0
         end
@@ -29,9 +34,10 @@ defmodule Core.Universe.PlanetaryView do
       # A presentation-only approach curve. The SOL travel model compresses
       # distances, so its game-km offsets cannot be used as physical altitude.
       # Never feed this visual distance back into physics or collisions.
-      diameter = @distant_diameter_deg +
-        (@arrival_diameter_deg - @distant_diameter_deg) *
-          :math.pow(fraction, 4.0)
+      diameter =
+        @distant_diameter_deg +
+          (@arrival_diameter_deg - @distant_diameter_deg) *
+            :math.pow(fraction, 4.0)
 
       visual(id, radius, diameter, :approach_preview)
     else

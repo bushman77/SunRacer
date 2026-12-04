@@ -15,7 +15,11 @@ defmodule SunracerWeb.SessionControllerTest do
       document = LazyHTML.from_document(html)
 
       assert Enum.count(LazyHTML.query(document, "#" <> id <> ".nova-auth-screen")) == 1
-      assert Enum.count(LazyHTML.query(document, ".nova-auth-wordmark[aria-label='SpaceNova home']")) == 1
+
+      assert Enum.count(
+               LazyHTML.query(document, ".nova-auth-wordmark[aria-label='SpaceNova home']")
+             ) == 1
+
       assert Enum.count(LazyHTML.query(document, ".hud-auth-layout main")) == 1
       refute html =~ "SUNRACER / ACCOUNT"
       refute html =~ "SunRacer mission briefing"
@@ -32,7 +36,9 @@ defmodule SunracerWeb.SessionControllerTest do
     refute html_response(home, 200) =~ ~s(id="game-client")
   end
 
-  test "a verified pilot can sign in for account services, but cannot launch hosted gameplay", %{conn: conn} do
+  test "a verified pilot can sign in for account services, but cannot launch hosted gameplay", %{
+    conn: conn
+  } do
     password = "sector-access-123"
 
     account =
@@ -67,25 +73,47 @@ defmodule SunracerWeb.SessionControllerTest do
   test "remember me restores a verified browser session and logout revokes it", %{conn: conn} do
     password = "remember-private-pilot"
     account = verified_player_account_fixture(%{password: password})
-    login = post(conn, ~p"/login", %{"session" => %{"username" => account.username,
-      "password" => password, "remember_me" => "true"}})
+
+    login =
+      post(conn, ~p"/login", %{
+        "session" => %{
+          "username" => account.username,
+          "password" => password,
+          "remember_me" => "true"
+        }
+      })
+
     assert redirected_to(login) == ~p"/"
     cookie = login.resp_cookies["_sunracer_remember"]
     assert cookie.max_age == 2_592_000
     assert cookie.http_only
     assert cookie.same_site == "Lax"
-    remembered = fn -> Plug.Test.put_req_cookie(build_conn(), "_sunracer_remember", cookie.value) end
+
+    remembered = fn ->
+      Plug.Test.put_req_cookie(build_conn(), "_sunracer_remember", cookie.value)
+    end
+
     assert redirected_to(get(remembered.(), ~p"/login")) == ~p"/"
     logout = delete(remembered.(), ~p"/logout")
     assert logout.resp_cookies["_sunracer_remember"].max_age == 0
     assert redirected_to(get(remembered.(), ~p"/equipment")) == ~p"/login"
   end
 
-  test "ordinary login never sets a persistent credential and invalid cookies cannot log in", %{conn: conn} do
+  test "ordinary login never sets a persistent credential and invalid cookies cannot log in", %{
+    conn: conn
+  } do
     password = "ordinary-private-pilot"
     account = verified_player_account_fixture(%{password: password})
-    login = post(conn, ~p"/login", %{"session" => %{"username" => account.username,
-      "password" => password, "remember_me" => "false"}})
+
+    login =
+      post(conn, ~p"/login", %{
+        "session" => %{
+          "username" => account.username,
+          "password" => password,
+          "remember_me" => "false"
+        }
+      })
+
     assert login.resp_cookies["_sunracer_remember"].max_age == 0
     assert redirected_to(get(build_conn(), ~p"/equipment")) == ~p"/login"
     bad = Plug.Test.put_req_cookie(build_conn(), "_sunracer_remember", "invalid")

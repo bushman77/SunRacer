@@ -32,30 +32,42 @@ defmodule SunracerWeb.GlobalChatChannelTest do
 
   test "helmet credentials and unauthenticated sockets cannot join" do
     helmet = socket(UserSocket, "helmet", %{socket_role: :helmet, helmet_player_id: 1})
+
     assert {:error, %{reason: "unauthorized"}} =
-      subscribe_and_join(helmet, GlobalChatChannel, "chat:global")
+             subscribe_and_join(helmet, GlobalChatChannel, "chat:global")
+
     anonymous = socket(UserSocket, "anonymous", %{})
+
     assert {:error, %{reason: "unauthorized"}} =
-      subscribe_and_join(anonymous, GlobalChatChannel, "chat:global")
+             subscribe_and_join(anonymous, GlobalChatChannel, "chat:global")
   end
 
   test "rejects malformed, empty, oversized and control-character messages" do
     sender = pilot_socket(verified_player_account_fixture())
-    for payload <- [%{}, %{"text" => 1}, %{"text" => "  "},
-                    %{"text" => String.duplicate("x", 281)}, %{"text" => "a\nb"}] do
+
+    for payload <- [
+          %{},
+          %{"text" => 1},
+          %{"text" => "  "},
+          %{"text" => String.duplicate("x", 281)},
+          %{"text" => "a\nb"}
+        ] do
       ref = push(sender, "send_message", payload)
       assert_reply ref, :error, %{reason: "invalid_message"}
     end
+
     refute_broadcast "chat_message", %{}
   end
 
   test "flood protection follows the pilot rather than the channel" do
     account = verified_player_account_fixture()
     sender = pilot_socket(account)
+
     for _ <- 1..4 do
       ref = push(sender, "send_message", %{"text" => "test"})
       assert_reply ref, :ok
     end
+
     # ChannelTest links the channel to this test process. An intentional
     # leave exits with {:shutdown, :left}; observe it rather than letting
     # that expected exit terminate the test before the reconnect assertion.

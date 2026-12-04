@@ -5,8 +5,10 @@ defmodule Core.Universe.SpaceBasesTest do
 
   test "every registered SOL destination owns one operational orbital base and refinery" do
     bases = SpaceBases.seed()
+
     assert Map.keys(bases) |> Enum.sort() ==
-      Enum.map(Sol.planets(), & &1.id) |> Enum.sort()
+             Enum.map(Sol.planets(), & &1.id) |> Enum.sort()
+
     assert length(SpaceBases.catalog()) == 9
 
     for planet <- Sol.planets() do
@@ -17,9 +19,11 @@ defmodule Core.Universe.SpaceBasesTest do
       assert OrbitalEntry.space_base(planet.id).refinery_id == base.refinery_id
       assert base.berths == %{}
       assert Enum.all?(base.stock, fn {_good, qty} -> qty >= 0 end)
+
       assert %{occupied_berths: 0, refinery_status: :operational} =
-        SpaceBases.public(bases, planet.id)
+               SpaceBases.public(bases, planet.id)
     end
+
     assert SpaceBases.public(bases, "sun") == nil
   end
 
@@ -39,6 +43,7 @@ defmodule Core.Universe.SpaceBasesTest do
 
     {at_mars, bases} =
       Traffic.advance_with_bases(fleet, meridian.duration_ms, bases)
+
     ship = at_mars[meridian.id]
     assert ship.state == :docked
     assert ship.location_id == "mars"
@@ -48,8 +53,9 @@ defmodule Core.Universe.SpaceBasesTest do
     # The refinery receives precisely the inbound industrial machinery and
     # loses precisely the 85 refined-mineral units actually loaded.
     assert bases["mars"].stock["industrial_machinery"] == 120
+
     assert bases["mars"].stock["refined_minerals"] ==
-      mars_before["refined_minerals"] - 85
+             mars_before["refined_minerals"] - 85
 
     {returned, bases} = Traffic.advance_with_bases(at_mars, 45_000, bases)
     departing = returned[meridian.id]
@@ -64,8 +70,14 @@ defmodule Core.Universe.SpaceBasesTest do
   test "full berths queue a fourth physical merchant without unloading its cargo" do
     {bases, fleet} =
       Enum.reduce(1..4, {SpaceBases.seed(), %{}}, fn serial, {bases, fleet} ->
-        {:ok, new} = Traffic.launch_scheduled_trader(
-          %{}, "earth", "mars", serial)
+        {:ok, new} =
+          Traffic.launch_scheduled_trader(
+            %{},
+            "earth",
+            "mars",
+            serial
+          )
+
         vessel = new["traffic:sol:cruise-" <> Integer.to_string(serial)]
         # A new merchant's initial load is withdrawn from the base.
         {bases, loaded} = SpaceBases.dispatch(bases, vessel)
@@ -74,11 +86,15 @@ defmodule Core.Universe.SpaceBasesTest do
 
     duration =
       fleet |> Map.values() |> hd() |> Map.fetch!(:duration_ms)
+
     {arrived, bases} = Traffic.advance_with_bases(fleet, duration, bases)
     assert Enum.count(arrived, fn {_, ship} -> ship.state == :docked end) == 3
-    [{waiting_id, waiting}] = Enum.filter(arrived, fn {_, ship} ->
-      ship.state == :awaiting_berth
-    end)
+
+    [{waiting_id, waiting}] =
+      Enum.filter(arrived, fn {_, ship} ->
+        ship.state == :awaiting_berth
+      end)
+
     assert waiting.cargo == %{"industrial_parts" => 32}
     assert SpaceBases.public(bases, "mars").occupied_berths == 3
     assert bases["mars"].stock["industrial_parts"] == 150 + 3 * 32
@@ -107,9 +123,18 @@ defmodule Core.Universe.SpaceBasesTest do
 
   test "refinery stocks do not fabricate goods and local production occurs once per minute" do
     initial = SpaceBases.seed()
-    {remaining, dispatched} = SpaceBases.dispatch(initial,
-      %{id: "test-ship", kind: :commercial_freighter,
-        origin_id: "earth", cargo: %{"industrial_parts" => 10_000}})
+
+    {remaining, dispatched} =
+      SpaceBases.dispatch(
+        initial,
+        %{
+          id: "test-ship",
+          kind: :commercial_freighter,
+          origin_id: "earth",
+          cargo: %{"industrial_parts" => 10_000}
+        }
+      )
+
     assert dispatched.cargo == %{"industrial_parts" => 900}
     assert remaining["earth"].stock["industrial_parts"] == 0
 
@@ -130,7 +155,8 @@ defmodule Core.Universe.SpaceBasesTest do
     {later, unchanged} = Traffic.advance_with_bases(fleet, 1_000_000, bases)
     assert later[disabled.id] == disabled
     assert SpaceBases.public(unchanged, "mars").occupied_berths == 0
+
     assert unchanged["mars"].stock ==
-      SpaceBases.produce(bases, 1_000_000)["mars"].stock
+             SpaceBases.produce(bases, 1_000_000)["mars"].stock
   end
 end

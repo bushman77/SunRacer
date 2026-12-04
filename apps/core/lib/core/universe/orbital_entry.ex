@@ -49,7 +49,9 @@ defmodule Core.Universe.OrbitalEntry do
         else
           nil
         end
-      :error -> nil
+
+      :error ->
+        nil
     end
   end
 
@@ -65,11 +67,12 @@ defmodule Core.Universe.OrbitalEntry do
   def space_base(body_id) when is_binary(body_id) do
     with {:ok, radius} <- Sol.planet_radius_km(body_id),
          %{} = planet_center <- center(body_id) do
-      orbit_offset = max(
-        radius * 1.52,
-        radius * @exclusion_multiplier + @base_collision_radius_km +
-          @minimum_station_planet_gap_km
-      )
+      orbit_offset =
+        max(
+          radius * 1.52,
+          radius * @exclusion_multiplier + @base_collision_radius_km +
+            @minimum_station_planet_gap_km
+        )
 
       %{
         id: "sol:base:" <> body_id,
@@ -116,22 +119,25 @@ defmodule Core.Universe.OrbitalEntry do
       outward_x = :math.cos(angle)
       outward_y = :math.sin(angle)
       distance = radius * @entry_distance_multiplier
+
       position = %Position{
         x: planet_center.x + outward_x * distance,
         y: planet_center.y + outward_y * distance,
         z: 0.0
       }
+
       yaw = :math.atan2(-outward_x, outward_y)
 
-      {:ok, %{
-        map_id: map_id(destination_id),
-        body_id: destination_id,
-        source_id: origin_id,
-        planet_center: planet_center,
-        position: position,
-        attitude: %{yaw: yaw, pitch: 0.0, roll: 0.0},
-        entry_direction: %{x: outward_x, y: outward_y, z: 0.0}
-      }}
+      {:ok,
+       %{
+         map_id: map_id(destination_id),
+         body_id: destination_id,
+         source_id: origin_id,
+         planet_center: planet_center,
+         position: position,
+         attitude: %{yaw: yaw, pitch: 0.0, roll: 0.0},
+         entry_direction: %{x: outward_x, y: outward_y, z: 0.0}
+       }}
     else
       _ -> {:error, :invalid_planet}
     end
@@ -154,8 +160,11 @@ defmodule Core.Universe.OrbitalEntry do
         radius_km: radius,
         exclusion_radius: radius * @exclusion_multiplier
       },
-      spawn: %Position{x: geometry.center.x + radius * @entry_distance_multiplier,
-                       y: geometry.center.y, z: 0.0}
+      spawn: %Position{
+        x: geometry.center.x + radius * @entry_distance_multiplier,
+        y: geometry.center.y,
+        z: 0.0
+      }
     }
   end
 
@@ -165,7 +174,6 @@ defmodule Core.Universe.OrbitalEntry do
     # positions beyond the tactical map bounds.
     diameter = ceil(radius * @entry_distance_multiplier * 2.6)
     size = max(@minimum_region_size, diameter)
-    %{radius: radius, size: size,
-      center: %{x: size / 2.0, y: size / 2.0, z: 0.0}}
+    %{radius: radius, size: size, center: %{x: size / 2.0, y: size / 2.0, z: 0.0}}
   end
 end

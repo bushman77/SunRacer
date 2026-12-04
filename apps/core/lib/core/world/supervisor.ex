@@ -22,19 +22,21 @@ defmodule Core.World.Supervisor do
     tick_ms = Keyword.get(opts, :tick_ms, 100)
     event_sink = Keyword.get(opts, :event_sink, NoopEventSink)
     auto_tick? = Keyword.get(opts, :auto_tick, true)
-    maps = Keyword.get(opts, :maps,
-      [MapDefinition.starting_map() | OrbitalEntry.planet_maps()])
+    maps = Keyword.get(opts, :maps, [MapDefinition.starting_map() | OrbitalEntry.planet_maps()])
     npc_catalog = Keyword.get(opts, :npc_catalog, NPCCatalog.all())
     initial_npcs? = Keyword.get(opts, :initial_npcs?, false)
     auto_respawn? = Keyword.get(opts, :auto_respawn?, false)
+
     solar_navigation_server =
       Keyword.get(opts, :solar_navigation_server, Module.concat(sessions, SolarNavigation))
+
     free_flight_maps =
       Keyword.get(opts, :free_flight_maps, Module.concat(sessions, FreeFlightMaps))
 
     map_children =
       Enum.map(maps, fn definition ->
         definition = MapDefinition.new(definition)
+
         Supervisor.child_spec(
           {MapServer,
            definition: definition,
@@ -54,16 +56,20 @@ defmodule Core.World.Supervisor do
       [
         {Registry, keys: :unique, name: registry},
         {SessionManager, name: sessions},
-        {SolarNavigation, name: solar_navigation_server, event_sink: event_sink,
-         auto_tick: auto_tick?, tick_ms: 1_000,
-         voyage_loader: Keyword.get(opts, :voyage_loader),
-         voyage_saver: Keyword.get(opts, :voyage_saver),
-         # Shared traffic departs on the SOL clock even without connected pilots.
-         # Course clicks (including named planets) never mint special ships.
-         scheduled_trader_interval_ms: Keyword.get(opts,
-           :scheduled_trader_interval_ms, 45_000),
-         # Older converging contacts remain opt-in for isolated regression tests.
-         procedural_contact_chance: Keyword.get(opts, :procedural_contact_chance, 0.0)},
+        {
+          SolarNavigation,
+          # Shared traffic departs on the SOL clock even without connected pilots.
+          # Course clicks (including named planets) never mint special ships.
+          # Older converging contacts remain opt-in for isolated regression tests.
+          name: solar_navigation_server,
+          event_sink: event_sink,
+          auto_tick: auto_tick?,
+          tick_ms: 1_000,
+          voyage_loader: Keyword.get(opts, :voyage_loader),
+          voyage_saver: Keyword.get(opts, :voyage_saver),
+          scheduled_trader_interval_ms: Keyword.get(opts, :scheduled_trader_interval_ms, 45_000),
+          procedural_contact_chance: Keyword.get(opts, :procedural_contact_chance, 0.0)
+        },
         {DynamicSupervisor, strategy: :one_for_one, name: free_flight_maps}
       ] ++ map_children
 

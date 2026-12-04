@@ -18,7 +18,9 @@ defmodule Sunracer.Quest.Catalog do
     case :persistent_term.get(@snapshot_key, nil) do
       {owner, snapshot} ->
         if Process.whereis(__MODULE__) == owner, do: snapshot
-      nil -> nil
+
+      nil ->
+        nil
     end
   end
 
@@ -62,19 +64,22 @@ defmodule Sunracer.Quest.Catalog do
       {:error, :duplicate_mission_id}
     else
       Enum.reduce_while(missions, {:ok, %{}}, fn mission, {:ok, topics} ->
-        contacts = [mission.offer, mission.accept, mission.turn_in] ++
-          Enum.flat_map(mission.objectives, fn
-            %{contact: contact, fee: %{preview: preview}} -> [contact, preview]
-            %{contact: contact} -> [contact]
-          end)
+        contacts =
+          [mission.offer, mission.accept, mission.turn_in] ++
+            Enum.flat_map(mission.objectives, fn
+              %{contact: contact, fee: %{preview: preview}} -> [contact, preview]
+              %{contact: contact} -> [contact]
+            end)
 
         keys = Enum.map(contacts, & &1.topic) |> Enum.uniq()
 
         cond do
           Enum.any?(keys, &(not scripted_namespace?(&1, mission))) ->
             {:halt, {:error, {:invalid_topic_namespace, mission.id}}}
+
           duplicate = Enum.find(keys, &Map.has_key?(topics, &1)) ->
             {:halt, {:error, {:duplicate_mission_topic, duplicate}}}
+
           true ->
             {:cont, {:ok, Enum.reduce(keys, topics, &Map.put(&2, &1, mission))}}
         end
@@ -97,9 +102,13 @@ defmodule Sunracer.Quest.Catalog do
       {:ok, snapshot} ->
         :persistent_term.put(key, {self(), snapshot})
         {:ok, key}
+
       {:error, reason} ->
-        Logger.error("Quest catalog validation failed: #{inspect(reason, limit: 10, printable_limit: 160)}",
-          quest_reason: :invalid_quest_catalog)
+        Logger.error(
+          "Quest catalog validation failed: #{inspect(reason, limit: 10, printable_limit: 160)}",
+          quest_reason: :invalid_quest_catalog
+        )
+
         if enabled, do: {:stop, {:invalid_quest_catalog, reason}}, else: {:ok, key}
     end
   end
@@ -112,8 +121,10 @@ defmodule Sunracer.Quest.Catalog do
 
   defp validate_roster(registry) do
     Enum.reduce_while(registry, :ok, fn {{station, npc}, definition}, :ok ->
-      if Enum.any?(StationAttendants.public(station),
-           &(&1.id == npc and &1.name == definition.name)) do
+      if Enum.any?(
+           StationAttendants.public(station),
+           &(&1.id == npc and &1.name == definition.name)
+         ) do
         {:cont, :ok}
       else
         {:halt, {:error, {:unknown_roster_contact, station, npc}}}

@@ -65,21 +65,23 @@ defmodule Sunracer.Story.Prologue do
 
   @doc "First Run is explicitly offered by Helios dispatcher NPC, not proximity."
   def mission_offer(%{step: 2, skipped: false}) do
-    {:ok, %{
-      npc_id: "helios_dispatch",
-      name: "Dispatcher Halden Ross",
-      role: "Helios Courier Cooperative · Earth Dispatch",
-      title: "First Run: Medical Consignment",
-      message:
-        "Systems look clean, courier. I have three crates of medical supplies " <>
-          "for the Mars refinery. You'll earn #{@first_pay} credits only after all " <>
-          "three crates arrive. Accept my assignment to authorize loading. " <>
-          "Other contracts will wait until your First Run is complete.",
-      reward_credits: @first_pay,
-      destination: "Mars refinery",
-      cargo: %{id: @cargo_id, count: @crates}
-    }}
+    {:ok,
+     %{
+       npc_id: "helios_dispatch",
+       name: "Dispatcher Halden Ross",
+       role: "Helios Courier Cooperative · Earth Dispatch",
+       title: "First Run: Medical Consignment",
+       message:
+         "Systems look clean, courier. I have three crates of medical supplies " <>
+           "for the Mars refinery. You'll earn #{@first_pay} credits only after all " <>
+           "three crates arrive. Accept my assignment to authorize loading. " <>
+           "Other contracts will wait until your First Run is complete.",
+       reward_credits: @first_pay,
+       destination: "Mars refinery",
+       cargo: %{id: @cargo_id, count: @crates}
+     }}
   end
+
   def mission_offer(_), do: {:error, :mission_unavailable}
 
   @doc """
@@ -161,9 +163,12 @@ defmodule Sunracer.Story.Prologue do
   # Reconnect/respawn reconciliation is a separate server-only event. A
   # normal navigation broadcast can precede tactical settlement, so it
   # must never be used as evidence that an encounter was lost.
-  def apply(%{step: 6} = progress,
-            {:rescue_recovery, %{tactical_encounter: nil, pending_encounter: nil,
-              voyage_number: voyage}}, _facts)
+  def apply(
+        %{step: 6} = progress,
+        {:rescue_recovery,
+         %{tactical_encounter: nil, pending_encounter: nil, voyage_number: voyage}},
+        _facts
+      )
       when is_integer(voyage) and voyage >= 0 do
     rescue_failed(progress, voyage, "encounter_lost")
   end
@@ -172,8 +177,11 @@ defmodule Sunracer.Story.Prologue do
     do: {:ok, advance(progress, 8, progress.flags), []}
 
   # Mara must inspect the damaged ship before Juno reviews the route evidence.
-  def apply(%{step: 8, flags: %{"talked_mara" => true, "data_chip" => true}} = progress,
-            {:talked, "missions"}, _facts) do
+  def apply(
+        %{step: 8, flags: %{"talked_mara" => true, "data_chip" => true}} = progress,
+        {:talked, "missions"},
+        _facts
+      ) do
     {:ok, advance(progress, 9, Map.put(progress.flags, "talked_juno", true)), []}
   end
 
@@ -181,8 +189,7 @@ defmodule Sunracer.Story.Prologue do
     if progress.flags["talked_mara"] == true do
       :ignore
     else
-      {:ok, %{progress | flags: Map.put(progress.flags, "talked_mara", true)},
-       [:patch_hull]}
+      {:ok, %{progress | flags: Map.put(progress.flags, "talked_mara", true)}, [:patch_hull]}
     end
   end
 

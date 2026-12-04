@@ -19,9 +19,13 @@ defmodule SunracerWeb.HelmetNetworkTest do
   test "excludes public, link-local, IPv6 and invalid addresses" do
     assert HelmetNetwork.hosts_from_interfaces([
              {~c"eth0",
-              [addr: {8, 8, 8, 8}, addr: {169, 254, 10, 3},
-               addr: {0, 0, 0, 0}, addr: {192, 168, 20, 11},
-               addr: {8193, 3512, 0, 0, 0, 0, 0, 1}]}
+              [
+                addr: {8, 8, 8, 8},
+                addr: {169, 254, 10, 3},
+                addr: {0, 0, 0, 0},
+                addr: {192, 168, 20, 11},
+                addr: {8193, 3512, 0, 0, 0, 0, 0, 1}
+              ]}
            ]) == ["192.168.20.11"]
   end
 end

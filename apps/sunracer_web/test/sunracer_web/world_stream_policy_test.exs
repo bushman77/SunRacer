@@ -4,20 +4,34 @@ defmodule SunracerWeb.WorldStreamPolicyTest do
   alias SunracerWeb.{WorldStreamDelta, WorldStreamPolicy}
 
   defp pilot(x \\ 0) do
-    %{id: 3, player_id: 3, kind: :player, hull: 200,
-      position_3d: %{x: x, y: 0, z: 0}, position: %{x: x, y: 0},
-      velocity: %{x: 0, y: 0, z: 0}, attitude: %{yaw: 0, pitch: 0, roll: 0}}
+    %{
+      id: 3,
+      player_id: 3,
+      kind: :player,
+      hull: 200,
+      position_3d: %{x: x, y: 0, z: 0},
+      position: %{x: x, y: 0},
+      velocity: %{x: 0, y: 0, z: 0},
+      attitude: %{yaw: 0, pitch: 0, roll: 0}
+    }
   end
 
   defp remote(id, x, hull \\ 100) do
-    %{id: id, kind: :npc, hull: hull, state: :cruise, status: :alive,
-      position_3d: %{x: x, y: 0, z: 0}, position: %{x: x, y: 0},
-      velocity: %{x: 20, y: 0, z: 0}, attitude: %{yaw: 0, pitch: 0, roll: 0}}
+    %{
+      id: id,
+      kind: :npc,
+      hull: hull,
+      state: :cruise,
+      status: :alive,
+      position_3d: %{x: x, y: 0, z: 0},
+      position: %{x: x, y: 0},
+      velocity: %{x: 20, y: 0, z: 0},
+      attitude: %{yaw: 0, pitch: 0, roll: 0}
+    }
   end
 
   defp state(tick, entities) do
-    %{tick: tick, tick_ms: 100, map_id: "sol:earth",
-      planetary_warnings: [], entities: entities}
+    %{tick: tick, tick_ms: 100, map_id: "sol:earth", planetary_warnings: [], entities: entities}
   end
 
   test "pilot and nearby enemies keep every 100ms position update" do
@@ -52,6 +66,7 @@ defmodule SunracerWeb.WorldStreamPolicyTest do
     current = state(1, [pilot(), %{remote("scow", 12_025, 40) | state: :surrendered}])
     projected = WorldStreamPolicy.project(current, old, 3)
     delta = WorldStreamDelta.between(old, projected)
+
     assert [%{id: "scow", hull: 40, state: :surrendered}] =
              Enum.map(delta.entities, &Map.take(&1, [:id, :hull, :state]))
   end
@@ -66,10 +81,12 @@ defmodule SunracerWeb.WorldStreamPolicyTest do
 
   test "idle ticks suppress packets but send heartbeat every second" do
     old = state(0, [pilot()])
+
     for tick <- 1..9 do
       delta = WorldStreamDelta.between(old, state(tick, [pilot()]))
       refute WorldStreamPolicy.transmit?(delta, 100)
     end
+
     delta = WorldStreamDelta.between(old, state(10, [pilot()]))
     assert WorldStreamPolicy.transmit?(delta, 100)
     assert delta.entities == []
@@ -81,9 +98,11 @@ defmodule SunracerWeb.WorldStreamPolicyTest do
 
     {sent_bytes, full_bytes, packet_count, _baseline} =
       Enum.reduce(1..50, {0, 0, 0, baseline}, fn tick, {sent, full, packets, last_sent} ->
-        moving = Enum.map(1..24, fn id ->
-          remote("remote:#{id}", 10_000 + id * 300 + tick * 16)
-        end)
+        moving =
+          Enum.map(1..24, fn id ->
+            remote("remote:#{id}", 10_000 + id * 300 + tick * 16)
+          end)
+
         current = state(tick, [pilot() | moving])
         projected = WorldStreamPolicy.project(current, last_sent, 3)
         delta = WorldStreamDelta.between(last_sent, projected)
@@ -110,16 +129,21 @@ defmodule SunracerWeb.WorldStreamPolicyTest do
   end
 
   test "private story actors are stripped for every pilot but their owner" do
-    map = %{tick: 3, entities: [
-      %{id: "npc-public", kind: :npc},
-      %{id: "npc-story", kind: :npc, private_to: 7},
-      %{id: 9, kind: :player, private_to: nil}
-    ]}
+    map = %{
+      tick: 3,
+      entities: [
+        %{id: "npc-public", kind: :npc},
+        %{id: "npc-story", kind: :npc, private_to: 7},
+        %{id: 9, kind: :player, private_to: nil}
+      ]
+    }
 
     assert Enum.map(WorldStreamPolicy.strip_private(map, 7).entities, & &1.id) ==
              ["npc-public", "npc-story", 9]
+
     assert Enum.map(WorldStreamPolicy.strip_private(map, 9).entities, & &1.id) ==
              ["npc-public", 9]
+
     assert WorldStreamPolicy.strip_private(%{tick: 1}, 9) == %{tick: 1}
   end
 end

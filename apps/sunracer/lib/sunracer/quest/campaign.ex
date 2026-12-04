@@ -8,9 +8,16 @@ defmodule Sunracer.Quest.Campaign do
 
   def validate(
         %{
-          id: id, chapter: chapter, revision: revision, title: title,
-          prerequisite: prerequisite, offer: offer, accept: accept,
-          turn_in: turn_in, objectives: objectives, reward_credits: reward,
+          id: id,
+          chapter: chapter,
+          revision: revision,
+          title: title,
+          prerequisite: prerequisite,
+          offer: offer,
+          accept: accept,
+          turn_in: turn_in,
+          objectives: objectives,
+          reward_credits: reward,
           presentation: presentation
         } = mission,
         registry
@@ -66,8 +73,17 @@ defmodule Sunracer.Quest.Campaign do
 
   def validate(_, _), do: {:error, :invalid_mission}
 
-  defp presentation?(%{chapter_title: title, speaker: speaker, station: station,
-         available: available, active: active, ready: ready, completed: completed} = content)
+  defp presentation?(
+         %{
+           chapter_title: title,
+           speaker: speaker,
+           station: station,
+           available: available,
+           active: active,
+           ready: ready,
+           completed: completed
+         } = content
+       )
        when map_size(content) == 7 do
     Enum.all?([title, speaker, station], &text?/1) and
       Enum.all?([available, active, ready, completed], &prompt?/1)
@@ -80,7 +96,10 @@ defmodule Sunracer.Quest.Campaign do
 
   defp prompt?(_), do: false
 
-  defp prerequisite?(%{chapter: previous, flags: flags, receipts: receipts} = requirement, chapter)
+  defp prerequisite?(
+         %{chapter: previous, flags: flags, receipts: receipts} = requirement,
+         chapter
+       )
        when map_size(requirement) == 3 do
     text?(previous) and previous != chapter and nonempty_ids?(flags) and
       nonempty_ids?(receipts)
@@ -88,16 +107,26 @@ defmodule Sunracer.Quest.Campaign do
 
   defp prerequisite?(_, _), do: false
 
-  defp objective?(%{id: id, evidence: evidence, requires: requires, event: "dialogue", contact: contact} = objective)
+  defp objective?(
+         %{id: id, evidence: evidence, requires: requires, event: "dialogue", contact: contact} =
+           objective
+       )
        when map_size(objective) == 5 do
     text?(id) and text?(evidence) and ids?(requires) and contact?(contact)
   end
 
-  defp objective?(%{
-         id: id, evidence: evidence, requires: requires, event: "fee_confirmed",
-         contact: contact, fee: %{credits: credits, insufficient_funds: "advance", preview: preview} = fee
-       } = objective)
-       when map_size(objective) == 6 and map_size(fee) == 3 and is_integer(credits) and credits > 0 do
+  defp objective?(
+         %{
+           id: id,
+           evidence: evidence,
+           requires: requires,
+           event: "fee_confirmed",
+           contact: contact,
+           fee: %{credits: credits, insufficient_funds: "advance", preview: preview} = fee
+         } = objective
+       )
+       when map_size(objective) == 6 and map_size(fee) == 3 and is_integer(credits) and
+              credits > 0 do
     text?(id) and text?(evidence) and ids?(requires) and contact?(contact) and
       contact?(preview) and contact_identity(contact) == contact_identity(preview)
   end

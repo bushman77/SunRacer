@@ -12,8 +12,11 @@ defmodule Core.World.EarthTerrainTest do
           {-125.7, -831.4, 263.9729213398179},
           {7999, 7999, 41.21494583637462}
         ] do
-      assert_in_delta EarthTerrain.height(x, z, &EarthTerrain.procedural_vertex/2), expected, 0.000001
+      assert_in_delta EarthTerrain.height(x, z, &EarthTerrain.procedural_vertex/2),
+                      expected,
+                      0.000001
     end
+
     assert EarthTerrain.height(0, 0) == 0.0
     assert EarthTerrain.height(0, -930, &EarthTerrain.procedural_vertex/2) > 200.0
   end
@@ -24,15 +27,24 @@ defmodule Core.World.EarthTerrainTest do
     unless EarthDem.available?() do
       refute EarthTerrain.walkable_step?(-1500, -710, -1500, -709.65)
       origin = %{room_id: "earth_surface", x: -1500.0, z: -710.0, yaw: 0.0}
-      walked = StationInterior.step(origin, %{forward: -1.0, strafe: 0.0, turn: 0.0},
-        0.1, "sol:surface:earth:arrival_site")
+
+      walked =
+        StationInterior.step(
+          origin,
+          %{forward: -1.0, strafe: 0.0, turn: 0.0},
+          0.1,
+          "sol:surface:earth:arrival_site"
+        )
+
       assert walked.z == origin.z
       assert walked.x == origin.x
     end
-    for {x,z} <- [{0,0},{70,70},{-70,-70}] do
-      assert EarthTerrain.height(x,z) == 0.0
+
+    for {x, z} <- [{0, 0}, {70, 70}, {-70, -70}] do
+      assert EarthTerrain.height(x, z) == 0.0
     end
   end
+
   test "authoritative terrain sampling rejects unsupported coordinates" do
     half = EarthTerrain.coverage_half_m()
 
@@ -51,9 +63,11 @@ defmodule Core.World.EarthTerrainTest do
   end
 
   test "signed DEM grid uses the same triangular interpolation, including its boundaries" do
-    samples = for j <- 0..322, i <- 0..322, into: <<>> do
-      <<(i + 2*j - 483)::little-signed-integer-size(16)>>
-    end
+    samples =
+      for j <- 0..322, i <- 0..322, into: <<>> do
+        <<i + 2 * j - 483::little-signed-integer-size(16)>>
+      end
+
     assert_in_delta EarthDem.interpolate(samples, 0, 0), 0.0, 1.0e-9
     assert_in_delta EarthDem.interpolate(samples, 20, -15), -0.02, 1.0e-9
     assert_in_delta EarthDem.interpolate(samples, -9000, -9000), -48.3, 1.0e-9

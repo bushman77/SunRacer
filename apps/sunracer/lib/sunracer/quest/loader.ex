@@ -26,6 +26,7 @@ defmodule Sunracer.Quest.Loader do
 
   defp npc_paths(root) do
     root = Path.expand(root)
+
     root
     |> Path.join("**/*.exs")
     |> Path.wildcard()
@@ -69,13 +70,16 @@ defmodule Sunracer.Quest.Loader do
     case Code.string_to_quoted(source, existing_atoms_only: true) do
       {:error, {location, message, token}} = error ->
         description = inspect(message)
+
         if String.contains?(description, "unsafe atom") or
              String.contains?(description, "atom does not exist") do
           {:error, {:unknown_content_atom, token, location}}
         else
           error
         end
-      result -> result
+
+      result ->
+        result
     end
   end
 
@@ -95,7 +99,8 @@ defmodule Sunracer.Quest.Loader do
   # Decode only an explicit literal subset. Never call Code.eval_*.
   defp literal({:%{}, _, pairs}) do
     Enum.reduce_while(pairs, {:ok, %{}}, fn
-      {key, _value}, {:ok, _map} when key not in @content_keys and (is_atom(key) or is_binary(key)) ->
+      {key, _value}, {:ok, _map}
+      when key not in @content_keys and (is_atom(key) or is_binary(key)) ->
         {:halt, {:error, {:unknown_content_key, key}}}
 
       {key, value}, {:ok, map} when key in @content_keys ->

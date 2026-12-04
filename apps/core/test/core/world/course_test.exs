@@ -17,6 +17,7 @@ defmodule Core.World.CourseTest do
     assert {:error, :invalid_course} = Course.plan(map, %{})
     assert {:error, :invalid_course} = Course.plan(map, List.duplicate(%{x: 3, y: 4}, 9))
     assert {:error, :outside_map} = Course.plan(map, [%{x: 300, y: 200}, %{x: 99_999, y: 200}])
+
     assert {:error, :invalid_destination} =
              Course.plan(map, [%{x: 300, y: 200}, %{x: "invalid", y: 200}])
   end

@@ -16,12 +16,12 @@ defmodule Core.FactionsTest do
 
   test "commercial factions have stable identities separate from planets" do
     for {id, name} <- [
-      {"sol_merchant_league", "Solar Merchant League"},
-      {"helios_couriers", "Helios Courier Cooperative"},
-      {"outer_rim_traders", "Outer Rim Trading Guild"},
-      {"sol_surveyors", "Solar Survey Consortium"},
-      {"independent", "Independent Operators"}
-    ] do
+          {"sol_merchant_league", "Solar Merchant League"},
+          {"helios_couriers", "Helios Courier Cooperative"},
+          {"outer_rim_traders", "Outer Rim Trading Guild"},
+          {"sol_surveyors", "Solar Survey Consortium"},
+          {"independent", "Independent Operators"}
+        ] do
       assert Factions.exists?(id)
       assert {:ok, %{id: ^id, name: ^name}} = Factions.fetch(id)
       assert Factions.name(id) == name
@@ -62,8 +62,10 @@ defmodule Core.FactionsTest do
     assert {:ok, %{directive: :observe}} = Factions.patrol_directive(0)
     assert {:ok, %{directive: :inspect}} = Factions.patrol_directive(-25)
     assert {:ok, %{directive: :intercept}} = Factions.patrol_directive(-75)
+
     assert {:ok, %{band: :allied, directive: :pursue}} =
              Factions.patrol_directive(100, wanted: true)
+
     assert {:error, :invalid_wanted} = Factions.patrol_directive(0, wanted: "true")
   end
 end

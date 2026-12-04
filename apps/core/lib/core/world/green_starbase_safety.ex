@@ -55,7 +55,8 @@ defmodule Core.World.GreenStarbaseSafety do
   @doc "Read-only warning. Activated by the server's SOL Navigation state."
   def warning(%Position{} = position, true) do
     {x, y, z} = scene_position(position)
-    distance_km = :math.sqrt(x*x + y*y + z*z) / @scale
+    distance_km = :math.sqrt(x * x + y * y + z * z) / @scale
+
     level =
       cond do
         distance_km > @caution_km -> :clear
@@ -64,16 +65,19 @@ defmodule Core.World.GreenStarbaseSafety do
         true -> :caution
       end
 
-    if level == :clear, do: nil, else: %{
-      station_id: GreenStarbase.id(),
-      station_kind: :starbase,
-      level: level,
-      distance_km: distance_km,
-      clearance_km: max(0.0, distance_km - @outer_hull_km),
-      collision_radius_km: @outer_hull_km,
-      docking_available: false
-    }
+    if level == :clear,
+      do: nil,
+      else: %{
+        station_id: GreenStarbase.id(),
+        station_kind: :starbase,
+        level: level,
+        distance_km: distance_km,
+        clearance_km: max(0.0, distance_km - @outer_hull_km),
+        collision_radius_km: @outer_hull_km,
+        docking_available: false
+      }
   end
+
   def warning(%Position{}, _inactive), do: nil
 
   @doc """
@@ -84,6 +88,7 @@ defmodule Core.World.GreenStarbaseSafety do
   def first_contact(%Position{} = from, %Position{} = to) do
     start = scene_position(from)
     finish = scene_position(to)
+
     hits =
       Enum.flat_map(pieces(), fn {name, planes} ->
         case clip_segment(start, finish, planes) do
@@ -101,15 +106,25 @@ defmodule Core.World.GreenStarbaseSafety do
   @doc "Relocate an invalid initial pose, not a legitimate swept impact."
   def safe_arrival(%Entity{} = ship) do
     attitude = GreenStarbase.approach_attitude()
-    %{ship |
-      position: struct!(Position, GreenStarbase.approach_position()),
-      attitude: attitude, orientation: Orientation.from_angles(attitude),
-      destination: nil, route_waypoints: [], navigation_mode: :manual,
-      throttle: 0.0, cruise_speed: 0.0, velocity: @zero_vector,
-      rotation_input: @zero_rotation, angular_velocity: @zero_rotation}
+
+    %{
+      ship
+      | position: struct!(Position, GreenStarbase.approach_position()),
+        attitude: attitude,
+        orientation: Orientation.from_angles(attitude),
+        destination: nil,
+        route_waypoints: [],
+        navigation_mode: :manual,
+        throttle: 0.0,
+        cruise_speed: 0.0,
+        velocity: @zero_vector,
+        rotation_input: @zero_rotation,
+        angular_velocity: @zero_rotation
+    }
   end
 
   def resolve(%Entity{} = _before, %Entity{} = moved, false, _elapsed), do: {:ok, moved}
+
   def resolve(%Entity{} = _before, %Entity{status: :destroyed} = moved, _active, _elapsed),
     do: {:ok, moved}
 
@@ -135,35 +150,53 @@ defmodule Core.World.GreenStarbaseSafety do
         speed = travelled / dt
         damage = if speed <= 0, do: 0, else: min(100, max(1, ceil(speed / 10.0)))
         {damaged, report} = Combat.apply_damage(moved, damage)
-        stopped = %{damaged |
-          position: contact, destination: nil, route_waypoints: [],
-          navigation_mode: :manual, throttle: 0.0, cruise_speed: 0.0,
-          velocity: @zero_vector, rotation_input: @zero_rotation,
-          angular_velocity: @zero_rotation
+
+        stopped = %{
+          damaged
+          | position: contact,
+            destination: nil,
+            route_waypoints: [],
+            navigation_mode: :manual,
+            throttle: 0.0,
+            cruise_speed: 0.0,
+            velocity: @zero_vector,
+            rotation_input: @zero_rotation,
+            angular_velocity: @zero_rotation
         }
-        {:impact, stopped, %{
-          station_id: GreenStarbase.id(), station_kind: :starbase,
-          entity_id: before.id, hull_part: part,
-          tick_speed_km_s: speed, damage: report
-        }}
+
+        {:impact, stopped,
+         %{
+           station_id: GreenStarbase.id(),
+           station_kind: :starbase,
+           entity_id: before.id,
+           hull_part: part,
+           tick_speed_km_s: speed,
+           damage: report
+         }}
     end
   end
 
   defp pieces do
-    boxes = Enum.map(@boxes, fn {name, center, half} ->
-      {name, box_planes(center, half)}
-    end)
-    boxes ++ [
-      {:upper_pyramid, pyramid_planes(1.0)},
-      {:lower_pyramid, pyramid_planes(-1.0)}
-    ]
+    boxes =
+      Enum.map(@boxes, fn {name, center, half} ->
+        {name, box_planes(center, half)}
+      end)
+
+    boxes ++
+      [
+        {:upper_pyramid, pyramid_planes(1.0)},
+        {:lower_pyramid, pyramid_planes(-1.0)}
+      ]
   end
 
   defp box_planes({cx, cy, cz}, {hx, hy, hz}) do
     [
-      {{1.0, 0.0, 0.0}, cx + hx}, {{-1.0, 0.0, 0.0}, -cx + hx},
-      {{0.0, 1.0, 0.0}, cy + hy}, {{0.0, -1.0, 0.0}, -cy + hy},
-      {{0.0, 0.0, 1.0}, cz + hz}, {{0.0, 0.0, -1.0}, -cz + hz}
+      {{1.0, 0.0, 0.0}, cx + hx},
+      {{-1.0, 0.0, 0.0}, -cx + hx},
+      {{0.0, 1.0, 0.0}, cy + hy},
+      {{0.0, -1.0, 0.0}, -cy + hy},
+      {{0.0, 0.0, 1.0}, cz + hz},
+      {{0.0, 0.0, -1.0}, -cz + hz}
     ]
   end
 
@@ -190,43 +223,69 @@ defmodule Core.World.GreenStarbaseSafety do
           {(limit - dot(normal, start)) / vector_length(normal), normal}
         end)
         |> Enum.min_by(&elem(&1, 0))
-      push_out = @collision_separation_scene +
-        max(0.0, Enum.min(Enum.map(planes, fn {n, d} ->
-          (d - dot(n, start)) / vector_length(n)
-        end)))
+
+      push_out =
+        @collision_separation_scene +
+          max(
+            0.0,
+            Enum.min(
+              Enum.map(planes, fn {n, d} ->
+                (d - dot(n, start)) / vector_length(n)
+              end)
+            )
+          )
+
       {0.0, add(start, multiply(normal, push_out / vector_length(normal)))}
     else
       delta = subtract(finish, start)
-      case Enum.reduce_while(planes, {0.0, 1.0, nil},
-             fn {normal, limit}, {entry, exit_t, entry_normal} ->
-        velocity = dot(normal, delta)
-        gap = limit - dot(normal, start)
 
-        cond do
-          abs(velocity) < 1.0e-10 and gap < 0 ->
-            {:halt, :miss}
-          abs(velocity) < 1.0e-10 ->
-            {:cont, {entry, exit_t, entry_normal}}
-          velocity < 0 ->
-            t = gap / velocity
-            if t > exit_t, do: {:halt, :miss},
-              else: {:cont, {max(t, entry), exit_t,
-                if(t >= entry, do: normal, else: entry_normal)}}
-          true ->
-            t = gap / velocity
-            if t < entry, do: {:halt, :miss},
-              else: {:cont, {entry, min(t, exit_t), entry_normal}}
-        end
-      end) do
-        :miss -> nil
+      case Enum.reduce_while(planes, {0.0, 1.0, nil}, fn {normal, limit},
+                                                         {entry, exit_t, entry_normal} ->
+             velocity = dot(normal, delta)
+             gap = limit - dot(normal, start)
+
+             cond do
+               abs(velocity) < 1.0e-10 and gap < 0 ->
+                 {:halt, :miss}
+
+               abs(velocity) < 1.0e-10 ->
+                 {:cont, {entry, exit_t, entry_normal}}
+
+               velocity < 0 ->
+                 t = gap / velocity
+
+                 if t > exit_t,
+                   do: {:halt, :miss},
+                   else:
+                     {:cont,
+                      {max(t, entry), exit_t, if(t >= entry, do: normal, else: entry_normal)}}
+
+               true ->
+                 t = gap / velocity
+
+                 if t < entry,
+                   do: {:halt, :miss},
+                   else: {:cont, {entry, min(t, exit_t), entry_normal}}
+             end
+           end) do
+        :miss ->
+          nil
+
         {t, exit_t, normal} when t <= 1.0 and t <= exit_t and not is_nil(normal) ->
           impact = add(start, multiply(delta, max(0.0, t)))
           # Conservative outward offset so the following idle tick won't
           # inflict repeated contact damage.
           {max(0.0, t),
-           add(impact, multiply(normal,
-             @collision_separation_scene / vector_length(normal)))}
-        _ -> nil
+           add(
+             impact,
+             multiply(
+               normal,
+               @collision_separation_scene / vector_length(normal)
+             )
+           )}
+
+        _ ->
+          nil
       end
     end
   end
@@ -236,25 +295,24 @@ defmodule Core.World.GreenStarbaseSafety do
 
   defp scene_position(%Position{x: x, y: y, z: z}) do
     site = GreenStarbase.local_site()
-    {(x - site.x) * @scale, (z - site.z) * @scale,
-     (y - site.y) * @scale}
+    {(x - site.x) * @scale, (z - site.z) * @scale, (y - site.y) * @scale}
   end
 
   defp world_position({x, y, z}) do
     site = GreenStarbase.local_site()
-    %Position{x: site.x + x / @scale, y: site.y + z / @scale,
-      z: site.z + y / @scale}
+    %Position{x: site.x + x / @scale, y: site.y + z / @scale, z: site.z + y / @scale}
   end
 
-  defp dot({ax, ay, az}, {bx, by, bz}), do: ax*bx + ay*by + az*bz
-  defp subtract({ax, ay, az}, {bx, by, bz}), do: {ax-bx, ay-by, az-bz}
-  defp add({ax, ay, az}, {bx, by, bz}), do: {ax+bx, ay+by, az+bz}
-  defp multiply({x, y, z}, s), do: {x*s, y*s, z*s}
-  defp vector_length({x, y, z}), do: :math.sqrt(x*x + y*y + z*z)
+  defp dot({ax, ay, az}, {bx, by, bz}), do: ax * bx + ay * by + az * bz
+  defp subtract({ax, ay, az}, {bx, by, bz}), do: {ax - bx, ay - by, az - bz}
+  defp add({ax, ay, az}, {bx, by, bz}), do: {ax + bx, ay + by, az + bz}
+  defp multiply({x, y, z}, s), do: {x * s, y * s, z * s}
+  defp vector_length({x, y, z}), do: :math.sqrt(x * x + y * y + z * z)
+
   defp distance(a, b) do
     dx = a.x - b.x
     dy = a.y - b.y
     dz = a.z - b.z
-    :math.sqrt(dx*dx + dy*dy + dz*dz)
+    :math.sqrt(dx * dx + dy * dy + dz * dz)
   end
 end

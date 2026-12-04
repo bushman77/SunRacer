@@ -28,8 +28,10 @@ defmodule Core.Universe.EncountersTest do
     # Traffic.advance/2 accepts milliseconds, but SOL cruise speed is in
     # game-km/second. Converting units matters: without / 1_000 the pilot
     # makes the pilot appear to have traveled 1,000 times too far.
-    progress = elapsed_ms / 1_000 * Sol.cruise_speed_km_s() /
-      Sol.cruise_distance_km("earth", "venus")
+    progress =
+      elapsed_ms / 1_000 * Sol.cruise_speed_km_s() /
+        Sol.cruise_distance_km("earth", "venus")
+
     assert progress > 0.05 and progress < 0.95
 
     cruise = voyage("venus", progress)
@@ -48,25 +50,39 @@ defmodule Core.Universe.EncountersTest do
     refute Map.has_key?(encounter, :tactical_entity_id)
 
     relative = encounter.relative_position_km
-    assert_in_delta :math.sqrt(relative.x * relative.x +
-      relative.y * relative.y + relative.z * relative.z),
-      encounter.distance_km, 1.0e-5
+
+    assert_in_delta :math.sqrt(
+                      relative.x * relative.x +
+                        relative.y * relative.y + relative.z * relative.z
+                    ),
+                    encounter.distance_km,
+                    1.0e-5
   end
 
   test "Earth-to-Mars also meets a distinct survey vessel mid-route" do
     elapsed_ms = 162_000
     traffic = Traffic.advance(Traffic.seed(), elapsed_ms)
-    progress = elapsed_ms / 1_000 * Sol.cruise_speed_km_s() /
-      Sol.cruise_distance_km("earth", "mars")
-    assert %{contact_id: "traffic:sol:wayfinder-04", kind: :survey_vessel,
-             call_sign: "Wayfinder-04", purpose: :scientific_survey} =
-      Encounters.nearest(traffic, voyage("mars", progress))
+
+    progress =
+      elapsed_ms / 1_000 * Sol.cruise_speed_km_s() /
+        Sol.cruise_distance_km("earth", "mars")
+
+    assert %{
+             contact_id: "traffic:sol:wayfinder-04",
+             kind: :survey_vessel,
+             call_sign: "Wayfinder-04",
+             purpose: :scientific_survey
+           } =
+             Encounters.nearest(traffic, voyage("mars", progress))
   end
 
   test "a later departure does not force a scripted courier at the same time" do
     elapsed_ms = 109_000
-    progress = elapsed_ms / 1_000 * Sol.cruise_speed_km_s() /
-      Sol.cruise_distance_km("earth", "venus")
+
+    progress =
+      elapsed_ms / 1_000 * Sol.cruise_speed_km_s() /
+        Sol.cruise_distance_km("earth", "venus")
+
     # Traffic clock has already run for two minutes before the pilot leaves.
     traffic = Traffic.advance(Traffic.seed(), elapsed_ms + 120_000)
     assert Encounters.nearest(traffic, voyage("venus", progress)) == nil

@@ -15,12 +15,22 @@ defmodule Core.World.PlanetaryCollisionTest do
 
   defp ship(position) do
     %Entity{
-      id: 3, player_id: 3, session_id: 3, kind: :player,
-      position: position, status: :alive,
-      speed: 320.0, hull: 125, max_hull: 125,
-      shields: 500, max_shields: 500, shield_absorption: 1.0,
-      damage: 2, attack_range: 720.0,
-      attack_cooldown_ticks: 1, next_attack_tick: 0
+      id: 3,
+      player_id: 3,
+      session_id: 3,
+      kind: :player,
+      position: position,
+      status: :alive,
+      speed: 320.0,
+      hull: 125,
+      max_hull: 125,
+      shields: 500,
+      max_shields: 500,
+      shield_absorption: 1.0,
+      damage: 2,
+      attack_range: 720.0,
+      attack_cooldown_ticks: 1,
+      next_attack_tick: 0
     }
   end
 
@@ -38,20 +48,32 @@ defmodule Core.World.PlanetaryCollisionTest do
     away = %{start | position: pos(radius * 1.861 + 100)}
     assert {:ok, ^away} = PlanetaryCollision.resolve(start, away, orbital)
 
-    assert :clear = PlanetaryCollision.first_contact(
-      pos(radius + 100, 200), pos(radius + 120, 300), @center, radius)
+    assert :clear =
+             PlanetaryCollision.first_contact(
+               pos(radius + 100, 200),
+               pos(radius + 120, 300),
+               @center,
+               radius
+             )
   end
 
   test "crossing Venus boundary kills instantly despite maximum shield absorption" do
     orbital = map()
     radius = orbital.planet.exclusion_radius
     start = ship(pos(radius + 12))
-    moved = %{start | position: pos(radius - 20),
-      velocity: %{x: -320.0, y: 0.0, z: 0.0},
-      cruise_speed: -320.0, throttle: -1.0,
-      target_id: "npc:enemy", engaged_target_id: "npc:enemy",
-      destination: pos(radius - 300), route_waypoints: [pos(radius - 350)],
-      navigation_mode: :autopilot}
+
+    moved = %{
+      start
+      | position: pos(radius - 20),
+        velocity: %{x: -320.0, y: 0.0, z: 0.0},
+        cruise_speed: -320.0,
+        throttle: -1.0,
+        target_id: "npc:enemy",
+        engaged_target_id: "npc:enemy",
+        destination: pos(radius - 300),
+        route_waypoints: [pos(radius - 350)],
+        navigation_mode: :autopilot
+    }
 
     assert {:crashed, destroyed} = PlanetaryCollision.resolve(start, moved, orbital)
     assert_in_delta destroyed.position.x, @center.x + radius, 1.0e-7
@@ -67,8 +89,9 @@ defmodule Core.World.PlanetaryCollisionTest do
     assert destroyed.target_id == nil
     assert destroyed.engaged_target_id == nil
     assert destroyed.angular_velocity == %{yaw: 0.0, pitch: 0.0, roll: 0.0}
+
     assert {:ok, ^destroyed} =
-      PlanetaryCollision.resolve(destroyed, destroyed, orbital)
+             PlanetaryCollision.resolve(destroyed, destroyed, orbital)
   end
 
   test "continuous segment intersection prevents passing through the whole planet" do
@@ -77,11 +100,14 @@ defmodule Core.World.PlanetaryCollisionTest do
     through = pos(-radius - 200)
 
     assert {:hit, first} =
-      PlanetaryCollision.first_contact(from, through, @center, radius)
+             PlanetaryCollision.first_contact(from, through, @center, radius)
+
     assert_in_delta first.x, @center.x + radius, 1.0e-7
     assert_in_delta first.y, @center.y, 1.0e-7
+
     assert {:crashed, dead} =
-      PlanetaryCollision.resolve(ship(from), ship(through), map())
+             PlanetaryCollision.resolve(ship(from), ship(through), map())
+
     assert dead.status == :destroyed
   end
 
@@ -94,8 +120,9 @@ defmodule Core.World.PlanetaryCollisionTest do
 
     dive = %{above | position: pos(0, 0, radius - 100)}
     assert {:crashed, _} = PlanetaryCollision.resolve(above, dive, orbital)
+
     assert {:ok, ^dive} =
-      PlanetaryCollision.resolve(above, dive, MapDefinition.starting_map())
+             PlanetaryCollision.resolve(above, dive, MapDefinition.starting_map())
   end
 
   test "an invalid position already within the collision volume is fatal" do

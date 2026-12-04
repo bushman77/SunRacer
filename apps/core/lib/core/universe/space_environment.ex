@@ -24,24 +24,29 @@ defmodule Core.Universe.SpaceEnvironment do
 
     [
       %{
-        id: "sol:asteroid_belt", kind: "asteroid_belt",
+        id: "sol:asteroid_belt",
+        kind: "asteroid_belt",
         inner_radius_km: Sol.game_radius_km(@belt_inner_au),
         outer_radius_km: Sol.game_radius_km(@belt_outer_au),
         half_thickness_km: @belt_half_thickness_km,
         visual_only: true
       },
       %{
-        id: "sol:ion_storm:alpha", kind: "ion_storm",
+        id: "sol:ion_storm:alpha",
+        kind: "ion_storm",
         center_km: %{
           x: radius * :math.cos(@storm_phase_radians),
           y: radius * :math.sin(@storm_phase_radians),
           z: 0.0
         },
-        radius_km: @storm_radius_km, visual_only: true
+        radius_km: @storm_radius_km,
+        visual_only: true
       },
       %{
-        id: "sol:orbital_debris:earth", kind: "orbital_debris",
-        center_km: earth, radius_km: @earth_debris_radius_km,
+        id: "sol:orbital_debris:earth",
+        kind: "orbital_debris",
+        center_km: earth,
+        radius_km: @earth_debris_radius_km,
         visual_only: true
       }
     ]
@@ -65,11 +70,24 @@ defmodule Core.Universe.SpaceEnvironment do
 
         radius >= belt.inner_radius_km and radius <= belt.outer_radius_km and
             abs(z) <= belt.half_thickness_km ->
-          edge = min(radius - belt.inner_radius_km,
-            belt.outer_radius_km - radius)
+          edge =
+            min(
+              radius - belt.inner_radius_km,
+              belt.outer_radius_km - radius
+            )
+
           altitude_edge = belt.half_thickness_km - abs(z)
-          profile(belt, min(1.0, min(edge / 850_000.0,
-            altitude_edge / 550_000.0)))
+
+          profile(
+            belt,
+            min(
+              1.0,
+              min(
+                edge / 850_000.0,
+                altitude_edge / 550_000.0
+              )
+            )
+          )
 
         debris_distance < debris.radius_km ->
           profile(debris, 0.55 * (1.0 - debris_distance / debris.radius_km))
@@ -85,18 +103,23 @@ defmodule Core.Universe.SpaceEnvironment do
   def at(_), do: open_space()
 
   defp profile(region, intensity) do
-    %{region_id: region.id, kind: region.kind,
-      intensity: max(0.0, min(1.0, intensity)), visual_only: true}
+    %{
+      region_id: region.id,
+      kind: region.kind,
+      intensity: max(0.0, min(1.0, intensity)),
+      visual_only: true
+    }
   end
 
   defp open_space do
-    %{region_id: "sol:open_space", kind: "open_space",
-      intensity: 0.025, visual_only: true}
+    %{region_id: "sol:open_space", kind: "open_space", intensity: 0.025, visual_only: true}
   end
 
   defp distance(a, b) do
-    :math.sqrt(:math.pow(a.x - b.x, 2) +
-      :math.pow(a.y - b.y, 2) + :math.pow(a.z - b.z, 2))
+    :math.sqrt(
+      :math.pow(a.x - b.x, 2) +
+        :math.pow(a.y - b.y, 2) + :math.pow(a.z - b.z, 2)
+    )
   end
 
   defp finite?(number), do: number == number and abs(number) < 1.0e10

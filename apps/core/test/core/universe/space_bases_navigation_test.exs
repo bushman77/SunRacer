@@ -5,11 +5,20 @@ defmodule Core.Universe.SpaceBasesNavigationTest do
 
   defp server(opts) do
     unique = :"#{__MODULE__}.#{System.unique_integer([:positive])}"
-    start_supervised!({Navigation,
-      Keyword.merge([
-        name: unique, auto_tick: false, tick_ms: 1_000,
-        event_sink: fn _map_id, _event, _payload -> :ok end
-      ], opts)})
+
+    start_supervised!(
+      {Navigation,
+       Keyword.merge(
+         [
+           name: unique,
+           auto_tick: false,
+           tick_ms: 1_000,
+           event_sink: fn _map_id, _event, _payload -> :ok end
+         ],
+         opts
+       )}
+    )
+
     unique
   end
 
@@ -24,9 +33,14 @@ defmodule Core.Universe.SpaceBasesNavigationTest do
       region = Enum.find(OrbitalEntry.planet_maps(), &(&1.id == "sol:" <> planet.id))
       position = site.position_3d
       centre = region.planet.center
-      gap = :math.sqrt(:math.pow(position.x - centre.x, 2) +
-        :math.pow(position.y - centre.y, 2) +
-        :math.pow(position.z - centre.z, 2))
+
+      gap =
+        :math.sqrt(
+          :math.pow(position.x - centre.x, 2) +
+            :math.pow(position.y - centre.y, 2) +
+            :math.pow(position.z - centre.z, 2)
+        )
+
       assert gap > region.planet.exclusion_radius
       assert position.x > 0 and position.x < region.width
       assert position.y > 0 and position.y < region.height

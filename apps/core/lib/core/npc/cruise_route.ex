@@ -43,9 +43,13 @@ defmodule Core.NPC.CruiseRoute do
           }
 
           if safe_segment?(map, position, target) do
-            %{origin_id: origin_id, destination_id: destination_id,
-              destination: target, heading: %{x: x, y: y, z: 0.0},
-              deflected?: angle != 0.0}
+            %{
+              origin_id: origin_id,
+              destination_id: destination_id,
+              destination: target,
+              heading: %{x: x, y: y, z: 0.0},
+              deflected?: angle != 0.0
+            }
           end
         end)
 
@@ -64,8 +68,8 @@ defmodule Core.NPC.CruiseRoute do
     match?({:ok, _}, Movement.destination(map, destination)) and
       case map.planet do
         %{center: center, exclusion_radius: exclusion} ->
-          PlanetaryCollision.first_contact(from, destination, center,
-            exclusion + @planet_buffer) == :clear
+          PlanetaryCollision.first_contact(from, destination, center, exclusion + @planet_buffer) ==
+            :clear
 
         _ ->
           true

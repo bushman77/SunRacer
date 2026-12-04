@@ -23,15 +23,28 @@ defmodule Sunracer.Quest.PersistenceTest do
     now = DateTime.utc_now()
     p = ctx.mission.prerequisite
 
-    Repo.insert!(%Progress{
-      user_id: ctx.pilot, chapter: Prologue.chapter(), step: 10,
-      skipped: false, flags: %{}, step_started_at: now, completed_at: now
-    }, on_conflict: :nothing, conflict_target: [:user_id, :chapter])
+    Repo.insert!(
+      %Progress{
+        user_id: ctx.pilot,
+        chapter: Prologue.chapter(),
+        step: 10,
+        skipped: false,
+        flags: %{},
+        step_started_at: now,
+        completed_at: now
+      },
+      on_conflict: :nothing,
+      conflict_target: [:user_id, :chapter]
+    )
 
     Repo.insert!(%Progress{
-      user_id: ctx.pilot, chapter: p.chapter, step: 10,
-      skipped: false, flags: Map.new(p.flags, &{&1, true}),
-      step_started_at: now, completed_at: now
+      user_id: ctx.pilot,
+      chapter: p.chapter,
+      step: 10,
+      skipped: false,
+      flags: Map.new(p.flags, &{&1, true}),
+      step_started_at: now,
+      completed_at: now
     })
 
     for {id, credits} <- Enum.zip(p.receipts, [200, 400, 600]) do
@@ -44,9 +57,13 @@ defmodule Sunracer.Quest.PersistenceTest do
 
   defp event(ctx, kind, contact, id) do
     %Event{
-      id: id, kind: kind, pilot_id: ctx.pilot,
-      mission_id: ctx.mission.id, revision: ctx.mission.revision,
-      system_id: "sol", contact: contact
+      id: id,
+      kind: kind,
+      pilot_id: ctx.pilot,
+      mission_id: ctx.mission.id,
+      revision: ctx.mission.revision,
+      system_id: "sol",
+      contact: contact
     }
   end
 
@@ -88,7 +105,10 @@ defmodule Sunracer.Quest.PersistenceTest do
     missing_flags = Repo.update!(Ecto.Changeset.change(skipped, skipped: false, flags: %{}))
     assert :ignored = record(ctx, :accept, ctx.mission.accept, "flags")
     Repo.update!(Ecto.Changeset.change(missing_flags, flags: prior.flags))
-    receipt = Repo.get_by!(Reward, user_id: ctx.pilot, reward_id: hd(ctx.mission.prerequisite.receipts))
+
+    receipt =
+      Repo.get_by!(Reward, user_id: ctx.pilot, reward_id: hd(ctx.mission.prerequisite.receipts))
+
     Repo.delete!(receipt)
     assert :ignored = record(ctx, :accept, ctx.mission.accept, "receipt")
     refute row(ctx)
@@ -167,18 +187,22 @@ defmodule Sunracer.Quest.PersistenceTest do
     assert credits(other) == 500
   end
 
-  test "a preexisting inconsistent reward fails closed without modifying progress or credits", ctx do
+  test "a preexisting inconsistent reward fails closed without modifying progress or credits",
+       ctx do
     qualify(ctx, 500)
     accept(ctx)
     {state, _fee} = objectives(ctx)
     Repo.insert!(%Reward{user_id: ctx.pilot, reward_id: ctx.mission.id, credits: 300})
+
     assert {:error, :inconsistent_reward_receipt} =
              record(ctx, :turn_in, ctx.mission.turn_in, "finish")
+
     assert credits(ctx) == 460
     assert {:ok, ^state} = Persistence.load(ctx.mission, ctx.pilot)
   end
 
-  test "rolling back an enclosing transaction rolls back quest progress and credits together", ctx do
+  test "rolling back an enclosing transaction rolls back quest progress and credits together",
+       ctx do
     qualify(ctx, 500)
     accepted = accept(ctx)
 
@@ -196,7 +220,8 @@ defmodule Sunracer.Quest.PersistenceTest do
     assert {:ok, ^accepted} = Persistence.load(ctx.mission, ctx.pilot)
   end
 
-  test "forward revision survives available, active and completed state without a second reward", ctx do
+  test "forward revision survives available, active and completed state without a second reward",
+       ctx do
     qualify(ctx, 500)
     revised = %{ctx.mission | revision: 2}
     assert {:ok, %State{revision: 2, status: :available}} = Persistence.load(revised, ctx.pilot)
@@ -226,9 +251,11 @@ defmodule Sunracer.Quest.PersistenceTest do
     changed = %{ctx.tarek | evidence: "different_evidence"}
     revised = %{ctx.mission | revision: 2, objectives: [changed, ctx.sera]}
 
-    log = ExUnit.CaptureLog.capture_log(fn ->
-      assert {:error, :incompatible_quest_revision} = Persistence.load(revised, ctx.pilot)
-    end)
+    log =
+      ExUnit.CaptureLog.capture_log(fn ->
+        assert {:error, :incompatible_quest_revision} = Persistence.load(revised, ctx.pilot)
+      end)
+
     assert log =~ "Quest state cannot be restored"
     assert credits(ctx) == 460
     assert row(ctx).revision == 1
@@ -251,11 +278,17 @@ defmodule Sunracer.Quest.PersistenceTest do
     assert {:ok, ^state} = Codec.decode(saved, ctx.mission)
     assert {:ok, upgraded} = Codec.decode(saved, %{ctx.mission | revision: 2})
     assert upgraded == %{state | revision: 2}
+
     assert {:error, :invalid_saved_state} =
              Codec.decode(%{saved | data: Map.put(saved.data, "evidence", [])}, ctx.mission)
+
     assert {:error, :invalid_saved_state} =
              Codec.decode(%{saved | data: Map.put(saved.data, "funding", %{})}, ctx.mission)
+
     assert {:error, :invalid_saved_state} =
-             Codec.decode(%{saved | data: Map.put(saved.data, "processed", ["accept"])}, ctx.mission)
+             Codec.decode(
+               %{saved | data: Map.put(saved.data, "processed", ["accept"])},
+               ctx.mission
+             )
   end
 end

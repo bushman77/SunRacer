@@ -35,8 +35,8 @@ defmodule Sunracer.Quest.Router do
     with {true, :invalid_event} <- {Event.valid?(event), :invalid_event},
          {{:ok, mission}, :index_miss} <- {Map.fetch(index, key), :index_miss},
          {{:ok, %State{status: status} = state}, :state_miss}
-           when status in [:available, :active] <-
-             {Map.fetch(states, {event.pilot_id, event.mission_id}), :state_miss},
+         when status in [:available, :active] <-
+           {Map.fetch(states, {event.pilot_id, event.mission_id}), :state_miss},
          {true, :state_mismatch} <- {State.matches?(state, event), :state_mismatch} do
       {:ok, mission, state}
     else
@@ -48,11 +48,14 @@ defmodule Sunracer.Quest.Router do
 
   defp ignore(reason, event) do
     if Sunracer.Quest.Station.enabled?() do
-      metadata = if is_struct(event, Event),
-        do: [pilot_id: event.pilot_id, mission_id: event.mission_id, event_kind: event.kind],
-        else: []
+      metadata =
+        if is_struct(event, Event),
+          do: [pilot_id: event.pilot_id, mission_id: event.mission_id, event_kind: event.kind],
+          else: []
+
       Logger.debug("Quest route ignored: #{reason}", [quest_reason: reason] ++ metadata)
     end
+
     :ignored
   end
 

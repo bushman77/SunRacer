@@ -46,9 +46,14 @@ defmodule Sunracer.Quest.LoaderTest do
 
   test "duplicate topic IDs and unknown fields are rejected" do
     assert {:error, :duplicate_topic} =
-             Definition.validate(%{@definition | topics: @definition.topics ++ @definition.topics})
+             Definition.validate(%{
+               @definition
+               | topics: @definition.topics ++ @definition.topics
+             })
 
-    assert {:error, :invalid_definition} = Definition.validate(Map.put(@definition, :effect, "pay"))
+    assert {:error, :invalid_definition} =
+             Definition.validate(Map.put(@definition, :effect, "pay"))
+
     assert {:error, :invalid_identity} = Definition.validate(%{@definition | station: " "})
     assert {:error, :invalid_topic} = Definition.validate(%{@definition | topics: [%{}]})
   end
@@ -78,7 +83,9 @@ defmodule Sunracer.Quest.LoaderTest do
     assert {:ok, @definition} == Registry.fetch(old, "sol:base:mercury", "operations")
   end
 
-  test "unknown literal keys are reported by name without interning arbitrary atoms", %{root: root} do
+  test "unknown literal keys are reported by name without interning arbitrary atoms", %{
+    root: root
+  } do
     path = Path.join(root, "bad.exs")
     File.write!(path, inspect(Map.put(@definition, :effect, "pay")))
     assert {:error, {^path, {:unknown_content_key, :effect}}} = Loader.read(path)

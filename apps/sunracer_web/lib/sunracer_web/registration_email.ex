@@ -26,6 +26,7 @@ defmodule SunracerWeb.RegistrationEmail do
     If you did not request this account, you can ignore this email.
     """)
   end
+
   def password_reset(account, recovery_url) when is_binary(recovery_url) do
     from_address = Application.get_env(:sunracer_web, :registration_from, "noreply@localhost")
 

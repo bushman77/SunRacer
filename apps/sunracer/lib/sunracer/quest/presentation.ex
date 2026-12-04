@@ -11,11 +11,18 @@ defmodule Sunracer.Quest.Presentation do
       Enum.map(mission.objectives, fn objective ->
         contact = objective.contact
         {:ok, npc} = Registry.fetch(registry, contact.station, contact.npc)
-        topic = if objective.event == "fee_confirmed", do: objective.fee.preview.topic, else: contact.topic
+
+        topic =
+          if objective.event == "fee_confirmed",
+            do: objective.fee.preview.topic,
+            else: contact.topic
+
         {:ok, definition} = Registry.topic(registry, contact.station, contact.npc, topic)
 
-        %{label: "#{npc.name}: #{definition.label}",
-          done: MapSet.member?(state.completed, objective.id)}
+        %{
+          label: "#{npc.name}: #{definition.label}",
+          done: MapSet.member?(state.completed, objective.id)
+        }
       end)
 
     count = Enum.count(checks, & &1.done)
@@ -32,12 +39,26 @@ defmodule Sunracer.Quest.Presentation do
     content = mission.presentation
     prompt = prompt(mission, state)
 
-    %{chapter: mission.chapter, chapter_title: "#{content.chapter_title} · #{mission.title}",
-      mission_id: mission.id, step: step, total_steps: total, complete: completed?,
-      skipped: false, can_skip: false, license: true,
+    %{
+      chapter: mission.chapter,
+      chapter_title: "#{content.chapter_title} · #{mission.title}",
+      mission_id: mission.id,
+      step: step,
+      total_steps: total,
+      complete: completed?,
+      skipped: false,
+      can_skip: false,
+      license: true,
       reward: if(completed? and is_map(receipt), do: %{credits: receipt.credits}, else: nil),
-      prompt: %{speaker: content.speaker, station: content.station,
-        text: prompt.text, objective: prompt.objective, checks: checks, action: nil}}
+      prompt: %{
+        speaker: content.speaker,
+        station: content.station,
+        text: prompt.text,
+        objective: prompt.objective,
+        checks: checks,
+        action: nil
+      }
+    }
   end
 
   def greeting(mission, %State{} = state), do: prompt(mission, state).text

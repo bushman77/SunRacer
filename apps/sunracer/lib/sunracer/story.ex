@@ -38,6 +38,7 @@ defmodule Sunracer.Story do
   @spec progress(pos_integer()) :: progress()
   def progress(player_id) when is_integer(player_id) and player_id > 0 do
     prologue = prologue_progress(player_id)
+
     if LeakedRoutes.eligible?(prologue) do
       case Repo.get_by(Progress, user_id: player_id, chapter: LeakedRoutes.chapter()) do
         nil -> prologue
@@ -67,6 +68,7 @@ defmodule Sunracer.Story do
 
   @spec public(progress()) :: map()
   def public(%{chapter: "sol.leaked_routes"} = progress), do: LeakedRoutes.public(progress)
+
   def public(%{step: step, flags: flags, skipped: skipped} = progress) do
     complete = step == Prologue.complete_step()
 
@@ -103,10 +105,17 @@ defmodule Sunracer.Story do
     active = progress(player_id)
 
     cond do
-      match?({:leaked_routes, _}, event) -> record_leaked_routes(player_id, event)
-      not prologue_active?(active) and event in [:skip, :resume] -> record_leaked_routes(player_id, event)
-      not prologue_active?(active) -> :ignored
-      true -> record_prologue(player_id, event, opts)
+      match?({:leaked_routes, _}, event) ->
+        record_leaked_routes(player_id, event)
+
+      not prologue_active?(active) and event in [:skip, :resume] ->
+        record_leaked_routes(player_id, event)
+
+      not prologue_active?(active) ->
+        :ignored
+
+      true ->
+        record_prologue(player_id, event, opts)
     end
   end
 
@@ -153,9 +162,12 @@ defmodule Sunracer.Story do
   @spec topics(pos_integer(), String.t()) :: [map()]
   def topics(player_id, attendant_id) do
     case progress(player_id) do
-      %{chapter: "sol.leaked_routes"} = current -> LeakedRoutes.topics(current, attendant_id)
+      %{chapter: "sol.leaked_routes"} = current ->
+        LeakedRoutes.topics(current, attendant_id)
+
       prologue ->
         base = Prologue.topics(prologue, attendant_id)
+
         if eligible_leaked_routes?(player_id, prologue),
           do: base ++ LeakedRoutes.topics(LeakedRoutes.new(), attendant_id),
           else: base
@@ -167,6 +179,7 @@ defmodule Sunracer.Story do
 
   def leaked_routes_talk(player_id, attendant_id, topic) do
     current = progress(player_id)
+
     chapter =
       case current do
         %{chapter: "sol.leaked_routes"} -> current
@@ -174,81 +187,125 @@ defmodule Sunracer.Story do
       end
 
     case LeakedRoutes.dialogue(chapter, attendant_id, topic) do
-      {:ok, message, nil} -> {:ok, message, LeakedRoutes.offer_topics(topic)}
+      {:ok, message, nil} ->
+        {:ok, message, LeakedRoutes.offer_topics(topic)}
+
       {:ok, message, event} ->
         case record(player_id, {:leaked_routes, event}) do
           {:ok, _} -> {:ok, message, nil}
           {:error, reason} -> {:error, reason}
           :ignored -> {:error, :invalid_station_topic}
         end
-      :error -> {:error, :invalid_station_topic}
+
+      :error ->
+        {:error, :invalid_station_topic}
     end
   end
 
-  def accept_leaked_routes(player_id), do: accept_leaked_routes(player_id, :accept_station_records)
+  def accept_leaked_routes(player_id),
+    do: accept_leaked_routes(player_id, :accept_station_records)
 
   def accept_leaked_routes(player_id, event)
       when event in [:accept_station_records, :accept_follow_copy, :accept_secure_record] do
     case record(player_id, {:leaked_routes, event}) do
       {:ok, _} ->
-        message = case event do
-          :accept_station_records -> "Investigation accepted. Speak to Eno Kade and Tarek Sol."
-          :accept_follow_copy -> "Assignment accepted. Travel to Earth and contact Dispatcher Ross."
-          :accept_secure_record -> "Assignment accepted. Plot Earth from Venus and protect the certified audit."
-        end
+        message =
+          case event do
+            :accept_station_records ->
+              "Investigation accepted. Speak to Eno Kade and Tarek Sol."
+
+            :accept_follow_copy ->
+              "Assignment accepted. Travel to Earth and contact Dispatcher Ross."
+
+            :accept_secure_record ->
+              "Assignment accepted. Plot Earth from Venus and protect the certified audit."
+          end
+
         {:ok, message}
-      {:error, reason} -> {:error, reason}
-      :ignored -> {:error, :mission_unavailable}
+
+      {:error, reason} ->
+        {:error, reason}
+
+      :ignored ->
+        {:error, :mission_unavailable}
     end
   end
 
   # Lock the completed prologue first, then the chapter row. This serializes
   # first acceptance with other chapter events and preserves the old row.
   defp record_leaked_routes(player_id, event) do
-    event = case event do
-      {:leaked_routes, kind} -> kind
-      kind when kind in [:skip, :resume] -> kind
-      _ -> :unsupported
-    end
-
-    result = Repo.transaction(fn ->
-      prologue = lock!(player_id) |> as_progress()
-      if eligible_leaked_routes?(player_id, prologue) do
-        row = Repo.get_by(Progress, user_id: player_id, chapter: LeakedRoutes.chapter())
-        cond do
-          is_nil(row) and event == :accept_station_records ->
-            now = DateTime.utc_now()
-            initial = LeakedRoutes.new()
-            row = Repo.insert!(%Progress{user_id: player_id, chapter: LeakedRoutes.chapter(),
-              step: initial.step, flags: initial.flags, skipped: false,
-              step_started_at: now, step_times: %{"1" => DateTime.to_iso8601(now)}})
-            apply_chapter_event(player_id, row, event)
-          is_nil(row) -> :ignored
-          event in [:accept_follow_copy, :dispatch_original, :clearing_audit] and
-              is_nil(reward_receipt(player_id, LeakedRoutes.reward_id())) -> :ignored
-          not is_nil(row) and row.step >= 7 and
-              is_nil(reward_receipt(player_id, LeakedRoutes.follow_reward_id())) -> :ignored
-          true -> apply_chapter_event(player_id, row, event)
-        end
-      else
-        :ignored
+    event =
+      case event do
+        {:leaked_routes, kind} -> kind
+        kind when kind in [:skip, :resume] -> kind
+        _ -> :unsupported
       end
-    end)
+
+    result =
+      Repo.transaction(fn ->
+        prologue = lock!(player_id) |> as_progress()
+
+        if eligible_leaked_routes?(player_id, prologue) do
+          row = Repo.get_by(Progress, user_id: player_id, chapter: LeakedRoutes.chapter())
+
+          cond do
+            is_nil(row) and event == :accept_station_records ->
+              now = DateTime.utc_now()
+              initial = LeakedRoutes.new()
+
+              row =
+                Repo.insert!(%Progress{
+                  user_id: player_id,
+                  chapter: LeakedRoutes.chapter(),
+                  step: initial.step,
+                  flags: initial.flags,
+                  skipped: false,
+                  step_started_at: now,
+                  step_times: %{"1" => DateTime.to_iso8601(now)}
+                })
+
+              apply_chapter_event(player_id, row, event)
+
+            is_nil(row) ->
+              :ignored
+
+            event in [:accept_follow_copy, :dispatch_original, :clearing_audit] and
+                is_nil(reward_receipt(player_id, LeakedRoutes.reward_id())) ->
+              :ignored
+
+            not is_nil(row) and row.step >= 7 and
+                is_nil(reward_receipt(player_id, LeakedRoutes.follow_reward_id())) ->
+              :ignored
+
+            true ->
+              apply_chapter_event(player_id, row, event)
+          end
+        else
+          :ignored
+        end
+      end)
 
     case result do
-      {:ok, :ignored} -> :ignored
+      {:ok, :ignored} ->
+        :ignored
+
       {:ok, {current, next}} ->
         story = public(next)
         broadcast(player_id, story, next, LeakedRoutes.scene(current, next))
         {:ok, %{story: story, progress: next}}
-      {:error, reason} -> {:error, reason}
+
+      {:error, reason} ->
+        {:error, reason}
     end
   end
 
   defp apply_chapter_event(player_id, row, event) do
     current = chapter_progress(row)
+
     case LeakedRoutes.apply(current, event) do
-      :ignore -> :ignored
+      :ignore ->
+        :ignored
+
       {:ok, next, effects} ->
         Enum.each(effects, &db_effect!(player_id, &1))
         save!(row, current, next)
@@ -262,7 +319,10 @@ defmodule Sunracer.Story do
   @spec talk(pos_integer(), String.t(), keyword()) :: {:ok, String.t()} | {:error, term()}
   def talk(player_id, attendant_id, opts \\ []) do
     current = progress(player_id)
-    dialogue = if prologue_active?(current), do: Prologue.dialogue(current, attendant_id), else: :error
+
+    dialogue =
+      if prologue_active?(current), do: Prologue.dialogue(current, attendant_id), else: :error
+
     case dialogue do
       {:ok, message} ->
         case record(player_id, {:talked, attendant_id}, opts) do
@@ -396,14 +456,27 @@ defmodule Sunracer.Story do
   end
 
   defp db_effect!(player_id, {:story_credits, reward_id, credits}) do
-    case Repo.insert(Ecto.Changeset.change(%Reward{}, user_id: player_id,
-           reward_id: reward_id, credits: credits, details: %{"chapter" => LeakedRoutes.chapter()}),
-           on_conflict: :nothing, conflict_target: [:user_id, :reward_id], returning: true) do
+    case Repo.insert(
+           Ecto.Changeset.change(%Reward{},
+             user_id: player_id,
+             reward_id: reward_id,
+             credits: credits,
+             details: %{"chapter" => LeakedRoutes.chapter()}
+           ),
+           on_conflict: :nothing,
+           conflict_target: [:user_id, :reward_id],
+           returning: true
+         ) do
       {:ok, %Reward{id: id}} when is_integer(id) ->
-        {1, _} = from(a in PlayerAccount, where: a.id == ^player_id)
-                 |> Repo.update_all(inc: [credits: credits])
-      {:ok, _already_paid} -> :ok
-      {:error, reason} -> Repo.rollback(reason)
+        {1, _} =
+          from(a in PlayerAccount, where: a.id == ^player_id)
+          |> Repo.update_all(inc: [credits: credits])
+
+      {:ok, _already_paid} ->
+        :ok
+
+      {:error, reason} ->
+        Repo.rollback(reason)
     end
   end
 
@@ -468,6 +541,7 @@ defmodule Sunracer.Story do
     # Scene metadata accompanies this *transition event* only, never the
     # persisted snapshot. Reconnecting cannot replay an old transmission.
     story = if scene, do: Map.put(story, :scene, scene), else: story
+
     Phoenix.PubSub.broadcast(
       Sunracer.PubSub,
       PubSub.topic("sol"),

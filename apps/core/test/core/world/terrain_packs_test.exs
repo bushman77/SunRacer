@@ -15,7 +15,7 @@ defmodule Core.World.TerrainPacksTest do
 
         data =
           for j <- 0..(size - 1), i <- 0..(size - 1), into: <<>> do
-            :binary.copy(<<(-100 + 10 * i + 20 * j)::little-signed-integer-size(32)>>, 1089)
+            :binary.copy(<<-100 + 10 * i + 20 * j::little-signed-integer-size(32)>>, 1089)
           end
 
         name = "L0#{level}_#{face}.bin"
@@ -44,7 +44,9 @@ defmodule Core.World.TerrainPacksTest do
     }
   end
 
-  test "verified packs resolve row-major offsets and sample without touching disk", %{tmp_dir: dir} do
+  test "verified packs resolve row-major offsets and sample without touching disk", %{
+    tmp_dir: dir
+  } do
     manifest = fixture(dir)
     assert {:ok, store} = TerrainPacks.load(dir, manifest)
     assert store.bytes == 30 * @tile_bytes
@@ -57,11 +59,16 @@ defmodule Core.World.TerrainPacksTest do
     assert <<-70::little-signed-integer-size(32), _::binary>> = samples
 
     assert {:ok, point} = Surface.from_lat_lon("earth", 0, 0)
+
     assert {:ok, %{elevation_m: -7.0, material: :unclassified}} =
              TerrainPacks.sample(store, point, 1)
 
-    for invalid <- [{"earth", "px", 2, 0, 0}, {"earth", "px", 1, 2, 0},
-                    {"mars", "px", 1, 0, 0}, {"earth", "px", 1, -1, 0}] do
+    for invalid <- [
+          {"earth", "px", 2, 0, 0},
+          {"earth", "px", 1, 2, 0},
+          {"mars", "px", 1, 0, 0},
+          {"earth", "px", 1, -1, 0}
+        ] do
       assert {:error, :terrain_unavailable} = TerrainPacks.lookup(store, invalid)
     end
   end
@@ -70,6 +77,7 @@ defmodule Core.World.TerrainPacksTest do
     manifest = fixture(dir)
     path = Path.join(dir, "L00_px.bin")
     File.write!(path, :binary.copy(<<0>>, @tile_bytes))
+
     assert {:error, {:invalid_pack, {0, "px"}, :size_or_hash_mismatch}} =
              TerrainPacks.load(dir, manifest)
 

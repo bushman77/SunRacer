@@ -62,21 +62,25 @@ defmodule Core.World.StationInterior do
 
   @doc "The room label must agree with authoritative walkable geometry."
   def valid_pose?(pose, station_id \\ nil)
+
   def valid_pose?(%{room_id: name, x: x, z: z, yaw: yaw} = pose, station_id)
       when is_binary(name) and is_number(x) and is_number(z) and
-           is_number(yaw) do
+             is_number(yaw) do
     finite?(x) and finite?(z) and finite?(yaw) and
       abs(yaw) <= 2 * @pi and valid_pitch?(Map.get(pose, :pitch, 0.0)) and
       room_at(x, z, station_id) == name
   end
+
   def valid_pose?(_, _), do: false
 
   def from_saved(saved, station_id \\ nil)
+
   def from_saved(%{"room_id" => name, "x" => x, "z" => z, "yaw" => yaw} = saved, station_id) do
     pose = %{room_id: name, x: x, z: z, yaw: yaw}
     pose = if Map.has_key?(saved, "pitch"), do: Map.put(pose, :pitch, saved["pitch"]), else: pose
     if valid_pose?(pose, station_id), do: {:ok, pose}, else: :error
   end
+
   def from_saved(_, _), do: :error
 
   def dump(pose, station_id \\ nil) do
@@ -88,6 +92,7 @@ defmodule Core.World.StationInterior do
 
   @doc "Resolve a coordinate to one recognized station room or reject it."
   def room_at(x, z, station_id \\ nil)
+
   def room_at(x, z, station_id) when is_number(x) and is_number(z) do
     if finite?(x) and finite?(z) do
       Enum.find_value(rooms(station_id), fn {id, min_x, max_x, min_z, max_z} ->
@@ -95,35 +100,50 @@ defmodule Core.World.StationInterior do
       end)
     end
   end
+
   def room_at(_, _, _), do: nil
 
   def controls(%{"forward" => forward, "strafe" => strafe, "turn" => turn})
       when is_number(forward) and is_number(strafe) and is_number(turn) do
-    if Enum.all?([forward, strafe, turn],
-         &(finite?(&1) and abs(&1) <= 1.0)) do
+    if Enum.all?(
+         [forward, strafe, turn],
+         &(finite?(&1) and abs(&1) <= 1.0)
+       ) do
       {:ok, %{forward: forward * 1.0, strafe: strafe * 1.0, turn: turn * 1.0}}
     else
       {:error, :invalid_station_controls}
     end
   end
+
   def controls(_), do: {:error, :invalid_station_controls}
 
   def idle, do: %{forward: 0.0, strafe: 0.0, turn: 0.0}
 
   def look(%{"delta_yaw" => yaw} = input) do
     pitch = Map.get(input, "delta_pitch", 0.0)
+
     if valid_look_delta?(yaw) and valid_look_delta?(pitch),
       do: {:ok, %{yaw: yaw * 1.0, pitch: pitch * 1.0}},
       else: {:error, :invalid_station_look}
   end
+
   def look(_), do: {:error, :invalid_station_look}
 
   def rotate(pose, %{yaw: yaw, pitch: pitch}) do
     pose = rotate(pose, yaw)
     # Keep legacy yaw-only poses compatible with saved room records.
     if pitch != 0.0 or Map.has_key?(pose, :pitch) do
-      Map.put(pose, :pitch, max(-@pitch_limit, min(@pitch_limit,
-        Map.get(pose, :pitch, 0.0) + pitch)))
+      Map.put(
+        pose,
+        :pitch,
+        max(
+          -@pitch_limit,
+          min(
+            @pitch_limit,
+            Map.get(pose, :pitch, 0.0) + pitch
+          )
+        )
+      )
     else
       pose
     end
@@ -140,8 +160,16 @@ defmodule Core.World.StationInterior do
   def step(pose, input, elapsed, station_id \\ nil) when is_number(elapsed) and elapsed > 0 do
     dt = min(elapsed, 0.2)
     yaw = wrap(pose.yaw + input.turn * @turn_speed * dt)
-    magnitude = max(1.0, :math.sqrt(input.forward * input.forward +
-      input.strafe * input.strafe))
+
+    magnitude =
+      max(
+        1.0,
+        :math.sqrt(
+          input.forward * input.forward +
+            input.strafe * input.strafe
+        )
+      )
+
     forward = input.forward / magnitude * @walk_speed * dt
     strafe = input.strafe / magnitude * @walk_speed * dt
     dx = :math.sin(yaw) * forward + :math.cos(yaw) * strafe
@@ -150,14 +178,23 @@ defmodule Core.World.StationInterior do
     # 0.35-unit swept subdivisions prevent jumping through thin walls and
     # preserve predictable collision when diagonal walking into corners.
     count = max(1, ceil(max(abs(dx), abs(dz)) / 0.35))
+
     {x, z} =
       Enum.reduce(1..count, {pose.x, pose.z}, fn _, {x, z} ->
         next_x = x + dx / count
-        x = if room_at(next_x, z, station_id) && terrain_step?(station_id, x, z, next_x, z),
-          do: next_x, else: x
+
+        x =
+          if room_at(next_x, z, station_id) && terrain_step?(station_id, x, z, next_x, z),
+            do: next_x,
+            else: x
+
         next_z = z + dz / count
-        z = if room_at(x, next_z, station_id) && terrain_step?(station_id, x, z, x, next_z),
-          do: next_z, else: z
+
+        z =
+          if room_at(x, next_z, station_id) && terrain_step?(station_id, x, z, x, next_z),
+            do: next_z,
+            else: z
+
         {x, z}
       end)
 

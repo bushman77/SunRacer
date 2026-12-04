@@ -19,6 +19,7 @@ defmodule SunracerWeb.HelmetChannelTest do
   test "standalone pilot control advertises opt-in secure phone pairing address" do
     account = verified_player_account_fixture()
     old = Application.get_env(:sunracer_web, :helmet_dev_lan_https_origin)
+
     on_exit(fn ->
       if is_nil(old) do
         Application.delete_env(:sunracer_web, :helmet_dev_lan_https_origin)
@@ -26,13 +27,13 @@ defmodule SunracerWeb.HelmetChannelTest do
         Application.put_env(:sunracer_web, :helmet_dev_lan_https_origin, old)
       end
     end)
-    Application.put_env(:sunracer_web, :helmet_dev_lan_https_origin,
-      "https://192.168.0.48:4443")
+
+    Application.put_env(:sunracer_web, :helmet_dev_lan_https_origin, "https://192.168.0.48:4443")
 
     {:ok, pilot} = connect(UserSocket, %{"token" => GameAuth.socket_token(account)})
-    assert {:ok, %{helmet_https_origin: "https://192.168.0.48:4443"},
-            control} =
-      subscribe_and_join(pilot, HelmetChannel, "helmet:control:#{account.id}")
+
+    assert {:ok, %{helmet_https_origin: "https://192.168.0.48:4443"}, control} =
+             subscribe_and_join(pilot, HelmetChannel, "helmet:control:#{account.id}")
 
     # Observe termination before the sandbox owner exits (see below).
     control_pid = control.channel_pid
@@ -44,8 +45,10 @@ defmodule SunracerWeb.HelmetChannelTest do
   test "the Atlas pairing code authorizes exactly one persistent read-only helmet" do
     account = verified_player_account_fixture()
     {:ok, pilot} = connect(UserSocket, %{"token" => GameAuth.socket_token(account)})
+
     {:ok, %{status: %{paired: false}, network_hosts: hosts}, control} =
       subscribe_and_join(pilot, HelmetChannel, "helmet:control:#{account.id}")
+
     assert is_list(hosts)
     refute Enum.any?(hosts, &(&1 in ["localhost", "127.0.0.1"]))
 
@@ -58,16 +61,18 @@ defmodule SunracerWeb.HelmetChannelTest do
     assert :error = connect(UserSocket, %{"pair_code" => code})
     assert {:ok, %{credential: credential}} = HelmetManager.redeem(code, "Galaxy S21")
     {:ok, helmet_socket} = connect(UserSocket, %{"helmet_token" => credential})
+
     assert {:error, %{reason: "map_not_found"}} =
-      subscribe_and_join(helmet_socket, WorldChannel, "world:1-1")
+             subscribe_and_join(helmet_socket, WorldChannel, "world:1-1")
 
     {:ok, %{mode: :standby, calibration: nil}, viewer} =
       subscribe_and_join(helmet_socket, HelmetChannel, "helmet:viewer")
 
     assert {:ok, %{player_id: id, id: device_id}} = Helmets.authenticate(credential)
     assert id == account.id
+
     assert %{paired: true, connected: true, mode: :standby} =
-      HelmetManager.status(account.id)
+             HelmetManager.status(account.id)
 
     # A second use of the invitation is forbidden; an enrolled viewer still
     # cannot subscribe as a pilot or send any world commands.
@@ -100,11 +105,17 @@ defmodule SunracerWeb.HelmetChannelTest do
     # Genuine gaze selection is a narrow relay intent: never flight_controls
     # from the handset, and each icon names an explicit target mode.
     for action <- ["select_newtonian_mode", "select_cruise_mode"] do
-      ref = push(viewer, "helmet_action", %{"action" => action,
-        "player_id" => id + 777, "throttle" => 1.0})
+      ref =
+        push(viewer, "helmet_action", %{
+          "action" => action,
+          "player_id" => id + 777,
+          "throttle" => 1.0
+        })
+
       assert_reply ref, :ok, %{relayed: true}
       assert_push "helmet_gaze_action", %{action: ^action}
     end
+
     ref = push(viewer, "helmet_action", %{"action" => "set_throttle"})
     assert_reply ref, :error, %{reason: "unknown_action"}
 
@@ -114,20 +125,21 @@ defmodule SunracerWeb.HelmetChannelTest do
     # snapshot without trusting the phone's map_id or player_id.
     ref = push(viewer, "relay_stream_mode", %{"mode" => "local"})
     assert_reply ref, :ok, %{mode: "local"}
-    ref = push(viewer, "relay_stream_mode",
-      %{"mode" => "invented", "player_id" => id + 7})
+    ref = push(viewer, "relay_stream_mode", %{"mode" => "invented", "player_id" => id + 7})
     assert_reply ref, :error, %{reason: "read_only_or_invalid_command"}
-    ref = push(viewer, "relay_stream_mode",
-      %{"mode" => "phoenix", "map_id" => "sol:forged"})
+    ref = push(viewer, "relay_stream_mode", %{"mode" => "phoenix", "map_id" => "sol:forged"})
     assert_reply ref, :ok, %{mode: "phoenix"}
     assert_push "helmet_snapshot", %{player_id: ^id, map: %{entities: _}}
 
     # Resync must use the authenticated pilot's real map regardless of any
     # forged viewer-supplied map/player IDs, and full snapshot requests must
     # be rate-limited to avoid amplifying EC2 egress.
-    ref = push(viewer, "helmet_resync", %{
-      "map_id" => "sol:pluto", "player_id" => id + 5
-    })
+    ref =
+      push(viewer, "helmet_resync", %{
+        "map_id" => "sol:pluto",
+        "player_id" => id + 5
+      })
+
     assert_reply ref, :ok, %{map: %{map_id: "1-1", entities: _}}
     ref = push(viewer, "helmet_resync", %{})
     assert_reply ref, :error, %{reason: "rate_limited"}
@@ -135,98 +147,197 @@ defmodule SunracerWeb.HelmetChannelTest do
     # A paired viewer must get the planet preview from the pilot's own
     # SOL navigation snapshot, or Three.js cannot draw planetary bodies.
     assert_push "helmet_navigation",
-      %{planetary_view: %{body_id: "earth", stage: :orbital_preview}}
+                %{planetary_view: %{body_id: "earth", stage: :orbital_preview}}
 
     # Only this authenticated viewer sees its own docking hold events.
-    Phoenix.PubSub.broadcast(Sunracer.PubSub, Sunracer.World.PubSub.topic("1-1"),
-      {:station_docking_started, %{entity_id: id,
-        station_id: "sol:starbase:green", started_tick: 12,
-        duration_ms: 5_000, remaining_ms: 5_000}})
+    Phoenix.PubSub.broadcast(
+      Sunracer.PubSub,
+      Sunracer.World.PubSub.topic("1-1"),
+      {:station_docking_started,
+       %{
+         entity_id: id,
+         station_id: "sol:starbase:green",
+         started_tick: 12,
+         duration_ms: 5_000,
+         remaining_ms: 5_000
+       }}
+    )
+
     assert_push "station_docking_started", %{entity_id: ^id, duration_ms: 5_000}
     other_id = id + 1
-    Phoenix.PubSub.broadcast(Sunracer.PubSub, Sunracer.World.PubSub.topic("1-1"),
-      {:station_docking_started, %{entity_id: other_id,
-        station_id: "sol:starbase:green", started_tick: 12,
-        duration_ms: 5_000, remaining_ms: 5_000}})
+
+    Phoenix.PubSub.broadcast(
+      Sunracer.PubSub,
+      Sunracer.World.PubSub.topic("1-1"),
+      {:station_docking_started,
+       %{
+         entity_id: other_id,
+         station_id: "sol:starbase:green",
+         started_tick: 12,
+         duration_ms: 5_000,
+         remaining_ms: 5_000
+       }}
+    )
+
     refute_push "station_docking_started", %{entity_id: ^other_id}, 50
-    Phoenix.PubSub.broadcast(Sunracer.PubSub, Sunracer.World.PubSub.topic("1-1"),
-      {:station_docking_cancelled, %{entity_id: id,
-        station_id: "sol:starbase:green"}})
+
+    Phoenix.PubSub.broadcast(
+      Sunracer.PubSub,
+      Sunracer.World.PubSub.topic("1-1"),
+      {:station_docking_cancelled, %{entity_id: id, station_id: "sol:starbase:green"}}
+    )
+
     assert_push "station_docking_cancelled", %{entity_id: ^id}
 
     # A real encounter hold is mirrored only to the paired pilot's HMD.
     # The viewer receives a read-only alert, not cargo or a flight command.
     encounter_id = "flyby:traffic:sol:vesper-02:1"
+
     encounter = %{
-      id: encounter_id, call_sign: "Vesper-02", classification: :neutral_flyby,
-      kind: :courier, distance_km: 120_000.0, cargo: %{secret: 999}
+      id: encounter_id,
+      call_sign: "Vesper-02",
+      classification: :neutral_flyby,
+      kind: :courier,
+      distance_km: 120_000.0,
+      cargo: %{secret: 999}
     }
 
-    Phoenix.PubSub.broadcast(Sunracer.PubSub, Sunracer.World.PubSub.topic("sol"),
-      {:solar_encounter_started, %{player_id: id, encounter: encounter}})
+    Phoenix.PubSub.broadcast(
+      Sunracer.PubSub,
+      Sunracer.World.PubSub.topic("sol"),
+      {:solar_encounter_started, %{player_id: id, encounter: encounter}}
+    )
 
-    assert_push "helmet_encounter", %{paused: true, encounter: %{id: ^encounter_id,
-      call_sign: "Vesper-02", classification: :neutral_flyby} = visual}
+    assert_push "helmet_encounter", %{
+      paused: true,
+      encounter:
+        %{id: ^encounter_id, call_sign: "Vesper-02", classification: :neutral_flyby} = visual
+    }
+
     refute Map.has_key?(visual, :cargo)
 
-    Phoenix.PubSub.broadcast(Sunracer.PubSub, Sunracer.World.PubSub.topic("sol"),
-      {:solar_encounter_started, %{player_id: id + 1,
-                                   encounter: %{id: "foreign-encounter"}}})
+    Phoenix.PubSub.broadcast(
+      Sunracer.PubSub,
+      Sunracer.World.PubSub.topic("sol"),
+      {:solar_encounter_started, %{player_id: id + 1, encounter: %{id: "foreign-encounter"}}}
+    )
+
     refute_push "helmet_encounter", %{encounter: %{id: "foreign-encounter"}}, 30
 
-    Phoenix.PubSub.broadcast(Sunracer.PubSub, Sunracer.World.PubSub.topic("sol"),
-      {:solar_navigation_updated, %{player_id: id,
-                                    navigation: %{pending_encounter: nil}}})
+    Phoenix.PubSub.broadcast(
+      Sunracer.PubSub,
+      Sunracer.World.PubSub.topic("sol"),
+      {:solar_navigation_updated, %{player_id: id, navigation: %{pending_encounter: nil}}}
+    )
+
     assert_push "helmet_encounter", %{paused: false, encounter: nil}
     assert_push "helmet_navigation", %{planetary_view: nil}
 
     # Only presentation metadata from the paired pilot may reach the HMD.
-    visual = %{body_id: "venus", stage: :approach_preview,
-      visual_only: true, angular_diameter_deg: 4.0,
-      radius_km: 6051.8, visual_distance_km:
-        6051.8 / :math.sin(4.0 * :math.pi() / 360)}
-    region = %{region_id: "sol:asteroid_belt", kind: "asteroid_belt",
-      intensity: 0.72, visual_only: true}
-    Phoenix.PubSub.broadcast(Sunracer.PubSub, Sunracer.World.PubSub.topic("sol"),
-      {:solar_navigation_updated, %{player_id: id,
-        navigation: %{planetary_view: visual, pending_encounter: nil,
-          space_environment: region, cargo: %{secret: 1}}}})
-    assert_push "helmet_navigation", %{planetary_view: ^visual,
-      space_environment: ^region} = scenic
+    visual = %{
+      body_id: "venus",
+      stage: :approach_preview,
+      visual_only: true,
+      angular_diameter_deg: 4.0,
+      radius_km: 6051.8,
+      visual_distance_km: 6051.8 / :math.sin(4.0 * :math.pi() / 360)
+    }
+
+    region = %{
+      region_id: "sol:asteroid_belt",
+      kind: "asteroid_belt",
+      intensity: 0.72,
+      visual_only: true
+    }
+
+    Phoenix.PubSub.broadcast(
+      Sunracer.PubSub,
+      Sunracer.World.PubSub.topic("sol"),
+      {:solar_navigation_updated,
+       %{
+         player_id: id,
+         navigation: %{
+           planetary_view: visual,
+           pending_encounter: nil,
+           space_environment: region,
+           cargo: %{secret: 1}
+         }
+       }}
+    )
+
+    assert_push "helmet_navigation",
+                %{planetary_view: ^visual, space_environment: ^region} = scenic
+
     refute Map.has_key?(scenic, :cargo)
     assert_push "helmet_encounter", %{paused: false, encounter: nil}
 
     # A confirmed Green Starbase approach delivers only canonical, read-only
     # render metadata: the headset never receives cargo or client locations.
-    Phoenix.PubSub.broadcast(Sunracer.PubSub, Sunracer.World.PubSub.topic("sol"),
-      {:solar_navigation_updated, %{player_id: id,
-        navigation: %{status: :idle, location_id: nil,
-          green_starbase_nearby: true, planetary_view: nil,
-          cargo: %{secret: 500}, pending_encounter: nil}}})
-    assert_push "helmet_navigation", %{status: :idle, location_id: nil,
-      green_starbase_nearby: true, starbases: [base]} = station_visual
+    Phoenix.PubSub.broadcast(
+      Sunracer.PubSub,
+      Sunracer.World.PubSub.topic("sol"),
+      {:solar_navigation_updated,
+       %{
+         player_id: id,
+         navigation: %{
+           status: :idle,
+           location_id: nil,
+           green_starbase_nearby: true,
+           planetary_view: nil,
+           cargo: %{secret: 500},
+           pending_encounter: nil
+         }
+       }}
+    )
+
+    assert_push "helmet_navigation",
+                %{status: :idle, location_id: nil, green_starbase_nearby: true, starbases: [base]} =
+                  station_visual
+
     assert base.id == "sol:starbase:green"
     assert base.model == :green_pyramid_starbase_v1
     assert base.site_3d == Core.Universe.GreenStarbase.local_site()
     refute Map.has_key?(station_visual, :cargo)
     assert_push "helmet_encounter", %{paused: false, encounter: nil}
 
-    Phoenix.PubSub.broadcast(Sunracer.PubSub, Sunracer.World.PubSub.topic("sol"),
-      {:solar_navigation_updated, %{player_id: id,
-        navigation: %{status: :traveling, location_id: nil,
-          green_starbase_nearby: false, planetary_view: nil,
-          pending_encounter: nil}}})
+    Phoenix.PubSub.broadcast(
+      Sunracer.PubSub,
+      Sunracer.World.PubSub.topic("sol"),
+      {:solar_navigation_updated,
+       %{
+         player_id: id,
+         navigation: %{
+           status: :traveling,
+           location_id: nil,
+           green_starbase_nearby: false,
+           planetary_view: nil,
+           pending_encounter: nil
+         }
+       }}
+    )
+
     assert_push "helmet_navigation", navigation_without_base
     refute Map.has_key?(navigation_without_base, :starbases)
     assert_push "helmet_encounter", %{paused: false, encounter: nil}
 
-    Phoenix.PubSub.broadcast(Sunracer.PubSub, Sunracer.World.PubSub.topic("sol"),
-      {:solar_navigation_updated, %{player_id: id + 1,
-        navigation: %{planetary_view: %{body_id: "mars"}, pending_encounter: nil}}})
+    Phoenix.PubSub.broadcast(
+      Sunracer.PubSub,
+      Sunracer.World.PubSub.topic("sol"),
+      {:solar_navigation_updated,
+       %{
+         player_id: id + 1,
+         navigation: %{planetary_view: %{body_id: "mars"}, pending_encounter: nil}
+       }}
+    )
+
     refute_push "helmet_navigation", %{planetary_view: %{body_id: "mars"}}, 30
 
-    ref = push(viewer, "solar_resolve_encounter",
-      %{"encounter_id" => encounter_id, "choice" => "continue"})
+    ref =
+      push(viewer, "solar_resolve_encounter", %{
+        "encounter_id" => encounter_id,
+        "choice" => "continue"
+      })
+
     assert_reply ref, :error, %{reason: "read_only_or_invalid_command"}
 
     # Regression: simulation broadcasts more event types than just snapshots.
@@ -244,8 +355,9 @@ defmodule SunracerWeb.HelmetChannelTest do
     # The phone owns and reports its actual calibration values.
     ref = push(viewer, "alignment_state", %{"eye_gap_px" => 8, "eye_sep_mm" => 64})
     assert_reply ref, :ok
+
     assert %{alignment: %{eye_gap_px: 8, eye_sep_mm: 64}} =
-      HelmetManager.status(account.id)
+             HelmetManager.status(account.id)
 
     # Only the laptop's authenticated controller can adjust an actively
     # rendering phone. Viewer commands must remain read-only.
@@ -321,10 +433,13 @@ defmodule SunracerWeb.HelmetChannelTest do
 
     # The remembered credential is valid after the first WebSocket leaves.
     {:ok, remembered} = connect(UserSocket, %{"helmet_token" => credential})
+
     assert {:error, %{reason: "map_not_found"}} =
-      subscribe_and_join(remembered, WorldChannel, "world:1-1")
+             subscribe_and_join(remembered, WorldChannel, "world:1-1")
+
     {:ok, %{calibration: restored}, again} =
       subscribe_and_join(remembered, HelmetChannel, "helmet:viewer")
+
     assert restored == %{eye_gap_px: -60, eye_sep_mm: 64}
 
     remembered_pid = again.channel_pid
@@ -348,6 +463,7 @@ defmodule SunracerWeb.HelmetChannelTest do
   test "opening and closing the Atlas pairing panel controls invitation lifetime" do
     account = verified_player_account_fixture()
     {:ok, pilot} = connect(UserSocket, %{"token" => GameAuth.socket_token(account)})
+
     {:ok, _, control} =
       subscribe_and_join(pilot, HelmetChannel, "helmet:control:#{account.id}")
 

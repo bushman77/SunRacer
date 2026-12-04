@@ -16,11 +16,21 @@ defmodule Core.Universe.TradeLanes do
   # Intentional weighting: inner-system routes depart more often than the
   # outer-system frontier. Both directions are distinct real trade services.
   @departures [
-    {"earth", "mars"}, {"venus", "earth"}, {"earth", "venus"},
-    {"mars", "earth"}, {"earth", "mars"}, {"mercury", "venus"},
-    {"venus", "earth"}, {"mars", "jupiter"}, {"earth", "mars"},
-    {"jupiter", "mars"}, {"jupiter", "saturn"}, {"saturn", "jupiter"},
-    {"saturn", "uranus"}, {"uranus", "neptune"}, {"neptune", "pluto"}
+    {"earth", "mars"},
+    {"venus", "earth"},
+    {"earth", "venus"},
+    {"mars", "earth"},
+    {"earth", "mars"},
+    {"mercury", "venus"},
+    {"venus", "earth"},
+    {"mars", "jupiter"},
+    {"earth", "mars"},
+    {"jupiter", "mars"},
+    {"jupiter", "saturn"},
+    {"saturn", "jupiter"},
+    {"saturn", "uranus"},
+    {"uranus", "neptune"},
+    {"neptune", "pluto"}
   ]
 
   @approach_radius_km 7_000_000.0
@@ -50,8 +60,12 @@ defmodule Core.Universe.TradeLanes do
       |> Enum.map(fn {from, to} ->
         {:ok, start} = Sol.game_position_km(from)
         {:ok, stop} = Sol.game_position_km(to)
-        0.2 * fade(segment_distance(%{x: x, y: y, z: z}, start, stop),
-          @lane_radius_km)
+
+        0.2 *
+          fade(
+            segment_distance(%{x: x, y: y, z: z}, start, stop),
+            @lane_radius_km
+          )
       end)
       |> Enum.max(fn -> 0.0 end)
 
@@ -66,9 +80,11 @@ defmodule Core.Universe.TradeLanes do
   This uses the actual course vector, not the name/type of its destination.
   """
   @spec inbound_pressure(map()) :: float()
-  def inbound_pressure(%{position_km: position,
-                         origin_position_km: start,
-                         destination_position_km: finish}) do
+  def inbound_pressure(%{
+        position_km: position,
+        origin_position_km: start,
+        destination_position_km: finish
+      }) do
     vx = finish.x - start.x
     vy = finish.y - start.y
     vz = finish.z - start.z
@@ -84,10 +100,14 @@ defmodule Core.Universe.TradeLanes do
         dy = center.y - position.y
         dz = center.z - position.z
         distance_km = :math.sqrt(dx * dx + dy * dy + dz * dz)
+
         forward =
           if distance_km > 0.0 do
-            max(0.0, (dx * vx + dy * vy + dz * vz) /
-              (magnitude * distance_km))
+            max(
+              0.0,
+              (dx * vx + dy * vy + dz * vz) /
+                (magnitude * distance_km)
+            )
           else
             0.0
           end
@@ -120,6 +140,7 @@ defmodule Core.Universe.TradeLanes do
     dy = stop.y - start.y
     dz = stop.z - start.z
     length_sq = dx * dx + dy * dy + dz * dz
+
     fraction =
       if length_sq > 0.0 do
         ((point.x - start.x) * dx + (point.y - start.y) * dy +
@@ -129,12 +150,13 @@ defmodule Core.Universe.TradeLanes do
       end
 
     t = min(1.0, max(0.0, fraction))
-    distance(point, %{x: start.x + t * dx, y: start.y + t * dy,
-      z: start.z + t * dz})
+    distance(point, %{x: start.x + t * dx, y: start.y + t * dy, z: start.z + t * dz})
   end
 
   defp distance(a, b) do
-    :math.sqrt(:math.pow(a.x - b.x, 2) + :math.pow(a.y - b.y, 2) +
-      :math.pow(a.z - b.z, 2))
+    :math.sqrt(
+      :math.pow(a.x - b.x, 2) + :math.pow(a.y - b.y, 2) +
+        :math.pow(a.z - b.z, 2)
+    )
   end
 end

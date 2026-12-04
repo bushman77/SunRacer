@@ -12,10 +12,12 @@ defmodule SunracerWeb.PasswordResetController do
 
   def create(conn, params) do
     if email_enabled?() do
-      email = case params do
-        %{"recovery" => %{"email" => email}} -> email
-        _ -> nil
-      end
+      email =
+        case params do
+          %{"recovery" => %{"email" => email}} -> email
+          _ -> nil
+        end
+
       case Accounts.request_password_reset(email) do
         {:ok, {account, token}} -> deliver(account, token)
         {:error, _} -> Logger.error("SunRacer password reset request failed")
@@ -23,7 +25,10 @@ defmodule SunracerWeb.PasswordResetController do
       end
 
       conn
-      |> put_flash(:info, "If an eligible account matches this email, a recovery link will be sent. Check your inbox and spam folder.")
+      |> put_flash(
+        :info,
+        "If an eligible account matches this email, a recovery link will be sent. Check your inbox and spam folder."
+      )
       |> redirect(to: ~p"/forgot-password")
     else
       conn |> put_status(:service_unavailable) |> render_request()
@@ -37,19 +42,28 @@ defmodule SunracerWeb.PasswordResetController do
 
   def edit(conn, _), do: invalid_link(conn)
 
-  def update(conn, %{"reset" => %{"id" => id, "token" => token,
-      "password" => password, "password_confirmation" => confirmation}})
+  def update(conn, %{
+        "reset" => %{
+          "id" => id,
+          "token" => token,
+          "password" => password,
+          "password_confirmation" => confirmation
+        }
+      })
       when is_binary(id) and byte_size(id) <= 19 and is_binary(token) and byte_size(token) == 43 do
     result =
       case Integer.parse(id) do
-        {user_id, ""} when user_id > 0 and user_id <= 9223372036854775807 ->
+        {user_id, ""} when user_id > 0 and user_id <= 9_223_372_036_854_775_807 ->
           Accounts.reset_password(user_id, token, password, confirmation)
-        _ -> {:error, :invalid_or_expired_token}
+
+        _ ->
+          {:error, :invalid_or_expired_token}
       end
 
     case result do
       {:ok, account} ->
         SunracerWeb.Endpoint.broadcast("player_socket:#{account.id}", "disconnect", %{})
+
         conn
         |> delete_session(:player_id)
         |> delete_session(:account_session_id)
@@ -62,7 +76,8 @@ defmodule SunracerWeb.PasswordResetController do
         |> put_status(:unprocessable_entity)
         |> render_reset(id, token, "Use 8–72 bytes and enter the same password twice.")
 
-      _ -> invalid_link(conn)
+      _ ->
+        invalid_link(conn)
     end
   end
 
@@ -70,23 +85,35 @@ defmodule SunracerWeb.PasswordResetController do
 
   defp invalid_link(conn) do
     conn
-    |> put_flash(:error, "This recovery link is invalid, expired or already used. Request a new one.")
+    |> put_flash(
+      :error,
+      "This recovery link is invalid, expired or already used. Request a new one."
+    )
     |> redirect(to: ~p"/forgot-password")
   end
 
   defp render_request(conn) do
-    render(conn, :new, page_title: "Recover pilot account", email_enabled: email_enabled?(),
-      form: Phoenix.Component.to_form(%{}, as: :recovery))
+    render(conn, :new,
+      page_title: "Recover pilot account",
+      email_enabled: email_enabled?(),
+      form: Phoenix.Component.to_form(%{}, as: :recovery)
+    )
   end
 
   defp render_reset(conn, id, token, error) do
-    render(conn, :edit, page_title: "Reset pilot password", error: error,
-      form: Phoenix.Component.to_form(%{"id" => id, "token" => token}, as: :reset))
+    render(conn, :edit,
+      page_title: "Reset pilot password",
+      error: error,
+      form: Phoenix.Component.to_form(%{"id" => id, "token" => token}, as: :reset)
+    )
   end
 
   defp email_enabled? do
-    Application.get_env(:sunracer_web, :email_delivery_configured,
-      Application.get_env(:sunracer_web, :registration_email_enabled, false))
+    Application.get_env(
+      :sunracer_web,
+      :email_delivery_configured,
+      Application.get_env(:sunracer_web, :registration_email_enabled, false)
+    )
   end
 
   defp deliver(account, token) do
@@ -102,7 +129,8 @@ defmodule SunracerWeb.PasswordResetController do
   end
 
   defp private_response(conn, _opts) do
-    conn |> put_resp_header("cache-control", "no-store")
+    conn
+    |> put_resp_header("cache-control", "no-store")
     |> put_resp_header("referrer-policy", "no-referrer")
   end
 end

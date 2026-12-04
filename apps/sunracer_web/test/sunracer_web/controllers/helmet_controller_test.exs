@@ -61,7 +61,9 @@ defmodule SunracerWeb.HelmetControllerTest do
     assert get_resp_header(response, "cache-control") == ["no-store"]
   end
 
-  test "revoked or invalid credential is rejected without disclosing device details", %{conn: conn} do
+  test "revoked or invalid credential is rejected without disclosing device details", %{
+    conn: conn
+  } do
     account = verified_player_account_fixture()
     assert {:ok, %{credential: credential}} = Helmets.register(account.id, "Galaxy S21")
     assert :ok = Helmets.forget(account.id)

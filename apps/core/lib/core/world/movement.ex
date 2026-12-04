@@ -44,10 +44,13 @@ defmodule Core.World.Movement do
   defp normalize(%Position{} = position), do: {:ok, position}
   defp normalize({x, y}), do: {:ok, %Position{x: x, y: y}}
   defp normalize({x, y, z}), do: {:ok, %Position{x: x, y: y, z: z}}
+
   defp normalize(%{x: x, y: y} = input),
     do: {:ok, %Position{x: x, y: y, z: Map.get(input, :z, 0.0)}}
+
   defp normalize(%{"x" => x, "y" => y} = input),
     do: {:ok, %Position{x: x, y: y, z: Map.get(input, "z", 0.0)}}
+
   defp normalize(_input), do: {:error, :invalid_destination}
 
   defp validate_coordinates(%Position{x: x, y: y, z: z}) do

@@ -20,8 +20,11 @@ config :sunracer_web, SunracerWeb.Endpoint,
   # Dev cockpit and paired HMD must both reach the same Phoenix server.
   # Bind all interfaces by default for LAN headset access. Run on a trusted
   # network; set SUNRACER_LOOPBACK_ONLY=1 to restrict access to this laptop.
-  http: [ip: if(System.get_env("SUNRACER_LOOPBACK_ONLY") == "1",
-    do: {127, 0, 0, 1}, else: {0, 0, 0, 0}), port: 4000],
+  http: [
+    ip:
+      if(System.get_env("SUNRACER_LOOPBACK_ONLY") == "1", do: {127, 0, 0, 1}, else: {0, 0, 0, 0}),
+    port: 4000
+  ],
   check_origin: false,
   code_reloader: true,
   debug_errors: true,
@@ -80,6 +83,7 @@ if System.get_env("CI") != "true" do
               a == 10 or (a == 172 and b in 16..31) or
                 (a == 192 and b == 168) or (a == 100 and b in 64..127) do
             name = to_string(interface)
+
             priority =
               cond do
                 String.match?(name, ~r/^(wl|wlan|wifi)/i) -> 0
@@ -94,7 +98,9 @@ if System.get_env("CI") != "true" do
           end
 
         case candidates |> Enum.sort_by(&elem(&1, 0)) |> List.first() do
-          {_, address} -> address |> :inet.ntoa() |> to_string()
+          {_, address} ->
+            address |> :inet.ntoa() |> to_string()
+
           nil ->
             raise "No active private LAN IPv4 for the headset. " <>
                     "Connect Wi-Fi or set SUNRACER_DEV_LAN_HOST to the laptop's LAN IP."
@@ -103,9 +109,9 @@ if System.get_env("CI") != "true" do
 
   case :inet.parse_address(String.to_charlist(lan_host)) do
     {:ok, {a, b, c, d}}
-        when b in 0..255 and c in 0..255 and d in 1..254 and
-               (a == 10 or (a == 172 and b in 16..31) or
-                  (a == 192 and b == 168) or (a == 100 and b in 64..127)) ->
+    when b in 0..255 and c in 0..255 and d in 1..254 and
+           (a == 10 or (a == 172 and b in 16..31) or
+              (a == 192 and b == 168) or (a == 100 and b in 64..127)) ->
       :ok
 
     _ ->
@@ -135,9 +141,7 @@ if System.get_env("CI") != "true" do
       keyfile: keyfile
     ]
 
-  config :sunracer_web, :helmet_dev_lan_https_origin,
-    "https://" <> lan_host <> ":4443"
-
+  config :sunracer_web, :helmet_dev_lan_https_origin, "https://" <> lan_host <> ":4443"
 end
 
 # Reload browser tabs when matching files change.
@@ -156,7 +160,8 @@ config :sunracer_web, SunracerWeb.Endpoint,
   ]
 
 # Development registration emails remain local (Swoosh.Local).
-config :sunracer_web, registration_email_enabled: true,
+config :sunracer_web,
+  registration_email_enabled: true,
   registration_from: "noreply@localhost"
 
 # The Tauri development webview uses its own local origin while Phoenix

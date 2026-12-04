@@ -17,20 +17,24 @@ defmodule SunracerWeb.WorldChannelTest do
     Sunracer.DataCase.setup_sandbox(tags)
     clear_world()
     :ok = Core.World.clear_encounters()
+
     on_exit(fn ->
       clear_world()
       :ok = Core.World.clear_encounters()
     end)
+
     # Only tagged combat tests request a server-owned fixture encounter.
     if Map.get(tags, :encounter) do
       assert {:ok, _npc} = Core.World.start_encounter("dart")
     end
+
     :ok
   end
 
   test "real Venus collision leads to authenticated Earth recovery and flight-ready rejoin" do
     account = verified_player_account_fixture()
     {:ok, auth} = authenticated_socket(account)
+
     {:ok, _state, from_earth} =
       subscribe_and_join(auth, WorldChannel, "world:1-1")
 
@@ -41,32 +45,53 @@ defmodule SunracerWeb.WorldChannelTest do
     for _ <- 1..(ceil(duration_ms / 1_000) + 12) do
       assert :ok = Core.Universe.Navigation.tick(solar)
       {:ok, navigation} = Core.Universe.Navigation.snapshot(solar, account.id)
+
       if navigation.pending_encounter do
-        assert {:ok, _} = Core.Universe.Navigation.resolve_encounter(
-          solar, account.id, navigation.pending_encounter.id, :continue)
+        assert {:ok, _} =
+                 Core.Universe.Navigation.resolve_encounter(
+                   solar,
+                   account.id,
+                   navigation.pending_encounter.id,
+                   :continue
+                 )
       end
     end
+
     assert_push "world_region_changed", %{map_id: "sol:venus"}
     leave_and_wait(from_earth)
 
     {:ok, auth} = authenticated_socket(account)
+
     {:ok, _planet, cockpit} =
       subscribe_and_join(auth, WorldChannel, "world:sol:venus")
 
     # Move the actual map-owned ship next to the planet and thrust inward.
     # The MapServer tick, not test injection, must cause the lethal damage.
     assert [{pid, _}] = Registry.lookup(Core.World.Registry, {:world_map, "sol:venus"})
-    planet = Enum.find(Core.Universe.OrbitalEntry.planet_maps(),
-      &(&1.id == "sol:venus")).planet
+
+    planet =
+      Enum.find(
+        Core.Universe.OrbitalEntry.planet_maps(),
+        &(&1.id == "sol:venus")
+      ).planet
+
     :sys.replace_state(pid, fn state ->
       ship = Map.fetch!(state.entities, account.id)
       attitude = %{yaw: -:math.pi() / 2, pitch: 0.0, roll: 0.0}
+
       position = %Core.World.Position{
         x: planet.center.x + planet.exclusion_radius + 4.0,
-        y: planet.center.y, z: 0.0
+        y: planet.center.y,
+        z: 0.0
       }
-      updated = %{ship | position: position, attitude: attitude,
-        orientation: Core.World.Orientation.from_angles(attitude)}
+
+      updated = %{
+        ship
+        | position: position,
+          attitude: attitude,
+          orientation: Core.World.Orientation.from_angles(attitude)
+      }
+
       %{state | entities: Map.put(state.entities, account.id, updated)}
     end)
 
@@ -88,9 +113,14 @@ defmodule SunracerWeb.WorldChannelTest do
 
     assert impact, "expected a Venus collision within 20 physics ticks"
     assert Enum.find(impact.entities, &(&1.id == account.id)).status == :destroyed
+
     assert_push "entity_destroyed",
-      %{entity: %{id: player_id, status: :destroyed},
-        reason: :planetary_collision, planet_id: "venus"}
+                %{
+                  entity: %{id: player_id, status: :destroyed},
+                  reason: :planetary_collision,
+                  planet_id: "venus"
+                }
+
     assert player_id == account.id
 
     respawn = push(cockpit, "respawn", %{"map_id" => "sol:pluto"})
@@ -99,8 +129,10 @@ defmodule SunracerWeb.WorldChannelTest do
     leave_and_wait(cockpit)
 
     {:ok, auth} = authenticated_socket(account)
+
     {:ok, response, returned} =
       subscribe_and_join(auth, WorldChannel, "world:1-1")
+
     assert response.solar_navigation.location_id == "earth"
     alive = Enum.find(response.map.entities, &(&1.id == account.id))
     assert alive.status == :alive
@@ -115,6 +147,7 @@ defmodule SunracerWeb.WorldChannelTest do
   test "death verification controls Earth respawn, not a client-selected destination" do
     account = verified_player_account_fixture()
     {:ok, socket} = authenticated_socket(account)
+
     {:ok, _snapshot, channel} =
       subscribe_and_join(socket, WorldChannel, "world:1-1")
 
@@ -124,25 +157,30 @@ defmodule SunracerWeb.WorldChannelTest do
     # Test-only state injection represents a real map-owned lethal event.
     # The production endpoint has no command that can write this state.
     assert [{pid, _}] = Registry.lookup(Core.World.Registry, {:world_map, "1-1"})
+
     :sys.replace_state(pid, fn state ->
       ship = Map.fetch!(state.entities, account.id)
       dead = %{ship | hull: 0, shields: 0, status: :destroyed}
       %{state | entities: Map.put(state.entities, account.id, dead)}
     end)
 
-    ref = push(channel, "respawn", %{
-      "player_id" => account.id + 1,
-      "map_id" => "sol:pluto",
-      "ship_id" => -1,
-      "position" => %{"x" => 999_999, "y" => 999_999}
-    })
+    ref =
+      push(channel, "respawn", %{
+        "player_id" => account.id + 1,
+        "map_id" => "sol:pluto",
+        "ship_id" => -1,
+        "position" => %{"x" => 999_999, "y" => 999_999}
+      })
+
     assert_reply ref, :ok, %{map_id: "1-1", location_id: "earth"}
     assert :error = SessionManager.fetch_player(SessionManager, account.id)
 
     {:ok, ship} = Sunracer.Fleet.get_active_ship(account.id)
     {:ok, stats} = Sunracer.ShipStats.calculate(account.id, ship.id, 1)
+
     assert {:ok, restored} =
-      Sunracer.ShipCondition.load_or_initialize(account.id, ship.id, stats)
+             Sunracer.ShipCondition.load_or_initialize(account.id, ship.id, stats)
+
     assert restored.hull == stats.hit_points
     assert restored.shields == stats.shields
     assert restored.status == :alive
@@ -163,30 +201,48 @@ defmodule SunracerWeb.WorldChannelTest do
     assert {:ok, _} = Sunracer.Inventory.add_cargo(another.id, "titanium", 1)
 
     {:ok, socket} = authenticated_socket(account)
+
     {:ok, _snapshot, joined} =
       subscribe_and_join(socket, WorldChannel, "world:1-1")
 
     # World inventory does not require docking and ignores supplied identities.
-    ref = push(joined, "pilot_inventory", %{
-      "player_id" => another.id, "credits" => 999_999,
-      "ship_id" => -1, "cargo" => %{"rare_ores" => 999}
-    })
+    ref =
+      push(joined, "pilot_inventory", %{
+        "player_id" => another.id,
+        "credits" => 999_999,
+        "ship_id" => -1,
+        "cargo" => %{"rare_ores" => 999}
+      })
+
     assert_reply ref, :ok, %{inventory: view}
     assert view.ship.name == "Sunracer"
     assert view.cargo.used_tonnes == 2
     assert view.cargo.capacity_tonnes == 4
-    assert Enum.any?(view.cargo.items,
-      &(&1.id == "medical_supplies" and &1.quantity == 2))
+
+    assert Enum.any?(
+             view.cargo.items,
+             &(&1.id == "medical_supplies" and &1.quantity == 2)
+           )
+
     refute Enum.any?(view.cargo.items, &(&1.id == "titanium"))
-    assert Enum.any?(view.equipment,
-      &(&1.id == "beryl" and &1.quantity == 1))
+
+    assert Enum.any?(
+             view.equipment,
+             &(&1.id == "beryl" and &1.quantity == 1)
+           )
+
     assert view.credits == account.credits
     assert length(view.configurations) == 2
 
     # An inventory request cannot fit/purchase without the real station checks.
-    fit = push(joined, "station_outfitting_fit", %{
-      "config" => 1, "kind" => "laser", "slot" => 0, "item_id" => "beryl"
-    })
+    fit =
+      push(joined, "station_outfitting_fit", %{
+        "config" => 1,
+        "kind" => "laser",
+        "slot" => 0,
+        "item_id" => "beryl"
+      })
+
     assert_reply fit, :error, %{reason: "not_docked"}
     leave_and_wait(joined)
   end
@@ -205,103 +261,166 @@ defmodule SunracerWeb.WorldChannelTest do
           {"missions", "following_money.accept_account_holder"},
           {"resupply", "following_money.confirm_depot_fee"}
         ] do
-      ref = push(joined, "station_talk", %{
-        "attendant_id" => npc,
-        "topic" => topic,
-        "station_id" => "sol:starbase:green",
-        "pilot_id" => account.id,
-        "context" => %{"kind" => "offer", "session_id" => 1},
-        "room_id" => "mission_office",
-        "x" => 0,
-        "z" => 0
-      })
+      ref =
+        push(joined, "station_talk", %{
+          "attendant_id" => npc,
+          "topic" => topic,
+          "station_id" => "sol:starbase:green",
+          "pilot_id" => account.id,
+          "context" => %{"kind" => "offer", "session_id" => 1},
+          "room_id" => "mission_office",
+          "x" => 0,
+          "z" => 0
+        })
+
       assert_reply ref, :error, %{reason: "not_docked"}
     end
 
-    refute Sunracer.Repo.get_by(Sunracer.Quest.Instance, user_id: account.id,
-      mission_id: "sol.following_money.account_holder")
+    refute Sunracer.Repo.get_by(Sunracer.Quest.Instance,
+             user_id: account.id,
+             mission_id: "sol.following_money.account_holder"
+           )
+
     leave_and_wait(joined)
   end
 
   test "station dialogue channel cannot be used from open space or forged input" do
     account = verified_player_account_fixture()
     {:ok, socket} = authenticated_socket(account)
+
     {:ok, _reply, joined} =
       subscribe_and_join(socket, WorldChannel, "world:1-1")
 
-    ref = push(joined, "station_talk", %{
-      "attendant_id" => "trade", "topic" => "greeting",
-      "room_id" => "trade_exchange", "x" => 49, "z" => -143
-    })
+    ref =
+      push(joined, "station_talk", %{
+        "attendant_id" => "trade",
+        "topic" => "greeting",
+        "room_id" => "trade_exchange",
+        "x" => 49,
+        "z" => -143
+      })
+
     assert_reply ref, :error, %{reason: "not_docked"}
 
     # A story topic is validated by MapServer first, like any other topic.
     story = push(joined, "station_talk", %{"attendant_id" => "repair", "topic" => "story"})
     assert_reply story, :error, %{reason: "not_docked"}
 
-    offer = push(joined, "station_talk", %{
-      "attendant_id" => "missions", "topic" => "leaked_routes.offer_station_records"
-    })
+    offer =
+      push(joined, "station_talk", %{
+        "attendant_id" => "missions",
+        "topic" => "leaked_routes.offer_station_records"
+      })
+
     assert_reply offer, :error, %{reason: "not_docked"}
-    accept = push(joined, "station_talk", %{
-      "attendant_id" => "missions", "topic" => "leaked_routes.accept_station_records"
-    })
+
+    accept =
+      push(joined, "station_talk", %{
+        "attendant_id" => "missions",
+        "topic" => "leaked_routes.accept_station_records"
+      })
+
     assert_reply accept, :error, %{reason: "station_contact_required"}
 
     # Fitting commands cannot identify arbitrary ships or fake kiosk positions.
     console = push(joined, "station_outfitting", %{})
     assert_reply console, :error, %{reason: "not_docked"}
-    preview = push(joined, "station_outfitting_preview", %{
-      "config" => 1, "kind" => "laser", "slot" => 0, "item_id" => "beryl",
-      "room_id" => "outfitting", "x" => -49, "z" => -181
-    })
+
+    preview =
+      push(joined, "station_outfitting_preview", %{
+        "config" => 1,
+        "kind" => "laser",
+        "slot" => 0,
+        "item_id" => "beryl",
+        "room_id" => "outfitting",
+        "x" => -49,
+        "z" => -181
+      })
+
     assert_reply preview, :error, %{reason: "not_docked"}
-    fitting = push(joined, "station_outfitting_fit", %{
-      "config" => 1, "kind" => "laser", "slot" => 0, "item_id" => "beryl",
-      "room_id" => "outfitting", "x" => -49, "z" => -181
-    })
+
+    fitting =
+      push(joined, "station_outfitting_fit", %{
+        "config" => 1,
+        "kind" => "laser",
+        "slot" => 0,
+        "item_id" => "beryl",
+        "room_id" => "outfitting",
+        "x" => -49,
+        "z" => -181
+      })
+
     assert_reply fitting, :error, %{reason: "not_docked"}
-    malformed = push(joined, "station_outfitting_fit", %{
-      "config" => "1", "kind" => "laser"
-    })
+
+    malformed =
+      push(joined, "station_outfitting_fit", %{
+        "config" => "1",
+        "kind" => "laser"
+      })
+
     assert_reply malformed, :error, %{reason: "invalid_outfitting_command"}
 
     # Trade Exchange: undocked pilots cannot trade; malformed requests and
     # client-supplied prices are refused before reaching the server ledger.
     exchange = push(joined, "station_trade", %{})
     assert_reply exchange, :error, %{reason: "not_docked"}
-    sell = push(joined, "station_trade_sell", %{
-      "cargo_id" => "dilithium", "amount" => 1, "price" => 999_999})
+
+    sell =
+      push(joined, "station_trade_sell", %{
+        "cargo_id" => "dilithium",
+        "amount" => 1,
+        "price" => 999_999
+      })
+
     assert_reply sell, :error, %{reason: "not_docked"}
-    for bad <- [%{"cargo_id" => "dilithium", "amount" => "1"},
-                %{"cargo_id" => "dilithium", "amount" => 0},
-                %{"cargo_id" => "dilithium", "amount" => 1_001},
-                %{"cargo_id" => 7, "amount" => 1}, %{}] do
+
+    for bad <- [
+          %{"cargo_id" => "dilithium", "amount" => "1"},
+          %{"cargo_id" => "dilithium", "amount" => 0},
+          %{"cargo_id" => "dilithium", "amount" => 1_001},
+          %{"cargo_id" => 7, "amount" => 1},
+          %{}
+        ] do
       ref = push(joined, "station_trade_buy", bad)
       assert_reply ref, :error, %{reason: "invalid_trade"}
     end
 
     # Client prices and coordinates cannot bypass the server-owned shop.
-    fake_purchase = push(joined, "station_outfitting_purchase", %{
-      "item_id" => "beryl", "price" => 1, "credits" => 999_999,
-      "room_id" => "outfitting", "x" => -49, "z" => -181
-    })
+    fake_purchase =
+      push(joined, "station_outfitting_purchase", %{
+        "item_id" => "beryl",
+        "price" => 1,
+        "credits" => 999_999,
+        "room_id" => "outfitting",
+        "x" => -49,
+        "z" => -181
+      })
+
     assert_reply fake_purchase, :error, %{reason: "not_docked"}
 
-    malformed_purchase = push(joined, "station_outfitting_purchase", %{
-      "item_id" => 123
-    })
+    malformed_purchase =
+      push(joined, "station_outfitting_purchase", %{
+        "item_id" => 123
+      })
+
     assert_reply malformed_purchase, :error, %{reason: "invalid_purchase"}
 
-    forged = push(joined, "station_repair", %{
-      "room_id" => "repair_bay", "x" => -49, "z" => -143,
-      "ship_id" => account.id
-    })
+    forged =
+      push(joined, "station_repair", %{
+        "room_id" => "repair_bay",
+        "x" => -49,
+        "z" => -143,
+        "ship_id" => account.id
+      })
+
     assert_reply forged, :error, %{reason: "not_docked"}
 
-    invalid = push(joined, "station_talk", %{
-      "attendant_id" => ["trade"], "topic" => "greeting"
-    })
+    invalid =
+      push(joined, "station_talk", %{
+        "attendant_id" => ["trade"],
+        "topic" => "greeting"
+      })
+
     assert_reply invalid, :error, %{reason: "invalid_station_dialogue"}
 
     leave_and_wait(joined)
@@ -310,13 +429,18 @@ defmodule SunracerWeb.WorldChannelTest do
   test "station walking is refused before a pilot has physically docked" do
     account = verified_player_account_fixture()
     {:ok, socket} = authenticated_socket(account)
+
     {:ok, _reply, joined} =
       subscribe_and_join(socket, WorldChannel, "world:1-1")
 
-    ref = push(joined, "station_walk", %{
-      "forward" => 1.0, "strafe" => 0.0, "turn" => 0.0,
-      "position" => %{"x" => 999_999, "z" => -999_999}
-    })
+    ref =
+      push(joined, "station_walk", %{
+        "forward" => 1.0,
+        "strafe" => 0.0,
+        "turn" => 0.0,
+        "position" => %{"x" => 999_999, "z" => -999_999}
+      })
+
     assert_reply ref, :error, %{reason: "not_docked"}
 
     roster = push(joined, "station_pilots", %{"player_id" => account.id, "docked" => true})
@@ -341,7 +465,8 @@ defmodule SunracerWeb.WorldChannelTest do
 
   test "runtime configuration starts all planetary maps, not only legacy Sector 1-1" do
     expected = %{
-      "1-1" => "earth", # isolated legacy combat test fixture
+      # isolated legacy combat test fixture
+      "1-1" => "earth",
       "sol:earth" => "earth",
       "sol:mercury" => "mercury",
       "sol:venus" => "venus",
@@ -356,6 +481,7 @@ defmodule SunracerWeb.WorldChannelTest do
     for {map_id, planet_id} <- expected do
       assert {:ok, region} = World.snapshot(map_id),
              "Expected supervised region #{map_id} to be registered"
+
       assert region.map_id == map_id
       assert region.planet_id == planet_id
       assert is_list(region.entities)
@@ -405,12 +531,20 @@ defmodule SunracerWeb.WorldChannelTest do
     [_, alternate] = Sunracer.Loadouts.list_loadouts_for_player_ship(owned.id)
 
     assert {:ok, _} = Sunracer.Inventory.add_equipment(account.id, "beryl", 1)
+
     assert {:ok, _} =
-      Sunracer.Loadouts.equip_laser_from_inventory(
-        account.id, alternate.id, "ship", 0, "beryl")
+             Sunracer.Loadouts.equip_laser_from_inventory(
+               account.id,
+               alternate.id,
+               "ship",
+               0,
+               "beryl"
+             )
+
     assert {:ok, _} = Sunracer.Accounts.activate_configuration(account.id, 2)
 
     {:ok, socket} = authenticated_socket(account)
+
     {:ok, response, joined} =
       subscribe_and_join(socket, WorldChannel, "world:1-1")
 
@@ -424,6 +558,7 @@ defmodule SunracerWeb.WorldChannelTest do
   test "authenticated pilot freely switches from AI cruise to deep-space cockpit and back" do
     account = verified_player_account_fixture()
     {:ok, socket} = authenticated_socket(account)
+
     {:ok, _response, joined} =
       subscribe_and_join(socket, WorldChannel, "world:1-1")
 
@@ -431,12 +566,17 @@ defmodule SunracerWeb.WorldChannelTest do
     assert_reply ref, :error, %{reason: "no_active_course"}
 
     ref = push(joined, "solar_set_course", %{"body_id" => "mars"})
-    assert_reply ref, :ok, %{navigation: %{status: :traveling, free_flight: false,
-      destination_id: "mars"}}
+
+    assert_reply ref, :ok, %{
+      navigation: %{status: :traveling, free_flight: false, destination_id: "mars"}
+    }
 
     ref = push(joined, "solar_enter_free_flight", %{})
-    assert_reply ref, :ok, %{navigation: %{free_flight: true,
-      propulsion_mode: :conventional, status: :traveling}}
+
+    assert_reply ref, :ok, %{
+      navigation: %{free_flight: true, propulsion_mode: :conventional, status: :traveling}
+    }
+
     map_id = Core.Universe.FreeFlightRegion.map_id(account.id)
     assert_push "world_region_changed", %{map_id: ^map_id}
 
@@ -445,10 +585,13 @@ defmodule SunracerWeb.WorldChannelTest do
     leave_and_wait(joined)
 
     {:ok, reconnect} = authenticated_socket(account)
+
     {:ok, response, cockpit} =
       subscribe_and_join(reconnect, WorldChannel, "world:" <> map_id)
+
     assert response.map.map_id == map_id
-    assert response.map.planet_id == nil # deep space has no physical planet
+    # deep space has no physical planet
+    assert response.map.planet_id == nil
     assert response.solar_navigation.free_flight
     assert response.solar_navigation.status == :traveling
     assert response.solar_navigation.planetary_view == nil
@@ -457,8 +600,15 @@ defmodule SunracerWeb.WorldChannelTest do
     assert_reply ref, :ok, %{entity: %{kind: :player}}
 
     ref = push(cockpit, "solar_resume_cruise", %{})
-    assert_reply ref, :ok, %{navigation: %{free_flight: false,
-      propulsion_mode: :interplanetary_cruise, status: :traveling}}
+
+    assert_reply ref, :ok, %{
+      navigation: %{
+        free_flight: false,
+        propulsion_mode: :interplanetary_cruise,
+        status: :traveling
+      }
+    }
+
     # Displaying the deep-space cockpit during cruise no longer redirects to
     # the departure planet. Only actual arrivals change orbital regions.
     refute_push "world_region_changed", %{map_id: "1-1"}
@@ -467,7 +617,8 @@ defmodule SunracerWeb.WorldChannelTest do
     # Monitor the actual registered map before disconnecting and wait for
     # its termination rather than making an immediate registry assertion.
     assert [{map_pid, _}] =
-      Registry.lookup(Core.World.Registry, {:world_map, map_id})
+             Registry.lookup(Core.World.Registry, {:world_map, map_id})
+
     map_monitor = Process.monitor(map_pid)
     leave_and_wait(cockpit)
     assert :error = SessionManager.fetch_player(SessionManager, account.id)
@@ -475,13 +626,15 @@ defmodule SunracerWeb.WorldChannelTest do
     refute Core.World.MapServer.available?(Core.World.Registry, map_id)
 
     server = Module.concat(SessionManager, Core.Universe.Navigation)
+
     assert {:ok, %{free_flight: false, destination_id: "mars"}} =
-      Core.Universe.Navigation.snapshot(server, account.id)
+             Core.Universe.Navigation.snapshot(server, account.id)
   end
 
   test "SOL accepts free XY game-km routes and keeps a cancelled pilot in deep space" do
     account = verified_player_account_fixture()
     {:ok, socket} = authenticated_socket(account)
+
     {:ok, _response, joined} =
       subscribe_and_join(socket, WorldChannel, "world:1-1")
 
@@ -491,10 +644,22 @@ defmodule SunracerWeb.WorldChannelTest do
     assert_reply ref, :error, %{reason: "invalid_solar_waypoint"}
 
     point = %{"x" => earth.x + 4_000_000.0, "y" => earth.y, "z" => 0}
-    ref = push(joined, "solar_set_course", %{"point" => point,
-      "player_id" => -10, "origin_id" => "pluto"})
-    assert_reply ref, :ok, %{navigation: %{status: :traveling,
-      destination_id: nil, destination_position_km: %{x: x, y: y, z: 0.0}}}
+
+    ref =
+      push(joined, "solar_set_course", %{
+        "point" => point,
+        "player_id" => -10,
+        "origin_id" => "pluto"
+      })
+
+    assert_reply ref, :ok, %{
+      navigation: %{
+        status: :traveling,
+        destination_id: nil,
+        destination_position_km: %{x: x, y: y, z: 0.0}
+      }
+    }
+
     assert_in_delta x, point["x"], 0.01
     assert_in_delta y, point["y"], 0.01
 
@@ -504,13 +669,14 @@ defmodule SunracerWeb.WorldChannelTest do
     assert :ok = Core.Universe.Navigation.tick(server)
     assert {:ok, underway} = Core.Universe.Navigation.snapshot(server, account.id)
     ref = push(joined, "solar_cancel_course", %{})
-    assert_reply ref, :ok, %{navigation: %{status: :idle,
-      location_id: nil, destination_id: nil}}
+    assert_reply ref, :ok, %{navigation: %{status: :idle, location_id: nil, destination_id: nil}}
     leave_and_wait(joined)
 
     {:ok, reconnect} = authenticated_socket(account)
+
     {:ok, response, cockpit} =
       subscribe_and_join(reconnect, WorldChannel, "world:" <> deep_space_id)
+
     assert response.map.planet_id == nil
     assert response.solar_navigation.location_id == nil
     assert response.solar_navigation.position_km == underway.position_km
@@ -520,12 +686,15 @@ defmodule SunracerWeb.WorldChannelTest do
   test "arriving at Venus switches to a shared planet map with an incoming entry pose" do
     account = verified_player_account_fixture()
     {:ok, socket} = authenticated_socket(account)
+
     {:ok, _response, old_socket} =
       subscribe_and_join(socket, WorldChannel, "world:1-1")
 
     ref = push(old_socket, "solar_set_course", %{"body_id" => "venus"})
-    assert_reply ref, :ok, %{navigation: %{destination_id: "venus", status: :traveling,
-      duration_ms: duration_ms}}
+
+    assert_reply ref, :ok, %{
+      navigation: %{destination_id: "venus", status: :traveling, duration_ms: duration_ms}
+    }
 
     server = Module.concat(SessionManager, Core.Universe.Navigation)
     # Each resolved encounter holds travel for one tick; allow additional
@@ -535,18 +704,26 @@ defmodule SunracerWeb.WorldChannelTest do
       assert {:ok, navigation} = Core.Universe.Navigation.snapshot(server, account.id)
 
       if navigation.pending_encounter do
-        assert {:ok, _} = Core.Universe.Navigation.resolve_encounter(
-          server, account.id, navigation.pending_encounter.id, :continue)
+        assert {:ok, _} =
+                 Core.Universe.Navigation.resolve_encounter(
+                   server,
+                   account.id,
+                   navigation.pending_encounter.id,
+                   :continue
+                 )
       end
     end
+
     assert_push "world_region_changed", %{map_id: "sol:venus"}
     leave_and_wait(old_socket)
 
     {:ok, next_socket} = authenticated_socket(account)
+
     assert {:error, %{reason: "region_redirect", map_id: "sol:venus"}} =
-      subscribe_and_join(next_socket, WorldChannel, "world:1-1")
+             subscribe_and_join(next_socket, WorldChannel, "world:1-1")
 
     {:ok, venus_socket} = authenticated_socket(account)
+
     {:ok, response, joined} =
       subscribe_and_join(venus_socket, WorldChannel, "world:sol:venus")
 
@@ -558,8 +735,15 @@ defmodule SunracerWeb.WorldChannelTest do
     assert response.solar_navigation.location_id == "venus"
     assert response.solar_navigation.planetary_view.body_id == "venus"
     ship = Enum.find(response.map.entities, &(&1.player_id == account.id))
-    {:ok, expected} = Core.Universe.OrbitalEntry.entry(
-      "earth", "venus", account.id, response.solar_navigation.voyage_number)
+
+    {:ok, expected} =
+      Core.Universe.OrbitalEntry.entry(
+        "earth",
+        "venus",
+        account.id,
+        response.solar_navigation.voyage_number
+      )
+
     assert ship.position_3d == Map.from_struct(expected.position)
     assert_in_delta ship.attitude.yaw, expected.attitude.yaw, 1.0e-9
     assert Enum.count(response.map.entities, &(&1.kind == :npc)) == 0
@@ -570,6 +754,7 @@ defmodule SunracerWeb.WorldChannelTest do
     account = verified_player_account_fixture()
     other = verified_player_account_fixture()
     {:ok, socket} = authenticated_socket(account)
+
     {:ok, _response, joined} =
       subscribe_and_join(socket, WorldChannel, "world:1-1")
 
@@ -587,12 +772,13 @@ defmodule SunracerWeb.WorldChannelTest do
     refute_push "solar_encounter_started", _, 50
 
     send(joined.channel_pid, {:solar_encounter_started, event})
+
     assert_push "solar_encounter_started",
-      %{player_id: player_id, encounter: %{contact_id: "traffic:sol:vesper-02"}}
+                %{player_id: player_id, encounter: %{contact_id: "traffic:sol:vesper-02"}}
+
     assert player_id == account.id
     leave_and_wait(joined)
   end
-
 
   test "a neutral procedural Harbor encounter offers a server-authorized attack" do
     account = verified_player_account_fixture()
@@ -601,16 +787,28 @@ defmodule SunracerWeb.WorldChannelTest do
 
     {:ok, traffic} =
       Core.Universe.Traffic.launch_contact(
-        %{}, "earth", "venus", 1, :independent_trader, 0.5)
+        %{},
+        "earth",
+        "venus",
+        1,
+        :independent_trader,
+        0.5
+      )
 
     :sys.replace_state(server, fn state ->
-      %{state | traffic: traffic, encountered: %{},
-        procedural_contact_chance: 0.0,
-        voyages: Map.delete(state.voyages, account.id)}
+      %{
+        state
+        | traffic: traffic,
+          encountered: %{},
+          procedural_contact_chance: 0.0,
+          voyages: Map.delete(state.voyages, account.id)
+      }
     end)
+
     on_exit(fn -> :sys.replace_state(server, fn _ -> original_state end) end)
 
     {:ok, socket} = authenticated_socket(account)
+
     {:ok, _response, joined} =
       subscribe_and_join(socket, WorldChannel, "world:1-1")
 
@@ -621,29 +819,43 @@ defmodule SunracerWeb.WorldChannelTest do
       Enum.reduce_while(1..125, nil, fn _, _ ->
         assert :ok = Core.Universe.Navigation.tick(server)
         {:ok, navigation} = Core.Universe.Navigation.snapshot(server, account.id)
+
         if navigation.pending_encounter,
           do: {:halt, navigation},
           else: {:cont, nil}
       end)
 
-    assert %{pending_encounter: %{id: encounter_id,
-                                 contact_id: "traffic:sol:cruise-1",
-                                 classification: :neutral_flyby}} = held
+    assert %{
+             pending_encounter: %{
+               id: encounter_id,
+               contact_id: "traffic:sol:cruise-1",
+               classification: :neutral_flyby
+             }
+           } = held
+
     assert held.cruise_paused
 
-    ref = push(joined, "solar_enter_encounter",
-      %{"encounter_id" => "forged-neutral-attack"})
+    ref = push(joined, "solar_enter_encounter", %{"encounter_id" => "forged-neutral-attack"})
     assert_reply ref, :error, %{reason: "encounter_mismatch"}
 
     ref = push(joined, "solar_enter_encounter", %{"encounter_id" => encounter_id})
-    assert_reply ref, :ok, %{navigation: %{tactical_encounter: %{
-      id: ^encounter_id, classification: :neutral_flyby,
-      ship_class: "scow"}}, enemy: %{kind: :npc, id: npc_id,
-                                    npc_type_id: npc_type_id}}
+
+    assert_reply ref, :ok, %{
+      navigation: %{
+        tactical_encounter: %{
+          id: ^encounter_id,
+          classification: :neutral_flyby,
+          ship_class: "scow"
+        }
+      },
+      enemy: %{kind: :npc, id: npc_id, npc_type_id: npc_type_id}
+    }
+
     assert String.starts_with?(npc_type_id, "solar-scow-")
     assert {:ok, local_world} = World.snapshot("1-1")
+
     assert %{ship_class: "scow", npc_type_id: ^npc_type_id} =
-      Enum.find(local_world.entities, &(&1.id == npc_id))
+             Enum.find(local_world.entities, &(&1.id == npc_id))
 
     assert {:ok, world} = World.snapshot("1-1")
     assert Enum.any?(world.entities, &(&1.id == npc_id))
@@ -653,9 +865,13 @@ defmodule SunracerWeb.WorldChannelTest do
 
     # Supplying a counterfeit manifest cannot create cargo or bypass the
     # authoritative, map-verified surrender prerequisite.
-    ref = push(joined, "solar_seize_cargo",
-      %{"encounter_id" => encounter_id,
-        "cargo" => %{"rare_ores" => 999_999}, "faction_id" => "venus"})
+    ref =
+      push(joined, "solar_seize_cargo", %{
+        "encounter_id" => encounter_id,
+        "cargo" => %{"rare_ores" => 999_999},
+        "faction_id" => "venus"
+      })
+
     assert_reply ref, :error, %{reason: "enemy_not_surrendered"}
     assert Sunracer.Inventory.cargo_manifest(account.id) == %{}
     assert Sunracer.Piracy.reputations(account.id) == %{}
@@ -665,13 +881,20 @@ defmodule SunracerWeb.WorldChannelTest do
     assert paused.cruise_paused
 
     ref = push(joined, "solar_retreat_encounter", %{"encounter_id" => encounter_id})
-    assert_reply ref, :ok, %{navigation: %{
-      tactical_encounter: nil, cruise_paused: false}}
+
+    assert_reply ref, :ok, %{
+      navigation: %{
+        tactical_encounter: nil,
+        cruise_paused: false
+      }
+    }
+
     leave_and_wait(joined)
   end
 
   test "a confirmed civilian hit and surrendered cargo seizure settle one SOL vessel" do
     account = verified_player_account_fixture()
+
     {joined, server, encounter_id, npc_id, vessel_id} =
       begin_neutral_cargo_encounter(account)
 
@@ -680,29 +903,46 @@ defmodule SunracerWeb.WorldChannelTest do
     select_ref = push(joined, "select_target", %{"target_id" => npc_id})
     assert_reply select_ref, :ok, %{selection: %{target_id: ^npc_id}}
 
-    shot_ref = push(joined, "laser_attack", %{
-      "target_id" => "client-spoofed-target", "damage" => 999_999
-    })
+    shot_ref =
+      push(joined, "laser_attack", %{
+        "target_id" => "client-spoofed-target",
+        "damage" => 999_999
+      })
+
     assert_reply shot_ref, :ok, %{target_id: ^npc_id, hit: true}
     assert_push "laser_fired", %{attacker_id: pilot_id, target_id: ^npc_id}
     assert pilot_id == account.id
-    assert_push "solar_faction_hit", %{faction_id: "independent",
-      applied?: true, delta: -12, standing: -12}
+
+    assert_push "solar_faction_hit", %{
+      faction_id: "independent",
+      applied?: true,
+      delta: -12,
+      standing: -12
+    }
+
     assert Sunracer.Piracy.faction_standing(account.id, "independent") == -12
 
     assert {:ok, map} = World.snapshot("1-1")
     assert %{state: :surrendered} = Enum.find(map.entities, &(&1.id == npc_id))
 
     # Client-provided manifest, cargo mass and faction are entirely ignored.
-    seize_ref = push(joined, "solar_seize_cargo", %{
-      "encounter_id" => encounter_id,
-      "cargo" => %{"rare_ores" => 999_999},
-      "faction_id" => "venus", "player_id" => -1
-    })
-    assert_reply seize_ref, :ok, %{navigation: %{tactical_encounter: nil},
-      claim: %{cargo: %{"industrial_parts" => 3},
+    seize_ref =
+      push(joined, "solar_seize_cargo", %{
+        "encounter_id" => encounter_id,
+        "cargo" => %{"rare_ores" => 999_999},
+        "faction_id" => "venus",
+        "player_id" => -1
+      })
+
+    assert_reply seize_ref, :ok, %{
+      navigation: %{tactical_encounter: nil},
+      claim: %{
+        cargo: %{"industrial_parts" => 3},
         strategic_debit: %{"industrial_parts" => 30},
-        faction_id: "independent", standing: -30}}
+        faction_id: "independent",
+        standing: -30
+      }
+    }
 
     assert Sunracer.Inventory.cargo_manifest(account.id) == %{"industrial_parts" => 3}
     assert Sunracer.Inventory.cargo_tonnage(account.id) == 3
@@ -714,7 +954,7 @@ defmodule SunracerWeb.WorldChannelTest do
     assert MapSet.member?(strategic.settled_encounters, encounter_id)
 
     assert {:ok, %{cruise_paused: false, tactical_encounter: nil}} =
-      Core.Universe.Navigation.snapshot(server, account.id)
+             Core.Universe.Navigation.snapshot(server, account.id)
 
     # A repeated command must not award the same hold or change faction scores.
     repeat = push(joined, "solar_seize_cargo", %{"encounter_id" => encounter_id})
@@ -727,6 +967,7 @@ defmodule SunracerWeb.WorldChannelTest do
 
   test "release after surrender keeps the ship's cargo and avoids the seizure hit" do
     account = verified_player_account_fixture()
+
     {joined, server, encounter_id, npc_id, vessel_id} =
       begin_neutral_cargo_encounter(account)
 
@@ -741,10 +982,12 @@ defmodule SunracerWeb.WorldChannelTest do
     assert_reply release, :ok, %{navigation: %{tactical_encounter: nil}}
     assert Sunracer.Inventory.cargo_manifest(account.id) == %{}
     assert Sunracer.Piracy.faction_standing(account.id, "independent") == -12
+
     assert :sys.get_state(server).traffic[vessel_id].cargo ==
-      %{"industrial_parts" => 32}
+             %{"industrial_parts" => 32}
+
     assert {:error, :claim_not_found} =
-      World.cargo_claim_receipt(account.id, encounter_id)
+             World.cargo_claim_receipt(account.id, encounter_id)
 
     leave_and_wait(joined)
   end
@@ -752,6 +995,7 @@ defmodule SunracerWeb.WorldChannelTest do
   test "a full cargo hold rejects seizure without credits or a second faction hit" do
     account = verified_player_account_fixture()
     assert {:ok, _} = Sunracer.Inventory.add_cargo(account.id, "titanium", 4)
+
     {joined, server, encounter_id, npc_id, vessel_id} =
       begin_neutral_cargo_encounter(account)
 
@@ -766,14 +1010,16 @@ defmodule SunracerWeb.WorldChannelTest do
     assert_reply blocked, :error, %{reason: "no_cargo_space_or_stock"}
     assert Sunracer.Inventory.cargo_manifest(account.id) == %{"titanium" => 4}
     assert Sunracer.Piracy.faction_standing(account.id, "independent") == -12
+
     assert :sys.get_state(server).traffic[vessel_id].cargo ==
-      %{"industrial_parts" => 32}
+             %{"industrial_parts" => 32}
 
     # A failed seizure leaves the map's verified proof for a safe release.
     release = push(joined, "solar_accept_surrender", %{"encounter_id" => encounter_id})
     assert_reply release, :ok, %{navigation: %{tactical_encounter: nil}}
+
     assert {:error, :claim_not_found} =
-      World.cargo_claim_receipt(account.id, encounter_id)
+             World.cargo_claim_receipt(account.id, encounter_id)
 
     leave_and_wait(joined)
   end
@@ -785,47 +1031,63 @@ defmodule SunracerWeb.WorldChannelTest do
 
     :sys.replace_state(server, fn state ->
       fleet = Core.Universe.Traffic.seed()
-      hostile = Map.update!(fleet, "traffic:sol:vesper-02",
-        &%{&1 | disposition: :hostile})
-      %{state | traffic: hostile, encountered: %{},
-        procedural_contact_chance: 0.0,
-        voyages: Map.delete(state.voyages, account.id)}
+      hostile = Map.update!(fleet, "traffic:sol:vesper-02", &%{&1 | disposition: :hostile})
+
+      %{
+        state
+        | traffic: hostile,
+          encountered: %{},
+          procedural_contact_chance: 0.0,
+          voyages: Map.delete(state.voyages, account.id)
+      }
     end)
+
     on_exit(fn -> :sys.replace_state(server, fn _ -> original_state end) end)
 
     {:ok, socket} = authenticated_socket(account)
+
     {:ok, _response, joined} =
       subscribe_and_join(socket, WorldChannel, "world:1-1")
 
-    ref = push(joined, "solar_enter_encounter",
-      %{"encounter_id" => "client-forged"})
+    ref = push(joined, "solar_enter_encounter", %{"encounter_id" => "client-forged"})
     assert_reply ref, :error, %{reason: "no_pending_encounter"}
 
     ref = push(joined, "solar_set_course", %{"body_id" => "venus"})
     assert_reply ref, :ok, %{navigation: %{status: :traveling}}
     for _ <- 1..85, do: assert(:ok = Core.Universe.Navigation.tick(server))
-    assert {:ok, %{pending_encounter: %{id: encounter_id},
-                   cruise_paused: true}} =
-      Core.Universe.Navigation.snapshot(server, account.id)
+
+    assert {:ok, %{pending_encounter: %{id: encounter_id}, cruise_paused: true}} =
+             Core.Universe.Navigation.snapshot(server, account.id)
 
     ref = push(joined, "solar_enter_encounter", %{"encounter_id" => "forged"})
     assert_reply ref, :error, %{reason: "encounter_mismatch"}
 
     ref = push(joined, "solar_enter_encounter", %{"encounter_id" => encounter_id})
-    assert_reply ref, :ok, %{navigation: %{tactical_encounter: %{id: ^encounter_id}},
-                             enemy: %{kind: :npc, id: npc_id}}
+
+    assert_reply ref, :ok, %{
+      navigation: %{tactical_encounter: %{id: ^encounter_id}},
+      enemy: %{kind: :npc, id: npc_id}
+    }
+
     assert_push "npc_spawned", %{id: ^npc_id}
 
-    ref = push(joined, "solar_resolve_encounter",
-      %{"encounter_id" => encounter_id, "choice" => "continue"})
+    ref =
+      push(joined, "solar_resolve_encounter", %{
+        "encounter_id" => encounter_id,
+        "choice" => "continue"
+      })
+
     assert_reply ref, :error, %{reason: "tactical_encounter_active"}
 
     ref = push(joined, "solar_retreat_encounter", %{"encounter_id" => "forged"})
     assert_reply ref, :error, %{reason: "encounter_mismatch"}
 
     ref = push(joined, "solar_retreat_encounter", %{"encounter_id" => encounter_id})
-    assert_reply ref, :ok, %{navigation: %{tactical_encounter: nil,
-      pending_encounter: nil, cruise_paused: false}}
+
+    assert_reply ref, :ok, %{
+      navigation: %{tactical_encounter: nil, pending_encounter: nil, cruise_paused: false}
+    }
+
     assert {:ok, map} = World.snapshot("1-1")
     refute Enum.any?(map.entities, &(&1.id == npc_id))
     leave_and_wait(joined)
@@ -838,60 +1100,98 @@ defmodule SunracerWeb.WorldChannelTest do
     # Pin the shared server's traffic schedule for this integration case;
     # unrelated channel tests may have advanced its clock already.
     :sys.replace_state(server, fn state ->
-      %{state | traffic: Core.Universe.Traffic.seed(),
-        encountered: %{},
-        voyages: Map.delete(state.voyages, account.id)}
+      %{
+        state
+        | traffic: Core.Universe.Traffic.seed(),
+          encountered: %{},
+          voyages: Map.delete(state.voyages, account.id)
+      }
     end)
+
     on_exit(fn -> :sys.replace_state(server, fn _ -> original_state end) end)
     {:ok, socket} = authenticated_socket(account)
     {:ok, _response, socket} = subscribe_and_join(socket, WorldChannel, "world:1-1")
 
-    ref = push(socket, "solar_resolve_encounter",
-      %{"encounter_id" => "anything", "choice" => "continue"})
+    ref =
+      push(socket, "solar_resolve_encounter", %{
+        "encounter_id" => "anything",
+        "choice" => "continue"
+      })
+
     assert_reply ref, :error, %{reason: "no_pending_encounter"}
 
     ref = push(socket, "solar_set_course", %{"body_id" => "venus"})
     assert_reply ref, :ok, %{navigation: %{status: :traveling}}
     for _ <- 1..85, do: assert(:ok = Core.Universe.Navigation.tick(server))
-    assert {:ok, %{pending_encounter: %{id: encounter_id}, cruise_paused: true}} =
-      Core.Universe.Navigation.snapshot(server, account.id)
 
-    ref = push(socket, "solar_resolve_encounter",
-      %{"encounter_id" => encounter_id, "choice" => "fight"})
+    assert {:ok, %{pending_encounter: %{id: encounter_id}, cruise_paused: true}} =
+             Core.Universe.Navigation.snapshot(server, account.id)
+
+    ref =
+      push(socket, "solar_resolve_encounter", %{
+        "encounter_id" => encounter_id,
+        "choice" => "fight"
+      })
+
     assert_reply ref, :error, %{reason: "invalid_encounter_choice"}
 
     ref = push(socket, "solar_cancel_course", %{})
     assert_reply ref, :error, %{reason: "encounter_decision_required"}
 
-    ref = push(socket, "solar_resolve_encounter",
-      %{"encounter_id" => "forged", "choice" => "continue"})
+    ref =
+      push(socket, "solar_resolve_encounter", %{
+        "encounter_id" => "forged",
+        "choice" => "continue"
+      })
+
     assert_reply ref, :error, %{reason: "encounter_mismatch"}
 
-    ref = push(socket, "solar_resolve_encounter",
-      %{"encounter_id" => encounter_id, "choice" => "continue", "player_id" => -1})
-    assert_reply ref, :ok, %{navigation: %{status: :traveling,
-      cruise_paused: false, pending_encounter: nil}}
+    ref =
+      push(socket, "solar_resolve_encounter", %{
+        "encounter_id" => encounter_id,
+        "choice" => "continue",
+        "player_id" => -1
+      })
+
+    assert_reply ref, :ok, %{
+      navigation: %{status: :traveling, cruise_paused: false, pending_encounter: nil}
+    }
 
     assert {:ok, %{cruise_paused: false}} =
-      Core.Universe.Navigation.snapshot(server, account.id)
+             Core.Universe.Navigation.snapshot(server, account.id)
+
     leave_and_wait(socket)
   end
 
   test "SOL interplanetary courses are server-authorized and no NPC spawns on travel" do
     account = verified_player_account_fixture()
     {:ok, socket} = authenticated_socket(account)
+
     {:ok, response, socket} =
       subscribe_and_join(socket, WorldChannel, "world:1-1")
+
     assert response.solar_navigation.location_id == "earth"
 
     ref = push(socket, "solar_set_course", %{"body_id" => "sun"})
     assert_reply ref, :error, %{reason: "invalid_solar_destination"}
-    ref = push(socket, "solar_set_course", %{"body_id" => "mars",
-      "player_id" => -1, "progress" => 1.0, "location_id" => "pluto"})
-    assert_reply ref, :ok, %{navigation: %{origin_id: "earth",
-      destination_id: "mars", status: :traveling}}
-    assert_push "solar_navigation_updated", %{player_id: player_id,
-      navigation: %{destination_id: "mars"}}
+
+    ref =
+      push(socket, "solar_set_course", %{
+        "body_id" => "mars",
+        "player_id" => -1,
+        "progress" => 1.0,
+        "location_id" => "pluto"
+      })
+
+    assert_reply ref, :ok, %{
+      navigation: %{origin_id: "earth", destination_id: "mars", status: :traveling}
+    }
+
+    assert_push "solar_navigation_updated", %{
+      player_id: player_id,
+      navigation: %{destination_id: "mars"}
+    }
+
     assert player_id == account.id
     ref = push(socket, "solar_set_course", %{"body_id" => "pluto"})
     assert_reply ref, :error, %{reason: "already_traveling"}
@@ -900,8 +1200,11 @@ defmodule SunracerWeb.WorldChannelTest do
     ref = push(socket, "laser_attack", %{})
     assert_reply ref, :error, %{reason: "interplanetary_cruise_active"}
     ref = push(socket, "solar_cancel_course", %{"player_id" => -1})
-    assert_reply ref, :ok, %{navigation: %{location_id: "earth",
-      status: :idle, destination_id: nil}}
+
+    assert_reply ref, :ok, %{
+      navigation: %{location_id: "earth", status: :idle, destination_id: nil}
+    }
+
     assert {:ok, snapshot} = World.snapshot()
     refute Enum.any?(snapshot.entities, &(&1.kind == :npc))
     leave_and_wait(socket)
@@ -950,14 +1253,20 @@ defmodule SunracerWeb.WorldChannelTest do
     {:ok, _response, first_socket} = subscribe_and_join(first_socket, WorldChannel, "world:1-1")
     {:ok, _response, second_socket} = subscribe_and_join(second_socket, WorldChannel, "world:1-1")
 
-    ref = push(first_socket, "plot_course", %{
-      "waypoints" => [%{"x" => 1_032, "y" => 1_000}, %{"x" => 1_064, "y" => 1_000}],
-      "entity_id" => second.id
-    })
+    ref =
+      push(first_socket, "plot_course", %{
+        "waypoints" => [%{"x" => 1_032, "y" => 1_000}, %{"x" => 1_064, "y" => 1_000}],
+        "entity_id" => second.id
+      })
+
     assert_reply ref, :ok, %{entity: %{id: first_id, navigation_mode: :autopilot}}
     assert first_id == first.id
     assert {:ok, snapshot} = World.snapshot()
-    assert Enum.find(snapshot.entities, &(&1.id == first.id)).route_waypoints == [%{x: 1_064, y: 1_000}]
+
+    assert Enum.find(snapshot.entities, &(&1.id == first.id)).route_waypoints == [
+             %{x: 1_064, y: 1_000}
+           ]
+
     assert Enum.find(snapshot.entities, &(&1.id == second.id)).destination == nil
 
     ref = push(first_socket, "plot_course", %{"waypoints" => [%{"x" => 30_000, "y" => 0}]})
@@ -973,9 +1282,13 @@ defmodule SunracerWeb.WorldChannelTest do
     {:ok, socket} = authenticated_socket(account)
     {:ok, _reply, socket} = subscribe_and_join(socket, WorldChannel, "world:1-1")
 
-    ref = push(socket, "plot_course", %{"waypoints" => [
-      %{"x" => 1_000.0, "y" => 1_000.0, "z" => 96.0}
-    ]})
+    ref =
+      push(socket, "plot_course", %{
+        "waypoints" => [
+          %{"x" => 1_000.0, "y" => 1_000.0, "z" => 96.0}
+        ]
+      })
+
     assert_reply ref, :ok, %{entity: %{destination_3d: %{z: 96.0}, navigation_mode: :autopilot}}
 
     assert {:ok, step} = World.tick()
@@ -985,9 +1298,13 @@ defmodule SunracerWeb.WorldChannelTest do
     # XY is still available for atlas projections and older map displays.
     assert ship.position == %{x: 1_000.0, y: 1_000.0}
 
-    ref = push(socket, "plot_course", %{"waypoints" => [
-      %{"x" => 1_000, "y" => 1_000, "z" => 3_001}
-    ]})
+    ref =
+      push(socket, "plot_course", %{
+        "waypoints" => [
+          %{"x" => 1_000, "y" => 1_000, "z" => 3_001}
+        ]
+      })
+
     assert_reply ref, :error, %{reason: "outside_map"}
 
     ref = push(socket, "move", %{"x" => 1_010, "y" => 1_000, "z" => 160})
@@ -1004,13 +1321,21 @@ defmodule SunracerWeb.WorldChannelTest do
     {:ok, _response, first_socket} = subscribe_and_join(first_socket, WorldChannel, "world:1-1")
     {:ok, _response, second_socket} = subscribe_and_join(second_socket, WorldChannel, "world:1-1")
 
-    ref = push(first_socket, "flight_controls", %{
-      "throttle" => 0.6, "yaw" => 0.0, "pitch" => 0.0,
-      "roll" => 0.0, "mode" => "newtonian",
-      "entity_id" => second.id, "position" => %{"x" => 20_000}
-    })
-    assert_reply ref, :ok, %{entity: %{id: owner_id, flight_mode: :newtonian,
-                                      throttle: 0.6, angular_velocity: _rates}}
+    ref =
+      push(first_socket, "flight_controls", %{
+        "throttle" => 0.6,
+        "yaw" => 0.0,
+        "pitch" => 0.0,
+        "roll" => 0.0,
+        "mode" => "newtonian",
+        "entity_id" => second.id,
+        "position" => %{"x" => 20_000}
+      })
+
+    assert_reply ref, :ok, %{
+      entity: %{id: owner_id, flight_mode: :newtonian, throttle: 0.6, angular_velocity: _rates}
+    }
+
     assert owner_id == first.id
 
     ref = push(first_socket, "flight_controls", %{"throttle" => 100})
@@ -1034,11 +1359,15 @@ defmodule SunracerWeb.WorldChannelTest do
     {:ok, _reply, first_socket} = subscribe_and_join(first_socket, WorldChannel, "world:1-1")
     {:ok, _reply, second_socket} = subscribe_and_join(second_socket, WorldChannel, "world:1-1")
 
-    ref = push(first_socket, "fire_ready_weapon", %{
-      "entity_id" => second.id, "session_id" => -1,
-      "target_id" => "npc:1-1:made_up", "yaw" => 4.5,
-      "damage" => 1_000_000
-    })
+    ref =
+      push(first_socket, "fire_ready_weapon", %{
+        "entity_id" => second.id,
+        "session_id" => -1,
+        "target_id" => "npc:1-1:made_up",
+        "yaw" => 4.5,
+        "damage" => 1_000_000
+      })
+
     assert_reply ref, :ok, shot
     assert shot.attacker_id == first.id
     assert shot.from == %{x: 1_000.0, y: 1_000.0, z: 0.0}
@@ -1319,6 +1648,7 @@ defmodule SunracerWeb.WorldChannelTest do
   test "delta opt-in uses sparse ticks and authenticated resync" do
     account = verified_player_account_fixture()
     {:ok, socket} = authenticated_socket(account)
+
     {:ok, response, joined} =
       subscribe_and_join(socket, WorldChannel, "world:1-1", %{"stream" => "delta_v1"})
 
@@ -1329,18 +1659,23 @@ defmodule SunracerWeb.WorldChannelTest do
     current_ship = Enum.find(response.map.entities, &(&1.player_id == account.id))
     changed_ship = %{current_ship | hull: current_ship.hull - 1}
     next_tick = response.map.tick + 1
+
     changed_entities =
       Enum.map(response.map.entities, fn entity ->
         if entity.id == current_ship.id, do: changed_ship, else: entity
       end)
-    send(joined.channel_pid, {:world_state,
-      %{response.map | tick: next_tick, entities: changed_entities}})
+
+    send(
+      joined.channel_pid,
+      {:world_state, %{response.map | tick: next_tick, entities: changed_entities}}
+    )
 
     assert_push "world_delta", %{base_tick: base_tick, tick: ^next_tick, entities: updates}
     assert base_tick == response.map.tick
+
     assert Enum.any?(updates, fn patch ->
-      patch.id == current_ship.id and patch.hull == changed_ship.hull
-    end)
+             patch.id == current_ship.id and patch.hull == changed_ship.hull
+           end)
 
     ref = push(joined, "world_resync", %{"map_id" => "sol:mars"})
     assert_reply ref, :ok, %{map: %{map_id: "1-1"}}
@@ -1361,6 +1696,7 @@ defmodule SunracerWeb.WorldChannelTest do
   test "delta stream suppresses unchanged frames and maintains a heartbeat" do
     account = verified_player_account_fixture()
     {:ok, socket} = authenticated_socket(account)
+
     {:ok, response, joined} =
       subscribe_and_join(socket, WorldChannel, "world:1-1", %{"stream" => "delta_v1"})
 
@@ -1371,14 +1707,21 @@ defmodule SunracerWeb.WorldChannelTest do
     # integrator can legitimately normalize initial integer velocities to
     # floats, which is not part of this transport cadence regression.
     for offset <- 1..9 do
-      send(joined.channel_pid,
-        {:world_state, %{response.map | tick: first_tick + offset}})
+      send(
+        joined.channel_pid,
+        {:world_state, %{response.map | tick: first_tick + offset}}
+      )
     end
+
     refute_push "world_delta", _, 0
 
     expected_tick = first_tick + 10
-    send(joined.channel_pid,
-      {:world_state, %{response.map | tick: expected_tick}})
+
+    send(
+      joined.channel_pid,
+      {:world_state, %{response.map | tick: expected_tick}}
+    )
+
     assert_push "world_delta", %{base_tick: ^first_tick, tick: ^expected_tick, entities: []}
     leave_and_wait(joined)
   end
@@ -1386,11 +1729,16 @@ defmodule SunracerWeb.WorldChannelTest do
   test "delta input feedback deduplicates identical movement previews" do
     account = verified_player_account_fixture()
     {:ok, socket} = authenticated_socket(account)
+
     {:ok, _response, joined} =
       subscribe_and_join(socket, WorldChannel, "world:1-1", %{"stream" => "delta_v1"})
 
-    entity = %{id: account.id, player_id: account.id, position_3d: %{x: 1, y: 2, z: 3},
-      attitude: %{yaw: 0, pitch: 0, roll: 0}}
+    entity = %{
+      id: account.id,
+      player_id: account.id,
+      position_3d: %{x: 1, y: 2, z: 3},
+      attitude: %{yaw: 0, pitch: 0, roll: 0}
+    }
 
     send(joined.channel_pid, {:movement_started, entity})
     assert_push "movement_delta", %{id: _}
@@ -1398,8 +1746,7 @@ defmodule SunracerWeb.WorldChannelTest do
     send(joined.channel_pid, {:movement_started, entity})
     refute_push "movement_delta", _
 
-    send(joined.channel_pid, {:movement_started,
-      %{entity | position_3d: %{x: 2, y: 2, z: 3}}})
+    send(joined.channel_pid, {:movement_started, %{entity | position_3d: %{x: 2, y: 2, z: 3}}})
     assert_push "movement_delta", %{position_3d: %{x: 2}}
     leave_and_wait(joined)
   end
@@ -1407,6 +1754,7 @@ defmodule SunracerWeb.WorldChannelTest do
   test "delta stream does not duplicate NPC movement events" do
     account = verified_player_account_fixture()
     {:ok, socket} = authenticated_socket(account)
+
     {:ok, _response, joined} =
       subscribe_and_join(socket, WorldChannel, "world:1-1", %{"stream" => "delta_v1"})
 
@@ -1422,17 +1770,30 @@ defmodule SunracerWeb.WorldChannelTest do
     server = Module.concat(SessionManager, Core.Universe.Navigation)
     original_state = :sys.get_state(server)
 
-    {:ok, traffic} = Core.Universe.Traffic.launch_contact(
-      %{}, "earth", "venus", 1, :independent_trader, 0.5)
+    {:ok, traffic} =
+      Core.Universe.Traffic.launch_contact(
+        %{},
+        "earth",
+        "venus",
+        1,
+        :independent_trader,
+        0.5
+      )
 
     :sys.replace_state(server, fn state ->
-      %{state | traffic: traffic, encountered: %{},
-        procedural_contact_chance: 0.0,
-        voyages: Map.delete(state.voyages, account.id)}
+      %{
+        state
+        | traffic: traffic,
+          encountered: %{},
+          procedural_contact_chance: 0.0,
+          voyages: Map.delete(state.voyages, account.id)
+      }
     end)
+
     on_exit(fn -> :sys.replace_state(server, fn _ -> original_state end) end)
 
     {:ok, socket} = authenticated_socket(account)
+
     {:ok, _joined_payload, joined} =
       subscribe_and_join(socket, WorldChannel, "world:1-1")
 
@@ -1446,8 +1807,8 @@ defmodule SunracerWeb.WorldChannelTest do
         if nav.pending_encounter, do: {:halt, nav}, else: {:cont, nil}
       end)
 
-    assert %{pending_encounter: %{id: id, contact_id: vessel_id,
-      classification: :neutral_flyby}} = held
+    assert %{pending_encounter: %{id: id, contact_id: vessel_id, classification: :neutral_flyby}} =
+             held
 
     enter = push(joined, "solar_enter_encounter", %{"encounter_id" => id})
     assert_reply enter, :ok, %{enemy: %{kind: :npc, id: npc_id}}
@@ -1457,19 +1818,29 @@ defmodule SunracerWeb.WorldChannelTest do
   # Bring the same physical NPC just above its surrender threshold to make
   # one actual laser hit sufficient. The test never forges a surrender event.
   defp prime_scow_for_surrender(player_id, npc_id) do
-    assert [{map_pid, _}] = Registry.lookup(
-      Core.World.Registry, {:world_map, "1-1"})
+    assert [{map_pid, _}] =
+             Registry.lookup(
+               Core.World.Registry,
+               {:world_map, "1-1"}
+             )
 
     :sys.replace_state(map_pid, fn state ->
       pilot = Map.fetch!(state.entities, player_id)
       scow = Map.fetch!(state.npcs, npc_id)
-      primed = %{scow |
-        position: pilot.position, destination: nil,
-        speed: 0, damage: 0,
-        hull: trunc(scow.max_hull * 0.35) + 1, shields: 0
+
+      primed = %{
+        scow
+        | position: pilot.position,
+          destination: nil,
+          speed: 0,
+          damage: 0,
+          hull: trunc(scow.max_hull * 0.35) + 1,
+          shields: 0
       }
+
       %{state | npcs: Map.put(state.npcs, npc_id, primed)}
     end)
+
     :ok
   end
 
@@ -1499,9 +1870,16 @@ defmodule SunracerWeb.WorldChannelTest do
 
     # The authenticated Helios dispatcher issues the first assignment.
     ref = push(cockpit, "story_dispatch_offer", %{})
-    assert_reply ref, :ok, %{offer: %{npc_id: "helios_dispatch",
-      title: "First Run: Medical Consignment", reward_credits: 500,
-      cargo: %{id: "medical_supplies", count: 3}}}
+
+    assert_reply ref, :ok, %{
+      offer: %{
+        npc_id: "helios_dispatch",
+        title: "First Run: Medical Consignment",
+        reward_credits: 500,
+        cargo: %{id: "medical_supplies", count: 3}
+      }
+    }
+
     ref = push(cockpit, "story_dispatch_decline", %{})
     assert_reply ref, :ok, %{}
     ref = push(cockpit, "story_dispatch_accept", %{})
@@ -1530,8 +1908,13 @@ defmodule SunracerWeb.WorldChannelTest do
     ref = push(cockpit, "solar_hail", %{"contact_id" => vesper})
     assert_reply ref, :ok, %{communication: %{call_sign: "Vesper-02"}}
     assert_push "story_updated", %{step: 5}
-    ref = push(cockpit, "solar_resolve_encounter",
-      %{"encounter_id" => held.id, "choice" => "continue"})
+
+    ref =
+      push(cockpit, "solar_resolve_encounter", %{
+        "encounter_id" => held.id,
+        "choice" => "continue"
+      })
+
     assert_reply ref, :ok, _
 
     corsair = Core.Universe.StoryTraffic.contact_id(account.id, :corsair_raid)
@@ -1553,8 +1936,12 @@ defmodule SunracerWeb.WorldChannelTest do
     # Retreating loses Vesper-02: back to the distress call.
     ref = push(cockpit, "solar_retreat_encounter", %{"encounter_id" => raid.id})
     assert_reply ref, :ok, _
-    assert_push "story_updated", %{step: 5,
-      prompt: %{objective: "Cruise past the Green Starbase to retry the rescue"}}
+
+    assert_push "story_updated", %{
+      step: 5,
+      prompt: %{objective: "Cruise past the Green Starbase to retry the rescue"}
+    }
+
     assert %{step: 5} = Sunracer.Story.snapshot(account.id)
   end
 
@@ -1564,22 +1951,27 @@ defmodule SunracerWeb.WorldChannelTest do
     # Seed only the durable story state to emulate a lost runtime encounter.
     # The actual authenticated channel join must perform reconciliation.
     for event <- [
-      {:flight_controls, %{throttle: true, rotation: true}},
-      :accept_consignment,
-      {:navigation, %{status: :traveling, destination_id: "mars"}},
-      {:hail, Core.Universe.StoryTraffic.contact_id(id, :vesper_pass)},
-      {:tactical_started, Core.Universe.StoryTraffic.contact_id(id, :corsair_raid)}
-    ] do
+          {:flight_controls, %{throttle: true, rotation: true}},
+          :accept_consignment,
+          {:navigation, %{status: :traveling, destination_id: "mars"}},
+          {:hail, Core.Universe.StoryTraffic.contact_id(id, :vesper_pass)},
+          {:tactical_started, Core.Universe.StoryTraffic.contact_id(id, :corsair_raid)}
+        ] do
       assert {:ok, _} = Sunracer.Story.record(id, event)
     end
 
     assert %{step: 6} = Sunracer.Story.snapshot(id)
     {:ok, auth} = authenticated_socket(account)
     {:ok, _response, _cockpit} = subscribe_and_join(auth, WorldChannel, "world:1-1")
-    assert_push "story_updated", %{step: 5,
-      prompt: %{objective: "Cruise past the Green Starbase to retry the rescue"}}
+
+    assert_push "story_updated", %{
+      step: 5,
+      prompt: %{objective: "Cruise past the Green Starbase to retry the rescue"}
+    }
+
     assert %{step: 5, flags: %{"rescue_failed" => "encounter_lost"}} =
-      Sunracer.Story.progress(id)
+             Sunracer.Story.progress(id)
+
     assert Map.get(Sunracer.Inventory.cargo_manifest(id), "medical_supplies") == 3
   end
 
@@ -1598,7 +1990,9 @@ defmodule SunracerWeb.WorldChannelTest do
 
       %{id: id} ->
         # Real shared traffic may cross the lane first; let it pass.
-        assert {:ok, _} = Core.Universe.Navigation.resolve_encounter(solar, player_id, id, :continue)
+        assert {:ok, _} =
+                 Core.Universe.Navigation.resolve_encounter(solar, player_id, id, :continue)
+
         tick_until_story_hold(solar, player_id, contact_id, remaining - 1)
 
       nil ->

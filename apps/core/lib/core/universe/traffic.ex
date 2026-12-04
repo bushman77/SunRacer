@@ -35,28 +35,24 @@ defmodule Core.Universe.Traffic do
     routes = [
       # Preserve the original freighter and its published cargo/route.
       {"meridian-01", "Meridian-01", :commercial_freighter, :neutral, "sol_merchant_league",
-       "earth", "mars", 0.0, :scheduled_delivery,
-       %{"industrial_machinery" => 120}, %{"refined_minerals" => 85}},
+       "earth", "mars", 0.0, :scheduled_delivery, %{"industrial_machinery" => 120},
+       %{"refined_minerals" => 85}},
       # Begins > 2M game-km from Earth, but is catchable mid Earth→Venus.
-      {"vesper-02", "Vesper-02", :courier, :neutral, "helios_couriers",
-       "earth", "venus", 0.22, :express_delivery,
-       %{"medical_supplies" => 48}, %{"civilian_mail" => 120}},
-      {"wayfinder-04", "Wayfinder-04", :survey_vessel, :neutral, "sol_surveyors",
-       "earth", "mars", 0.22, :scientific_survey,
-       %{"survey_equipment" => 25}, %{"rock_samples" => 18}},
-      {"sentinel-07", "Sentinel-07", :patrol, :neutral, "venus",
-       "venus", "mercury", 0.40, :sector_patrol,
-       %{"patrol_supplies" => 40}, %{"patrol_supplies" => 40}},
-      {"aurora-12", "Aurora-12", :commercial_freighter, :neutral, "outer_rim_traders",
-       "mars", "jupiter", 0.43, :scheduled_delivery,
-       %{"spare_parts" => 72}, %{"rare_ores" => 26}},
-      {"sable-18", "Sable-18", :independent_trader, :neutral, "outer_rim_traders",
-       "jupiter", "saturn", 0.37, :trade_route,
-       %{"hydrogen_cells" => 65}, %{"research_data" => 21}}
+      {"vesper-02", "Vesper-02", :courier, :neutral, "helios_couriers", "earth", "venus", 0.22,
+       :express_delivery, %{"medical_supplies" => 48}, %{"civilian_mail" => 120}},
+      {"wayfinder-04", "Wayfinder-04", :survey_vessel, :neutral, "sol_surveyors", "earth", "mars",
+       0.22, :scientific_survey, %{"survey_equipment" => 25}, %{"rock_samples" => 18}},
+      {"sentinel-07", "Sentinel-07", :patrol, :neutral, "venus", "venus", "mercury", 0.40,
+       :sector_patrol, %{"patrol_supplies" => 40}, %{"patrol_supplies" => 40}},
+      {"aurora-12", "Aurora-12", :commercial_freighter, :neutral, "outer_rim_traders", "mars",
+       "jupiter", 0.43, :scheduled_delivery, %{"spare_parts" => 72}, %{"rare_ores" => 26}},
+      {"sable-18", "Sable-18", :independent_trader, :neutral, "outer_rim_traders", "jupiter",
+       "saturn", 0.37, :trade_route, %{"hydrogen_cells" => 65}, %{"research_data" => 21}}
     ]
 
     Map.new(routes, fn
-      {suffix, name, kind, disposition, faction_id, from, to, progress, purpose, outbound, inbound} ->
+      {suffix, name, kind, disposition, faction_id, from, to, progress, purpose, outbound,
+       inbound} ->
         vessel = %{
           id: "traffic:sol:" <> suffix,
           call_sign: name,
@@ -83,6 +79,7 @@ defmodule Core.Universe.Traffic do
           distance_km: Sol.cruise_distance_km(from, to),
           position_km: position!(from)
         }
+
         vessel = Map.put(vessel, :duration_ms, duration(vessel))
         vessel = advance_vessel(vessel, trunc(vessel.duration_ms * progress))
         {vessel.id, vessel}
@@ -104,8 +101,8 @@ defmodule Core.Universe.Traffic do
           {:ok, map()} | {:error, atom()}
   def launch_contact(ships, from_id, to_id, serial, archetype, progress)
       when is_map(ships) and is_binary(from_id) and is_binary(to_id) and
-           is_integer(serial) and serial > 0 and is_float(progress) and
-           progress >= 0.25 and progress <= 0.75 do
+             is_integer(serial) and serial > 0 and is_float(progress) and
+             progress >= 0.25 and progress <= 0.75 do
     count = Enum.count(ships, fn {_id, ship} -> Map.get(ship, :procedural?, false) end)
 
     cond do
@@ -122,16 +119,15 @@ defmodule Core.Universe.Traffic do
         {name, kind, disposition, faction_id, purpose, cargo} =
           case archetype do
             :independent_trader ->
-              {"Harbor", :independent_trader, :neutral, "independent",
-               :trade_route, %{"industrial_parts" => 32}}
+              {"Harbor", :independent_trader, :neutral, "independent", :trade_route,
+               %{"industrial_parts" => 32}}
 
             :patrol ->
-              {"Sentinel", :patrol, :neutral, to_id,
-               :sector_patrol, %{"patrol_supplies" => 20}}
+              {"Sentinel", :patrol, :neutral, to_id, :sector_patrol, %{"patrol_supplies" => 20}}
 
             :raider ->
-              {"Corsair", :raider, :hostile, "independent_raiders",
-               :intercept_traffic, %{"salvage" => 18}}
+              {"Corsair", :raider, :hostile, "independent_raiders", :intercept_traffic,
+               %{"salvage" => 18}}
           end
 
         id = "traffic:sol:cruise-" <> Integer.to_string(serial)
@@ -142,6 +138,7 @@ defmodule Core.Universe.Traffic do
           # Start halfway down the opposite lane. Player and vessel converge
           # in midspace; the flyby remains a genuine positional intersection.
           distance_km = Sol.cruise_distance_km(to_id, from_id)
+
           vessel = %{
             id: id,
             call_sign: name <> "-" <> Integer.to_string(serial),
@@ -193,21 +190,30 @@ defmodule Core.Universe.Traffic do
           {:ok, map()} | {:error, atom()}
   def launch_scheduled_trader(ships, from_id, to_id, serial)
       when is_map(ships) and is_binary(from_id) and is_binary(to_id) and
-           is_integer(serial) and serial > 0 do
+             is_integer(serial) and serial > 0 do
     id = "traffic:sol:cruise-" <> Integer.to_string(serial)
-    active = Enum.count(ships, fn {_key, ship} ->
-      Map.get(ship, :procedural?, false)
-    end)
+
+    active =
+      Enum.count(ships, fn {_key, ship} ->
+        Map.get(ship, :procedural?, false)
+      end)
 
     cond do
-      active >= @max_procedural_contacts -> {:error, :traffic_capacity}
+      active >= @max_procedural_contacts ->
+        {:error, :traffic_capacity}
+
       not Sol.destination?(from_id) or not Sol.destination?(to_id) or
-          from_id == to_id -> {:error, :invalid_route}
-      Map.has_key?(ships, id) -> {:error, :duplicate_contact}
+          from_id == to_id ->
+        {:error, :invalid_route}
+
+      Map.has_key?(ships, id) ->
+        {:error, :duplicate_contact}
+
       true ->
         provisional_cargo = SpaceBases.export_manifest(from_id)
         return_request = SpaceBases.export_manifest(to_id)
         dist = Sol.cruise_distance_km(from_id, to_id)
+
         vessel = %{
           id: id,
           call_sign: "Hauler-" <> Integer.to_string(serial),
@@ -248,8 +254,7 @@ defmodule Core.Universe.Traffic do
   # route. Selection is world-defined, not derived from the player's course.
   defp scheduled_trader_faction(from, to) do
     outer = ~w(jupiter saturn uranus neptune pluto)
-    if from in outer or to in outer,
-      do: "outer_rim_traders", else: "sol_merchant_league"
+    if from in outer or to in outer, do: "outer_rim_traders", else: "sol_merchant_league"
   end
 
   @doc """
@@ -264,10 +269,11 @@ defmodule Core.Universe.Traffic do
 
   def advance(ships, elapsed_ms, active_contact_ids)
       when is_map(ships) and is_integer(elapsed_ms) and elapsed_ms >= 0 and
-           is_struct(active_contact_ids, MapSet) do
+             is_struct(active_contact_ids, MapSet) do
     ships
     |> Enum.reduce(%{}, fn {id, vessel}, result ->
       leased? = MapSet.member?(active_contact_ids, id)
+
       allowed_ms =
         if leased? and vessel.state == :in_transit do
           max(0, min(elapsed_ms, vessel.duration_ms - vessel.elapsed_ms - 1))
@@ -305,14 +311,15 @@ defmodule Core.Universe.Traffic do
 
   def advance_with_bases(ships, elapsed_ms, bases, active_contact_ids)
       when is_map(ships) and is_map(bases) and
-           is_integer(elapsed_ms) and elapsed_ms >= 0 and
-           is_struct(active_contact_ids, MapSet) do
+             is_integer(elapsed_ms) and elapsed_ms >= 0 and
+             is_struct(active_contact_ids, MapSet) do
     produced = SpaceBases.produce(bases, elapsed_ms)
 
     ships
     |> Enum.sort_by(fn {id, _} -> id end)
     |> Enum.reduce({%{}, produced}, fn {id, vessel}, {fleet, station_state} ->
       leased? = MapSet.member?(active_contact_ids, id)
+
       allowed_ms =
         if leased? and vessel.state == :in_transit do
           max(0, min(elapsed_ms, vessel.duration_ms - vessel.elapsed_ms - 1))
@@ -344,7 +351,8 @@ defmodule Core.Universe.Traffic do
   end
 
   defp advance_vessel_with_bases(%{state: state} = vessel, _elapsed, bases)
-       when state in [:destroyed, :disabled], do: {vessel, bases}
+       when state in [:destroyed, :disabled],
+       do: {vessel, bases}
 
   defp advance_vessel_with_bases(%{state: :in_transit} = vessel, elapsed, bases) do
     remaining = max(0, vessel.duration_ms - vessel.elapsed_ms)
@@ -352,16 +360,29 @@ defmodule Core.Universe.Traffic do
     next = vessel.elapsed_ms + used
 
     if next >= vessel.duration_ms do
-      landed = %{vessel | elapsed_ms: vessel.duration_ms,
-        position_km: position!(vessel.destination_id),
-        location_id: vessel.destination_id}
+      landed = %{
+        vessel
+        | elapsed_ms: vessel.duration_ms,
+          position_km: position!(vessel.destination_id),
+          location_id: vessel.destination_id
+      }
+
       {bases, docked} = SpaceBases.dock(bases, landed)
       advance_vessel_with_bases(docked, elapsed - used, bases)
     else
       progress = next / vessel.duration_ms
-      moved = %{vessel | elapsed_ms: next,
-        position_km: Sol.interpolate_game_position(
-          position!(vessel.origin_id), position!(vessel.destination_id), progress)}
+
+      moved = %{
+        vessel
+        | elapsed_ms: next,
+          position_km:
+            Sol.interpolate_game_position(
+              position!(vessel.origin_id),
+              position!(vessel.destination_id),
+              progress
+            )
+      }
+
       {moved, bases}
     end
   end
@@ -380,15 +401,24 @@ defmodule Core.Universe.Traffic do
 
     if remaining == 0 do
       origin = vessel.location_id
+
       destination =
         if origin == vessel.home_destination_id,
-          do: vessel.home_origin_id, else: vessel.home_destination_id
-      next = %{vessel |
-        state: :in_transit, origin_id: origin, destination_id: destination,
-        elapsed_ms: 0, dwell_remaining_ms: 0,
-        voyage_number: vessel.voyage_number + 1,
-        distance_km: Sol.cruise_distance_km(origin, destination),
-        position_km: position!(origin)}
+          do: vessel.home_origin_id,
+          else: vessel.home_destination_id
+
+      next = %{
+        vessel
+        | state: :in_transit,
+          origin_id: origin,
+          destination_id: destination,
+          elapsed_ms: 0,
+          dwell_remaining_ms: 0,
+          voyage_number: vessel.voyage_number + 1,
+          distance_km: Sol.cruise_distance_km(origin, destination),
+          position_km: position!(origin)
+      }
+
       next = Map.put(next, :duration_ms, duration(next))
       advance_vessel_with_bases(next, elapsed - used, SpaceBases.undock(bases, vessel))
     else
@@ -408,12 +438,19 @@ defmodule Core.Universe.Traffic do
 
   @doc "Optional debit contains verified strategic units seized under DB receipt."
   @spec settle(map(), map(), map(), atom(), map()) :: {:ok, map()} | {:error, atom()}
-  def settle(ships, %{contact_id: id, voyage_number: voyage, encounter_id: encounter_id},
-             report, outcome, cargo_debit)
+  def settle(
+        ships,
+        %{contact_id: id, voyage_number: voyage, encounter_id: encounter_id},
+        report,
+        outcome,
+        cargo_debit
+      )
       when is_map(ships) and is_binary(id) and is_integer(voyage) and
-           is_binary(encounter_id) and is_map(report) and is_map(cargo_debit) do
+             is_binary(encounter_id) and is_map(report) and is_map(cargo_debit) do
     case Map.fetch(ships, id) do
-      :error -> {:error, :unknown_contact}
+      :error ->
+        {:error, :unknown_contact}
+
       {:ok, vessel} ->
         old = vessel.combat
         settled = Map.get(vessel, :settled_encounters, MapSet.new())
@@ -436,12 +473,20 @@ defmodule Core.Universe.Traffic do
 
           true ->
             updated_combat = Map.take(report, [:hull, :max_hull, :shields, :max_shields, :status])
+
             state =
               case outcome do
-                :victory -> :destroyed
-                :surrender -> :disabled
-                _ -> if(report.status == :surrendered, do: :disabled,
-                       else: vessel.state)
+                :victory ->
+                  :destroyed
+
+                :surrender ->
+                  :disabled
+
+                _ ->
+                  if(report.status == :surrendered,
+                    do: :disabled,
+                    else: vessel.state
+                  )
               end
 
             updated =
@@ -490,10 +535,13 @@ defmodule Core.Universe.Traffic do
     # A pilot may retreat (or be defeated) after the merchant has already
     # surrendered; the surrender remains real, but cargo is not awarded.
     reported_status = Map.get(report, :status)
+
     compatible_status? =
       reported_status == expected_status or
         (outcome in [:retreat, :defeat] and reported_status == :surrendered)
 
+    # Zero hull is valid only for a destroyed vessel; this also rejects
+    # alive/surrendered reports with zero hull.
     expected_status != :invalid and compatible_status? and
       Map.get(report, :max_hull) == old.max_hull and
       Map.get(report, :max_shields) == old.max_shields and
@@ -501,16 +549,17 @@ defmodule Core.Universe.Traffic do
       is_integer(Map.get(report, :shields)) and
       report.hull >= 0 and report.hull <= old.hull and
       report.shields >= 0 and report.shields <= old.shields and
-      # Zero hull is valid only for a destroyed vessel; this also rejects
-      # alive/surrendered reports with zero hull.
-      (reported_status == :destroyed) == (report.hull == 0)
+      reported_status == :destroyed == (report.hull == 0)
   end
 
   defp initial_condition(kind) do
     definition = NPCCatalog.fetch!(ship_class(kind))
+
     %{
-      hull: definition.max_hull, max_hull: definition.max_hull,
-      shields: definition.max_shields, max_shields: definition.max_shields,
+      hull: definition.max_hull,
+      max_hull: definition.max_hull,
+      shields: definition.max_shields,
+      max_shields: definition.max_shields,
       status: :alive
     }
   end
@@ -527,22 +576,24 @@ defmodule Core.Universe.Traffic do
       distance = distance(vessel.position_km, position)
 
       if distance <= @sensor_radius_km and vessel.combat.status != :destroyed do
-        [%{
-          id: vessel.id,
-          call_sign: vessel.call_sign,
-          kind: vessel.kind,
-          ship_class: Map.get(vessel, :ship_class, ship_class(vessel.kind)),
-          faction_id: vessel.faction_id,
-          faction_name: Factions.name(vessel.faction_id) || "Unregistered Organization",
-          disposition: vessel.disposition,
-          origin_id: vessel.origin_id,
-          destination_id: vessel.destination_id,
-          purpose: vessel.purpose,
-          state: vessel.state,
-          distance_km: distance,
-          position_km: vessel.position_km,
-          voyage_number: vessel.voyage_number
-        }]
+        [
+          %{
+            id: vessel.id,
+            call_sign: vessel.call_sign,
+            kind: vessel.kind,
+            ship_class: Map.get(vessel, :ship_class, ship_class(vessel.kind)),
+            faction_id: vessel.faction_id,
+            faction_name: Factions.name(vessel.faction_id) || "Unregistered Organization",
+            disposition: vessel.disposition,
+            origin_id: vessel.origin_id,
+            destination_id: vessel.destination_id,
+            purpose: vessel.purpose,
+            state: vessel.state,
+            distance_km: distance,
+            position_km: vessel.position_km,
+            voyage_number: vessel.voyage_number
+          }
+        ]
       else
         []
       end
@@ -554,9 +605,12 @@ defmodule Core.Universe.Traffic do
   @spec hail(map(), map(), String.t()) :: {:ok, map()} | {:error, atom()}
   def hail(ships, position, id) when is_binary(id) and is_map(ships) do
     case Map.fetch(ships, id) do
-      :error -> {:error, :unknown_contact}
+      :error ->
+        {:error, :unknown_contact}
+
       {:ok, %{combat: %{status: :destroyed}}} ->
         {:error, :unknown_contact}
+
       {:ok, vessel} ->
         if distance(vessel.position_km, position) <= @sensor_radius_km do
           {:ok, hail_response(vessel)}
@@ -600,11 +654,18 @@ defmodule Core.Universe.Traffic do
       purpose: vessel.purpose,
       state: vessel.state,
       cargo: vessel.cargo,
-      message: vessel.call_sign <> ", " <>
-          (Factions.name(vessel.faction_id) || "unregistered organization") <> " service. " <>
-        "Operating " <> Atom.to_string(vessel.purpose) <>
-        " between " <> vessel.origin_id <> " and " <> vessel.destination_id <>
-        ". Communications established."
+      message:
+        vessel.call_sign <>
+          ", " <>
+          (Factions.name(vessel.faction_id) || "unregistered organization") <>
+          " service. " <>
+          "Operating " <>
+          Atom.to_string(vessel.purpose) <>
+          " between " <>
+          vessel.origin_id <>
+          " and " <>
+          vessel.destination_id <>
+          ". Communications established."
     }
   end
 
@@ -616,7 +677,8 @@ defmodule Core.Universe.Traffic do
   # Destroyed and disabled ships keep their identity/manifest but cannot
   # complete deliveries, produce return cargo, or spawn a new voyage.
   defp advance_vessel(%{state: state} = vessel, _delta_ms)
-       when state in [:destroyed, :disabled], do: vessel
+       when state in [:destroyed, :disabled],
+       do: vessel
 
   defp advance_vessel(%{state: :in_transit} = vessel, delta_ms) do
     remaining = max(0, vessel.duration_ms - vessel.elapsed_ms)
@@ -624,19 +686,29 @@ defmodule Core.Universe.Traffic do
     elapsed = vessel.elapsed_ms + used
 
     if elapsed >= vessel.duration_ms do
-      arrived = %{vessel |
-        state: :docked,
-        location_id: vessel.destination_id,
-        position_km: position!(vessel.destination_id),
-        elapsed_ms: vessel.duration_ms,
-        dwell_remaining_ms: @dock_ms
+      arrived = %{
+        vessel
+        | state: :docked,
+          location_id: vessel.destination_id,
+          position_km: position!(vessel.destination_id),
+          elapsed_ms: vessel.duration_ms,
+          dwell_remaining_ms: @dock_ms
       }
+
       advance_vessel(arrived, delta_ms - used)
     else
       progress = elapsed / vessel.duration_ms
-      %{vessel | elapsed_ms: elapsed,
-        position_km: Sol.interpolate_game_position(
-          position!(vessel.origin_id), position!(vessel.destination_id), progress)}
+
+      %{
+        vessel
+        | elapsed_ms: elapsed,
+          position_km:
+            Sol.interpolate_game_position(
+              position!(vessel.origin_id),
+              position!(vessel.destination_id),
+              progress
+            )
+      }
     end
   end
 
@@ -646,24 +718,30 @@ defmodule Core.Universe.Traffic do
 
     if remaining == 0 do
       origin_id = vessel.location_id
+
       destination_id =
         if origin_id == vessel.home_destination_id,
-          do: vessel.home_origin_id, else: vessel.home_destination_id
+          do: vessel.home_origin_id,
+          else: vessel.home_destination_id
+
       cargo =
         if origin_id == vessel.home_destination_id,
-          do: vessel.return_cargo, else: vessel.outbound_cargo
+          do: vessel.return_cargo,
+          else: vessel.outbound_cargo
 
-      outbound = %{vessel |
-        state: :in_transit,
-        origin_id: origin_id,
-        destination_id: destination_id,
-        cargo: cargo,
-        elapsed_ms: 0,
-        dwell_remaining_ms: 0,
-        voyage_number: vessel.voyage_number + 1,
-        distance_km: Sol.cruise_distance_km(origin_id, destination_id),
-        position_km: position!(origin_id)
+      outbound = %{
+        vessel
+        | state: :in_transit,
+          origin_id: origin_id,
+          destination_id: destination_id,
+          cargo: cargo,
+          elapsed_ms: 0,
+          dwell_remaining_ms: 0,
+          voyage_number: vessel.voyage_number + 1,
+          distance_km: Sol.cruise_distance_km(origin_id, destination_id),
+          position_km: position!(origin_id)
       }
+
       outbound = Map.put(outbound, :duration_ms, duration(outbound))
       advance_vessel(outbound, delta_ms - used)
     else
@@ -673,8 +751,9 @@ defmodule Core.Universe.Traffic do
 
   # Ship class is authoritative world data. Merchants and couriers use the
   # new Scow light trader; no client-supplied class or NPC ID is accepted.
-  defp ship_class(kind) when kind in
-    [:independent_trader, :commercial_freighter, :courier], do: "scow"
+  defp ship_class(kind) when kind in [:independent_trader, :commercial_freighter, :courier],
+    do: "scow"
+
   defp ship_class(_other), do: "dart"
 
   defp duration(vessel) do
@@ -687,7 +766,9 @@ defmodule Core.Universe.Traffic do
   end
 
   defp distance(a, b) do
-    :math.sqrt(:math.pow(a.x - b.x, 2) + :math.pow(a.y - b.y, 2) +
-      :math.pow(a.z - b.z, 2))
+    :math.sqrt(
+      :math.pow(a.x - b.x, 2) + :math.pow(a.y - b.y, 2) +
+        :math.pow(a.z - b.z, 2)
+    )
   end
 end

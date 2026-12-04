@@ -1,7 +1,9 @@
 defmodule Sunracer.Quest.Definition do
   @moduledoc "Structural validation of literal NPC content, not gameplay authorization."
 
-  def validate(%{npc: npc, station: station, name: name, revision: revision, topics: topics} = definition)
+  def validate(
+        %{npc: npc, station: station, name: name, revision: revision, topics: topics} = definition
+      )
       when map_size(definition) == 5 and is_integer(revision) and revision > 0 and is_list(topics) do
     cond do
       not Enum.all?([npc, station, name], &text?/1) -> {:error, :invalid_identity}

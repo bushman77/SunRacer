@@ -13,22 +13,89 @@ defmodule Core.Universe.Sol do
 
   @bodies %{
     "sun" => %{id: "sun", name: "Sun", kind: :star, au: 0.0, radius_km: nil, phase_deg: 0},
-    "mercury" => %{id: "mercury", name: "Mercury", kind: :planet, au: 0.387, radius_km: 2439.7, phase_deg: 20},
-    "venus" => %{id: "venus", name: "Venus", kind: :planet, au: 0.723, radius_km: 6051.8, phase_deg: 69},
-    "earth" => %{id: "earth", name: "Earth", kind: :planet, au: 1.0, radius_km: 6371.0, phase_deg: 138},
-    "mars" => %{id: "mars", name: "Mars", kind: :planet, au: 1.524, radius_km: 3389.5, phase_deg: 218},
-    "jupiter" => %{id: "jupiter", name: "Jupiter", kind: :planet, au: 5.203, radius_km: 69911.0, phase_deg: 282},
-    "saturn" => %{id: "saturn", name: "Saturn", kind: :planet, au: 9.582, radius_km: 58232.0, phase_deg: 340},
-    "uranus" => %{id: "uranus", name: "Uranus", kind: :planet, au: 19.201, radius_km: 25362.0, phase_deg: 17},
-    "neptune" => %{id: "neptune", name: "Neptune", kind: :planet, au: 30.047, radius_km: 24622.0, phase_deg: 120},
-    "pluto" => %{id: "pluto", name: "Pluto", kind: :dwarf_planet, au: 39.482, radius_km: 1188.3, phase_deg: 226}
+    "mercury" => %{
+      id: "mercury",
+      name: "Mercury",
+      kind: :planet,
+      au: 0.387,
+      radius_km: 2439.7,
+      phase_deg: 20
+    },
+    "venus" => %{
+      id: "venus",
+      name: "Venus",
+      kind: :planet,
+      au: 0.723,
+      radius_km: 6051.8,
+      phase_deg: 69
+    },
+    "earth" => %{
+      id: "earth",
+      name: "Earth",
+      kind: :planet,
+      au: 1.0,
+      radius_km: 6371.0,
+      phase_deg: 138
+    },
+    "mars" => %{
+      id: "mars",
+      name: "Mars",
+      kind: :planet,
+      au: 1.524,
+      radius_km: 3389.5,
+      phase_deg: 218
+    },
+    "jupiter" => %{
+      id: "jupiter",
+      name: "Jupiter",
+      kind: :planet,
+      au: 5.203,
+      radius_km: 69911.0,
+      phase_deg: 282
+    },
+    "saturn" => %{
+      id: "saturn",
+      name: "Saturn",
+      kind: :planet,
+      au: 9.582,
+      radius_km: 58232.0,
+      phase_deg: 340
+    },
+    "uranus" => %{
+      id: "uranus",
+      name: "Uranus",
+      kind: :planet,
+      au: 19.201,
+      radius_km: 25362.0,
+      phase_deg: 17
+    },
+    "neptune" => %{
+      id: "neptune",
+      name: "Neptune",
+      kind: :planet,
+      au: 30.047,
+      radius_km: 24622.0,
+      phase_deg: 120
+    },
+    "pluto" => %{
+      id: "pluto",
+      name: "Pluto",
+      kind: :dwarf_planet,
+      au: 39.482,
+      radius_km: 1188.3,
+      phase_deg: 226
+    }
   }
 
   @type point :: %{x: float(), y: float(), z: float()}
   @type body :: %{
-    id: String.t(), name: String.t(), kind: atom(), au: float(),
-    radius_km: float() | nil, phase_deg: non_neg_integer()
-  }
+          id: String.t(),
+          name: String.t(),
+          kind: atom(),
+          au: float(),
+          radius_km: float() | nil,
+          phase_deg: non_neg_integer()
+        }
 
   # Cruise travels 65,000 GAME-km each real second (below light speed). The
   # non-linear map compresses the outer system for practical play durations.
@@ -75,9 +142,11 @@ defmodule Core.Universe.Sol do
   def planet_radius_km(id) do
     case fetch(id) do
       {:ok, %{kind: kind, radius_km: radius}}
-          when kind in [:planet, :dwarf_planet] and is_number(radius) and radius > 0 ->
+      when kind in [:planet, :dwarf_planet] and is_number(radius) and radius > 0 ->
         {:ok, radius * 1.0}
-      _ -> :error
+
+      _ ->
+        :error
     end
   end
 
@@ -91,9 +160,10 @@ defmodule Core.Universe.Sol do
       {:ok, body} ->
         radius = game_radius_km(body.au)
         phase = body.phase_deg * :math.pi() / 180.0
-        {:ok, %{x: radius * :math.cos(phase),
-                y: radius * :math.sin(phase), z: 0.0}}
-      :error -> :error
+        {:ok, %{x: radius * :math.cos(phase), y: radius * :math.sin(phase), z: 0.0}}
+
+      :error ->
+        :error
     end
   end
 
@@ -110,12 +180,14 @@ defmodule Core.Universe.Sol do
          abs(z) <= @maximum_waypoint_altitude_km do
       point = %{x: x * 1.0, y: y * 1.0, z: z * 1.0}
       distance = :math.sqrt(point.x * point.x + point.y * point.y)
+
       clear_of_planets =
         Enum.all?(planets(), fn body ->
           {:ok, center} = game_position_km(body.id)
           dx = point.x - center.x
           dy = point.y - center.y
           dz = point.z - center.z
+
           dx * dx + dy * dy + dz * dz >
             :math.pow(body.radius_km + @planet_waypoint_clearance_km, 2)
         end)
@@ -139,23 +211,30 @@ defmodule Core.Universe.Sol do
 
   defp finite_coordinate?(value) when is_number(value),
     do: value == value and abs(value) < 1.0e300
+
   defp finite_coordinate?(_), do: false
 
   @spec cruise_distance_km(String.t(), String.t()) :: float()
   def cruise_distance_km(from_id, to_id) do
     {:ok, from} = game_position_km(from_id)
     {:ok, to} = game_position_km(to_id)
-    :math.sqrt(:math.pow(to.x - from.x, 2) +
-               :math.pow(to.y - from.y, 2) +
-               :math.pow(to.z - from.z, 2))
+
+    :math.sqrt(
+      :math.pow(to.x - from.x, 2) +
+        :math.pow(to.y - from.y, 2) +
+        :math.pow(to.z - from.z, 2)
+    )
   end
 
   @spec interpolate_game_position(map(), map(), number()) :: map()
   def interpolate_game_position(from, to, fraction) do
     t = min(1.0, max(0.0, fraction))
-    %{x: from.x + (to.x - from.x) * t,
+
+    %{
+      x: from.x + (to.x - from.x) * t,
       y: from.y + (to.y - from.y) * t,
-      z: from.z + (to.z - from.z) * t}
+      z: from.z + (to.z - from.z) * t
+    }
   end
 
   @doc "Shared real-time clock: drive speed times elapsed seconds, not time warp."

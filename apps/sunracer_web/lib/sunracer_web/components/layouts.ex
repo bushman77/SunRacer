@@ -87,7 +87,9 @@ defmodule SunracerWeb.Layouts do
       <div class="hud-auth-layout">
         <aside class="hud-auth-story" aria-label="SpaceNova mission briefing">
           <div class="hud-auth-brand">
-            <a href={~p"/"} class="nova-wordmark nova-auth-wordmark" aria-label="SpaceNova home">SPACE<span>NOVA</span></a>
+            <a href={~p"/"} class="nova-wordmark nova-auth-wordmark" aria-label="SpaceNova home">
+              SPACE<span>NOVA</span>
+            </a>
             <small>FLIGHT OPERATIONS / SOL</small>
           </div>
           <div class="hud-auth-orbit" aria-hidden="true">

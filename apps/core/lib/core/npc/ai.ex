@@ -40,7 +40,8 @@ defmodule Core.NPC.AI do
     if Combat.in_range?(npc, target, npc.attack_range) do
       actions =
         if Combat.cooldown_ready?(tick, npc.next_attack_tick),
-          do: [{:attack, target.id}], else: []
+          do: [{:attack, target.id}],
+          else: []
 
       {%{npc | target_id: target.id}, actions}
     else

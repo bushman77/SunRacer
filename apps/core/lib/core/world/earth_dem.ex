@@ -10,12 +10,14 @@ defmodule Core.World.EarthDem do
   @path Path.expand("../../../priv/terrain/earth_arrival.b64", __DIR__)
   @external_resource @path
   @encoded File.read!(@path) |> String.trim()
-  @samples (if @encoded == "none", do: nil, else: Base.decode64!(@encoded))
+  @samples if @encoded == "none", do: nil, else: Base.decode64!(@encoded)
   if @samples != nil and byte_size(@samples) != @side * @side * 2 do
     raise "Invalid Earth DEM sample count; rerun scripts/import_earth_dem.py"
   end
-  @id (if @samples, do: Base.encode16(:crypto.hash(:sha256, @samples), case: :lower),
-    else: "procedural-v2")
+
+  @id if @samples,
+        do: Base.encode16(:crypto.hash(:sha256, @samples), case: :lower),
+        else: "procedural-v2"
 
   def available?, do: @samples != nil
   def id, do: @id
@@ -23,6 +25,7 @@ defmodule Core.World.EarthDem do
   def sample(x, z), do: interpolate(@samples, x, z)
 
   def interpolate(nil, _, _), do: nil
+
   def interpolate(samples, x, z) do
     gx = max(0.0, min(@side - 1.0, (x + @half) / @step))
     gz = max(0.0, min(@side - 1.0, (z + @half) / @step))
@@ -34,6 +37,7 @@ defmodule Core.World.EarthDem do
     b = value(samples, i + 1, j)
     c = value(samples, i, j + 1)
     d = value(samples, i + 1, j + 1)
+
     if u + v <= 1.0,
       do: a + u * (b - a) + v * (c - a),
       else: d + (1.0 - u) * (c - d) + (1.0 - v) * (b - d)
@@ -42,6 +46,7 @@ defmodule Core.World.EarthDem do
   defp value(samples, i, j) do
     <<n::little-signed-integer-size(16)>> =
       binary_part(samples, (j * @side + i) * 2, 2)
+
     n / 10.0
   end
 end

@@ -29,6 +29,7 @@ defmodule Core.Universe.TradeLanesTest do
       destination_position_km: mars,
       destination_id: nil
     }
+
     away_from_mars = %{
       position_km: approach,
       origin_position_km: mars,
@@ -37,9 +38,10 @@ defmodule Core.Universe.TradeLanesTest do
     }
 
     assert TradeLanes.inbound_pressure(toward_mars) >
-      TradeLanes.inbound_pressure(away_from_mars)
+             TradeLanes.inbound_pressure(away_from_mars)
+
     assert Encounters.encounter_radius_km(toward_mars) >
-      Encounters.encounter_radius_km(away_from_mars)
+             Encounters.encounter_radius_km(away_from_mars)
   end
 
   test "corridors contribute pressure even far from planetary endpoints" do
@@ -56,7 +58,8 @@ defmodule Core.Universe.TradeLanesTest do
 
   test "scheduled ships have real origins, not pilot-selected destinations" do
     assert {:ok, ships} =
-      Traffic.launch_scheduled_trader(Traffic.seed(), "jupiter", "mars", 901)
+             Traffic.launch_scheduled_trader(Traffic.seed(), "jupiter", "mars", 901)
+
     ship = Map.fetch!(ships, "traffic:sol:cruise-901")
 
     assert ship.kind == :independent_trader
@@ -69,13 +72,15 @@ defmodule Core.Universe.TradeLanesTest do
     assert moved[ship.id].position_km != ship.position_km
     assert moved[ship.id].origin_id == "jupiter"
     assert moved[ship.id].destination_id == "mars"
+
     assert {:error, :invalid_route} =
-      Traffic.launch_scheduled_trader(ships, "mars", "mars", 902)
+             Traffic.launch_scheduled_trader(ships, "mars", "mars", 902)
   end
 
   test "an unmarked waypoint may meet a genuine trader on approach" do
     {:ok, ships} =
       Traffic.launch_scheduled_trader(Traffic.seed(), "jupiter", "mars", 902)
+
     traffic = Traffic.advance(ships, 40_000)
     trader = Map.fetch!(traffic, "traffic:sol:cruise-902")
     {:ok, earth} = Sol.game_position_km("earth")
@@ -90,9 +95,12 @@ defmodule Core.Universe.TradeLanesTest do
       travel_distance_km: 2_000_000.0
     }
 
-    assert %{contact_id: "traffic:sol:cruise-902",
-             origin_id: "jupiter", destination_id: "mars",
-             kind: :independent_trader} = Encounters.nearest(traffic, voyage)
+    assert %{
+             contact_id: "traffic:sol:cruise-902",
+             origin_id: "jupiter",
+             destination_id: "mars",
+             kind: :independent_trader
+           } = Encounters.nearest(traffic, voyage)
   end
 
   test "interception gradient expands only around real traffic" do
@@ -101,10 +109,13 @@ defmodule Core.Universe.TradeLanesTest do
     remote = %{earth | z: 10_000_000.0}
 
     assert Encounters.encounter_radius_km(near) >
-      Encounters.encounter_radius_km(remote)
+             Encounters.encounter_radius_km(remote)
+
     assert Encounters.nearest(%{}, %{
-      status: :traveling, position_km: near,
-      distance_travelled_km: 1.0, travel_distance_km: 2.0
-    }) == nil
+             status: :traveling,
+             position_km: near,
+             distance_travelled_km: 1.0,
+             travel_distance_km: 2.0
+           }) == nil
   end
 end

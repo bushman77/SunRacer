@@ -12,19 +12,31 @@ defmodule Core.Universe.Wormholes do
     %{
       id: "sol_alpha",
       mouths: [
-        %{id: "sol_alpha_mouth", system_id: "sol",
-          position_km: %{x: 84_000_000.0, y: 35_000_000.0, z: 0.0}},
-        %{id: "alpha_sol_mouth", system_id: "alpha_centauri",
-          position_km: %{x: -36_000_000.0, y: 18_000_000.0, z: 0.0}}
+        %{
+          id: "sol_alpha_mouth",
+          system_id: "sol",
+          position_km: %{x: 84_000_000.0, y: 35_000_000.0, z: 0.0}
+        },
+        %{
+          id: "alpha_sol_mouth",
+          system_id: "alpha_centauri",
+          position_km: %{x: -36_000_000.0, y: 18_000_000.0, z: 0.0}
+        }
       ]
     },
     %{
       id: "alpha_barnard",
       mouths: [
-        %{id: "alpha_barnard_mouth", system_id: "alpha_centauri",
-          position_km: %{x: 45_000_000.0, y: -25_000_000.0, z: 0.0}},
-        %{id: "barnard_alpha_mouth", system_id: "barnard",
-          position_km: %{x: 25_000_000.0, y: -42_000_000.0, z: 0.0}}
+        %{
+          id: "alpha_barnard_mouth",
+          system_id: "alpha_centauri",
+          position_km: %{x: 45_000_000.0, y: -25_000_000.0, z: 0.0}
+        },
+        %{
+          id: "barnard_alpha_mouth",
+          system_id: "barnard",
+          position_km: %{x: 25_000_000.0, y: -42_000_000.0, z: 0.0}
+        }
       ]
     }
   ]
@@ -45,8 +57,12 @@ defmodule Core.Universe.Wormholes do
     Enum.map(mouths(system_id), fn mouth ->
       {:ok, paired} = paired_mouth(system_id, mouth.id)
       {:ok, destination} = Core.Universe.StarSystems.fetch(paired.system_id)
-      Map.merge(mouth, %{destination_system_id: paired.system_id,
-        name: destination.name <> " Wormhole", transit_available: false})
+
+      Map.merge(mouth, %{
+        destination_system_id: paired.system_id,
+        name: destination.name <> " Wormhole",
+        transit_available: false
+      })
     end)
   end
 

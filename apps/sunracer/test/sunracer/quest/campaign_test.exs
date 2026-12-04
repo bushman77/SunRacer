@@ -26,11 +26,17 @@ defmodule Sunracer.Quest.CampaignTest do
     %{registry: registry, mission: mission} = context
 
     assert {:ok, _} =
-             Registry.topic(registry, mission.offer.station, mission.offer.npc, mission.offer.topic)
+             Registry.topic(
+               registry,
+               mission.offer.station,
+               mission.offer.npc,
+               mission.offer.topic
+             )
 
     assert mission.offer != mission.accept
     assert mission.accept != mission.turn_in
     assert :ok = Campaign.validate(mission, registry)
+
     assert {:error, :duplicate_binding} =
              Campaign.validate(%{mission | accept: mission.offer}, registry)
   end
@@ -39,10 +45,12 @@ defmodule Sunracer.Quest.CampaignTest do
     %{registry: registry, mission: mission} = context
     offer = %{mission.offer | station: "sol:base:mercury"}
     accept = %{mission.accept | station: "sol:base:mercury"}
+
     assert {:error, {:unknown_topic, ^offer}} =
              Campaign.validate(%{mission | offer: offer, accept: accept}, registry)
 
     missing = %{mission.turn_in | topic: "does_not_exist"}
+
     assert {:error, {:unknown_topic, ^missing}} =
              Campaign.validate(%{mission | turn_in: missing}, registry)
   end
@@ -52,7 +60,10 @@ defmodule Sunracer.Quest.CampaignTest do
     [first, second] = mission.objectives
 
     assert {:error, :duplicate_objective} =
-             Campaign.validate(%{mission | objectives: [first, %{second | id: first.id}]}, registry)
+             Campaign.validate(
+               %{mission | objectives: [first, %{second | id: first.id}]},
+               registry
+             )
 
     assert {:error, :duplicate_evidence} =
              Campaign.validate(
@@ -124,7 +135,10 @@ defmodule Sunracer.Quest.CampaignTest do
              Campaign.validate(%{mission | accept: first.contact}, registry)
   end
 
-  test "presentation requires exact nonempty phase prompts and labels", %{mission: mission, registry: registry} do
+  test "presentation requires exact nonempty phase prompts and labels", %{
+    mission: mission,
+    registry: registry
+  } do
     invalid = [
       Map.delete(mission.presentation, :ready),
       Map.put(mission.presentation, :speaker, ""),
@@ -134,7 +148,7 @@ defmodule Sunracer.Quest.CampaignTest do
 
     for content <- invalid do
       assert {:error, :invalid_presentation} =
-        Campaign.validate(%{mission | presentation: content}, registry)
+               Campaign.validate(%{mission | presentation: content}, registry)
     end
   end
 

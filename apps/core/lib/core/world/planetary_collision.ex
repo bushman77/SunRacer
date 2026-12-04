@@ -23,8 +23,9 @@ defmodule Core.World.PlanetaryCollision do
   def resolve(%Entity{status: :destroyed}, %Entity{} = moved, %MapDefinition{}),
     do: {:ok, moved}
 
-  def resolve(%Entity{} = previous, %Entity{} = moved,
-              %MapDefinition{planet: %{center: center, exclusion_radius: radius}})
+  def resolve(%Entity{} = previous, %Entity{} = moved, %MapDefinition{
+        planet: %{center: center, exclusion_radius: radius}
+      })
       when is_number(radius) and radius > 0 do
     case first_contact(previous.position, moved.position, center, radius) do
       :clear ->
@@ -34,21 +35,23 @@ defmodule Core.World.PlanetaryCollision do
         # Planets are environmental hazards. Contact is fatal regardless of
         # remaining hull or shields, and can never generate NPC kill credit.
         {:crashed,
-         %{moved |
-           position: contact,
-           hull: 0,
-           shields: 0,
-           status: :destroyed,
-           destination: nil,
-           route_waypoints: [],
-           navigation_mode: :manual,
-           throttle: 0.0,
-           cruise_speed: 0.0,
-           velocity: @zero_vector,
-           rotation_input: %{yaw: 0.0, pitch: 0.0, roll: 0.0},
-           angular_velocity: @zero_rotation,
-           target_id: nil,
-           engaged_target_id: nil}}
+         %{
+           moved
+           | position: contact,
+             hull: 0,
+             shields: 0,
+             status: :destroyed,
+             destination: nil,
+             route_waypoints: [],
+             navigation_mode: :manual,
+             throttle: 0.0,
+             cruise_speed: 0.0,
+             velocity: @zero_vector,
+             rotation_input: %{yaw: 0.0, pitch: 0.0, roll: 0.0},
+             angular_velocity: @zero_rotation,
+             target_id: nil,
+             engaged_target_id: nil
+         }}
     end
   end
 
@@ -59,8 +62,7 @@ defmodule Core.World.PlanetaryCollision do
   """
   @spec first_contact(Position.t(), Position.t(), map(), number()) ::
           :clear | {:hit, Position.t()}
-  def first_contact(%Position{} = from, %Position{} = to,
-                    %{x: cx, y: cy, z: cz}, radius)
+  def first_contact(%Position{} = from, %Position{} = to, %{x: cx, y: cy, z: cz}, radius)
       when is_number(radius) and radius > 0 do
     fx = from.x - cx
     fy = from.y - cy
@@ -87,11 +89,12 @@ defmodule Core.World.PlanetaryCollision do
           t = (-b - :math.sqrt(discriminant)) / (2.0 * a)
 
           if t >= 0.0 and t <= 1.0 do
-            {:hit, %Position{
-              x: from.x + dx * t,
-              y: from.y + dy * t,
-              z: from.z + dz * t
-            }}
+            {:hit,
+             %Position{
+               x: from.x + dx * t,
+               y: from.y + dy * t,
+               z: from.z + dz * t
+             }}
           else
             :clear
           end

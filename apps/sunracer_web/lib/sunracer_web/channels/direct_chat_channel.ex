@@ -8,8 +8,12 @@ defmodule SunracerWeb.DirectChatChannel do
   defp inbox(id), do: "pilot_comms:#{id}"
 
   @impl true
-  def join("chat:direct", _payload,
-           %{assigns: %{socket_role: :pilot, current_player_id: id, current_pilot_name: name}} = socket)
+  def join(
+        "chat:direct",
+        _payload,
+        %{assigns: %{socket_role: :pilot, current_player_id: id, current_pilot_name: name}} =
+          socket
+      )
       when is_integer(id) and is_binary(name) do
     :ok = Phoenix.PubSub.subscribe(Sunracer.PubSub, inbox(id))
     {:ok, %{ignored_ids: Accounts.chat_ignored_ids(id)}, socket}
@@ -28,10 +32,17 @@ defmodule SunracerWeb.DirectChatChannel do
          %{id: other_id, pilot_name: other_name} <- Accounts.get_chat_pilot(name),
          true <- other_id != id || {:error, "recipient_unavailable"},
          false <- blocked?(id, other_id) do
-      message = ChatMessage.build(socket, text)
+      message =
+        ChatMessage.build(socket, text)
         |> Map.merge(%{recipient_id: other_id, recipient_name: other_name})
 
-      :ok = Phoenix.PubSub.broadcast(Sunracer.PubSub, inbox(other_id), {:direct_tell, other_id, message})
+      :ok =
+        Phoenix.PubSub.broadcast(
+          Sunracer.PubSub,
+          inbox(other_id),
+          {:direct_tell, other_id, message}
+        )
+
       :ok = Phoenix.PubSub.broadcast(Sunracer.PubSub, inbox(id), {:direct_tell, id, message})
       # Accepted for live delivery, not a recipient read/delivery receipt.
       {:reply, :ok, socket}
@@ -66,6 +77,7 @@ defmodule SunracerWeb.DirectChatChannel do
     unless id != message.pilot_id and message.pilot_id in Accounts.chat_ignored_ids(id) do
       push(socket, "direct_tell", message)
     end
+
     {:noreply, socket}
   end
 

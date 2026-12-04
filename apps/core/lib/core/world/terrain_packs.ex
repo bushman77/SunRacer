@@ -87,8 +87,7 @@ defmodule Core.World.TerrainPacks do
   end
 
   defp entry_key(
-         %{"level" => level, "face" => face, "file" => file, "bytes" => bytes,
-           "sha256" => hash},
+         %{"level" => level, "face" => face, "file" => file, "bytes" => bytes, "sha256" => hash},
          max_level
        )
        when is_integer(level) and level >= 0 and level <= max_level and
@@ -97,8 +96,8 @@ defmodule Core.World.TerrainPacks do
 
     if file == name and bytes == pack_bytes(level) and
          Regex.match?(~r/\A[0-9a-f]{64}\z/, hash),
-      do: {:ok, {level, face}},
-      else: :error
+       do: {:ok, {level, face}},
+       else: :error
   end
 
   defp entry_key(_, _), do: :error

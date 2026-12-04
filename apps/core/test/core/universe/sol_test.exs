@@ -49,13 +49,17 @@ defmodule Core.Universe.SolTest do
 
   test "free waypoints validate game-km geometry and planetary clearance" do
     {:ok, earth} = Sol.game_position_km("earth")
+
     assert {:ok, %{z: 0.0}} =
-      Sol.waypoint(%{"x" => earth.x + 1_000_000.0, "y" => earth.y, "z" => 0})
+             Sol.waypoint(%{"x" => earth.x + 1_000_000.0, "y" => earth.y, "z" => 0})
+
     assert {:error, :invalid_solar_waypoint} =
-      Sol.waypoint(%{x: earth.x, y: earth.y, z: 0})
+             Sol.waypoint(%{x: earth.x, y: earth.y, z: 0})
+
     assert {:error, :invalid_solar_waypoint} = Sol.waypoint(%{x: 0, y: 0, z: 0})
+
     assert {:error, :invalid_solar_waypoint} =
-      Sol.waypoint(%{x: 100.0, y: 0.0, z: 1.0e200})
+             Sol.waypoint(%{x: 100.0, y: 0.0, z: 1.0e200})
   end
 
   test "gameplay SOL positions are finite and distinct from physical AU" do
@@ -67,8 +71,9 @@ defmodule Core.Universe.SolTest do
     middle = Sol.interpolate_game_position(earth, mars, 0.5)
     assert_in_delta middle.x, (earth.x + mars.x) / 2, 0.0001
     assert_in_delta middle.y, (earth.y + mars.y) / 2, 0.0001
+
     assert_in_delta Sol.cruise_distance_km("earth", "mars"),
-      Sol.cruise_speed_km_s() * Sol.travel_duration_ms("earth", "mars") / 1000,
-      Sol.cruise_speed_km_s()
+                    Sol.cruise_speed_km_s() * Sol.travel_duration_ms("earth", "mars") / 1000,
+                    Sol.cruise_speed_km_s()
   end
 end

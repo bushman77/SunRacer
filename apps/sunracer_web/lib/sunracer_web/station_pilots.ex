@@ -37,10 +37,22 @@ defmodule SunracerWeb.StationPilots do
       ids = Enum.map(rows, & &1.player_id)
       names = Map.take(names, ids)
       missing = Enum.reject(ids, &Map.has_key?(names, &1))
-      names = if missing == [], do: names,
-        else: Map.merge(names, Map.new(Accounts.get_player_accounts(missing), &{&1.id, &1.pilot_name}))
-      avatars = for row <- rows, name = Map.get(names, row.player_id), is_binary(name),
-        do: Map.put(row, :pilot_name, name)
+
+      names =
+        if missing == [],
+          do: names,
+          else:
+            Map.merge(
+              names,
+              Map.new(Accounts.get_player_accounts(missing), &{&1.id, &1.pilot_name})
+            )
+
+      avatars =
+        for row <- rows,
+            name = Map.get(names, row.player_id),
+            is_binary(name),
+            do: Map.put(row, :pilot_name, name)
+
       {:ok, avatars, names}
     else
       _ -> {:error, "not_docked"}

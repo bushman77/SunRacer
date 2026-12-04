@@ -34,9 +34,15 @@ defmodule Core.WorldTest do
     )
 
     {:ok, stats} = Stats.calculate(1, %{lasers: [], generators: []})
-    %{stats: stats,
-      world_options: [registry: @registry, sessions: @sessions,
-        solar_navigation_server: @solar_navigation_server]}
+
+    %{
+      stats: stats,
+      world_options: [
+        registry: @registry,
+        sessions: @sessions,
+        solar_navigation_server: @solar_navigation_server
+      ]
+    }
   end
 
   @tag no_initial_encounter: true
@@ -48,6 +54,7 @@ defmodule Core.WorldTest do
 
     template = Core.NPC.Catalog.fetch!("scow")
     base = %Core.World.Position{x: 1_000.0, y: 700.0, z: 1.3 / 0.06}
+
     positions = [
       %{base | x: 1_000.0 - 1.75 / 0.06},
       %{base | x: 1_000.0 + 1.75 / 0.06}
@@ -56,10 +63,12 @@ defmodule Core.WorldTest do
     [mine, theirs] =
       Enum.zip([4_501, 4_502], positions)
       |> Enum.map(fn {pilot, pos} ->
-        definition = %{template |
-          id: "solar-scow-#{pilot}",
-          spawn: %{template.spawn | map_id: "1-1", positions: [pos]}
+        definition = %{
+          template
+          | id: "solar-scow-#{pilot}",
+            spawn: %{template.spawn | map_id: "1-1", positions: [pos]}
         }
+
         Core.NPC.Entity.spawn(definition, 0, 100)
       end)
 
@@ -67,41 +76,69 @@ defmodule Core.WorldTest do
     theirs = %{theirs | damage: 13}
 
     :sys.replace_state(map_pid, fn state ->
-      %{state |
-        npcs: %{mine.id => mine, theirs.id => theirs},
-        npc_definitions: state.npc_definitions
-          |> Map.put(mine.npc_type_id, %{template | id: mine.npc_type_id})
-          |> Map.put(theirs.npc_type_id, %{template | id: theirs.npc_type_id}),
-        solar_tactical: %{
-          4_501 => %{npc_id: mine.id, encounter_id: "flyby:alpha",
-            contact_id: "traffic:sol:alpha", voyage_number: 1,
-            provoked?: true, prepared: nil, escape_pending: nil},
-          4_502 => %{npc_id: theirs.id, encounter_id: "flyby:beta",
-            contact_id: "traffic:sol:beta", voyage_number: 1,
-            provoked?: true, prepared: nil, escape_pending: nil}
-        }
+      %{
+        state
+        | npcs: %{mine.id => mine, theirs.id => theirs},
+          npc_definitions:
+            state.npc_definitions
+            |> Map.put(mine.npc_type_id, %{template | id: mine.npc_type_id})
+            |> Map.put(theirs.npc_type_id, %{template | id: theirs.npc_type_id}),
+          solar_tactical: %{
+            4_501 => %{
+              npc_id: mine.id,
+              encounter_id: "flyby:alpha",
+              contact_id: "traffic:sol:alpha",
+              voyage_number: 1,
+              provoked?: true,
+              prepared: nil,
+              escape_pending: nil
+            },
+            4_502 => %{
+              npc_id: theirs.id,
+              encounter_id: "flyby:beta",
+              contact_id: "traffic:sol:beta",
+              voyage_number: 1,
+              provoked?: true,
+              prepared: nil,
+              escape_pending: nil
+            }
+          }
       }
     end)
 
-    assert {:ok, %{contact_id: "traffic:sol:alpha",
-                   encounter_id: "flyby:alpha", voyage_number: 1}} =
-      Core.World.MapServer.tactical_target_identity(
-        @registry, "1-1", first.id, 4_501, mine.id)
-    assert {:error, :target_outside_encounter} =
-      Core.World.MapServer.tactical_target_identity(
-        @registry, "1-1", first.id, 4_501, theirs.id)
+    assert {:ok,
+            %{contact_id: "traffic:sol:alpha", encounter_id: "flyby:alpha", voyage_number: 1}} =
+             Core.World.MapServer.tactical_target_identity(
+               @registry,
+               "1-1",
+               first.id,
+               4_501,
+               mine.id
+             )
 
     assert {:error, :target_outside_encounter} =
-      World.select_target(first.id, theirs.id, options)
+             Core.World.MapServer.tactical_target_identity(
+               @registry,
+               "1-1",
+               first.id,
+               4_501,
+               theirs.id
+             )
+
     assert {:error, :target_outside_encounter} =
-      World.select_target(second.id, mine.id, options)
+             World.select_target(first.id, theirs.id, options)
+
+    assert {:error, :target_outside_encounter} =
+             World.select_target(second.id, mine.id, options)
 
     assert {:ok, %{selection: %{target_id: owned}}} =
-      World.select_target(first.id, mine.id, options)
+             World.select_target(first.id, mine.id, options)
+
     assert owned == mine.id
 
     assert {:ok, %{hits: [%{target_id: hit_id}], hit: true}} =
-      World.fire_ready_weapon(first.id, options)
+             World.fire_ready_weapon(first.id, options)
+
     assert hit_id == mine.id
 
     assert {:ok, snapshot} = World.snapshot("1-1", options)
@@ -132,31 +169,44 @@ defmodule Core.WorldTest do
 
   @tag no_initial_encounter: true
   test "manual free-flight is isolated to its private map and resumes the same voyage", context do
-    options = Keyword.merge(context.world_options,
-      event_sink: fn _map, _event, _payload -> :ok end, auto_tick: false,
-      tick_ms: 100)
+    options =
+      Keyword.merge(context.world_options,
+        event_sink: fn _map, _event, _payload -> :ok end,
+        auto_tick: false,
+        tick_ms: 100
+      )
 
     assert {:ok, original} = World.connect(341, context.stats, options)
     assert {:ok, started} = World.solar_set_course(original.id, "mars", options)
+
     assert {:error, :interplanetary_cruise_active} =
-      World.flight_controls(original.id, %{"throttle" => 0.5}, options)
+             World.flight_controls(original.id, %{"throttle" => 0.5}, options)
 
     assert {:ok, paused} = World.solar_enter_free_flight(original.id, options)
     assert paused.free_flight
     assert paused.position_km == started.position_km
+
     assert {:error, :wrong_flight_region} =
-      World.flight_controls(original.id, %{"throttle" => 0.5}, options)
+             World.flight_controls(original.id, %{"throttle" => 0.5}, options)
 
     assert :ok = World.disconnect(original.id, options)
     assert {:ok, entry} = FreeFlightRegion.entry(341, paused)
-    assert {:ok, free} = World.connect(341, context.stats,
-      Keyword.merge(options, map_id: entry.map_id, entry: entry))
+
+    assert {:ok, free} =
+             World.connect(
+               341,
+               context.stats,
+               Keyword.merge(options, map_id: entry.map_id, entry: entry)
+             )
+
     assert {:ok, _} = World.flight_controls(free.id, %{"throttle" => 0.5}, options)
     assert {:ok, continued} = World.solar_resume_cruise(free.id, options)
     assert continued.position_km == paused.position_km
     assert continued.voyage_number == started.voyage_number
+
     assert {:error, :interplanetary_cruise_active} =
-      World.flight_controls(free.id, %{"throttle" => 0.5}, options)
+             World.flight_controls(free.id, %{"throttle" => 0.5}, options)
+
     assert :ok = World.disconnect(free.id, options)
     refute Core.World.MapServer.available?(@registry, entry.map_id)
     assert {:ok, snapshot} = SolarNavigation.snapshot(@solar_navigation_server, 341)
@@ -214,10 +264,13 @@ defmodule Core.WorldTest do
     assert {:ok, _npc} = World.start_encounter("dart", context.world_options)
     stats = %{context.stats | damage: 1_200}
     assert {:ok, session} = World.connect(:peaceful_hunter, stats, context.world_options)
+
     assert {:ok, _selection} =
-      World.select_target(session.id, "npc:1-1:dart:1", context.world_options)
+             World.select_target(session.id, "npc:1-1:dart:1", context.world_options)
+
     assert {:ok, %{destroyed: true, respawn_tick: nil}} =
-      World.attack(session.id, context.world_options)
+             World.attack(session.id, context.world_options)
+
     for _ <- 1..40, do: assert({:ok, _} = World.tick("1-1", context.world_options))
     assert {:ok, snapshot} = World.snapshot("1-1", context.world_options)
     refute Enum.any?(snapshot.entities, &(&1.kind == :npc))
@@ -227,66 +280,92 @@ defmodule Core.WorldTest do
   test "SOL routes are session authorized, Earth-based and independent of combat XY", context do
     assert {:ok, session} = World.connect(981, context.stats, context.world_options)
     opts = context.world_options
+
     assert {:ok, %{location_id: "earth", status: :idle}} =
-      World.solar_snapshot(session.id, opts)
+             World.solar_snapshot(session.id, opts)
+
     assert {:error, :session_not_found} = World.solar_set_course(-1, "mars", opts)
+
     assert {:error, :invalid_solar_destination} =
-      World.solar_set_course(session.id, "sun", opts)
-    assert {:ok, %{destination_id: "mars", status: :traveling,
-                    propulsion_mode: :interplanetary_cruise}} =
-      World.solar_set_course(session.id, "mars", opts)
+             World.solar_set_course(session.id, "sun", opts)
+
+    assert {:ok,
+            %{destination_id: "mars", status: :traveling, propulsion_mode: :interplanetary_cruise}} =
+             World.solar_set_course(session.id, "mars", opts)
+
     assert {:error, :interplanetary_cruise_active} =
-      World.move(session.id, %{x: 1_200, y: 1_200}, opts)
+             World.move(session.id, %{x: 1_200, y: 1_200}, opts)
+
     assert {:error, :interplanetary_cruise_active} =
-      World.plot_course(session.id, [%{x: 1_250, y: 1_250}], opts)
+             World.plot_course(session.id, [%{x: 1_250, y: 1_250}], opts)
+
     assert {:error, :interplanetary_cruise_active} =
-      World.flight_controls(session.id, %{}, opts)
+             World.flight_controls(session.id, %{}, opts)
+
     assert {:error, :interplanetary_cruise_active} =
-      World.fire_ready_weapon(session.id, opts)
+             World.fire_ready_weapon(session.id, opts)
+
     assert {:error, :interplanetary_cruise_active} =
-      World.attack(session.id, opts)
+             World.attack(session.id, opts)
+
     assert {:error, :already_traveling} =
-      World.solar_set_course(session.id, "pluto", opts)
+             World.solar_set_course(session.id, "pluto", opts)
+
     assert :ok = SolarNavigation.tick(@solar_navigation_server)
     assert {:ok, %{progress: progress}} = World.solar_snapshot(session.id, opts)
     assert progress > 0
     assert {:ok, sector} = World.snapshot("1-1", opts)
+
     assert Enum.find(sector.entities, &(&1.id == 981)).position ==
-      %{x: 1_000.0, y: 1_000.0}
+             %{x: 1_000.0, y: 1_000.0}
+
     refute Enum.any?(sector.entities, &(&1.kind == :npc))
-    assert {:ok, %{status: :idle, location_id: nil,
-                    propulsion_mode: :conventional}} =
-      World.solar_cancel_course(session.id, opts)
+
+    assert {:ok, %{status: :idle, location_id: nil, propulsion_mode: :conventional}} =
+             World.solar_cancel_course(session.id, opts)
+
     # The old Earth tactical map is no longer a valid way to move a pilot
     # whose authoritative SOL location is now in deep space.
     assert {:error, :wrong_flight_region} =
-      World.move(session.id, %{x: 1_200, y: 1_200}, opts)
+             World.move(session.id, %{x: 1_200, y: 1_200}, opts)
   end
 
   @tag no_initial_encounter: true
   test "SOL traffic hails require the active pilot's authenticated session", context do
     assert {:ok, session} = World.connect(1_043, context.stats, context.world_options)
+
     assert {:error, :session_not_found} =
-      World.solar_hail(-1, "traffic:sol:meridian-01", context.world_options)
+             World.solar_hail(-1, "traffic:sol:meridian-01", context.world_options)
 
     assert {:ok, navigation} = World.solar_snapshot(session.id, context.world_options)
     assert [%{id: "traffic:sol:meridian-01"}] = navigation.contacts
+
     assert {:ok, response} =
-      World.solar_hail(session.id, "traffic:sol:meridian-01", context.world_options)
+             World.solar_hail(session.id, "traffic:sol:meridian-01", context.world_options)
+
     assert response.disposition == :neutral
     assert response.cargo == %{"industrial_machinery" => 120}
 
     assert {:error, :unknown_contact} =
-      World.solar_hail(session.id, "fake:freighter", context.world_options)
+             World.solar_hail(session.id, "fake:freighter", context.world_options)
+
     assert :ok = World.disconnect(session.id, context.world_options)
+
     assert {:error, :session_not_found} =
-      World.solar_hail(session.id, "traffic:sol:meridian-01", context.world_options)
+             World.solar_hail(session.id, "traffic:sol:meridian-01", context.world_options)
   end
 
   test "server-owned course advances ordered waypoints and finishes", context do
     assert {:ok, session} = World.connect(:route_pilot, context.stats, context.world_options)
     opts = context.world_options
-    assert {:ok, course} = World.plot_course(session.id, [%{x: 1_032.0, y: 1_000.0}, %{x: 1_064.0, y: 1_000.0}], opts)
+
+    assert {:ok, course} =
+             World.plot_course(
+               session.id,
+               [%{x: 1_032.0, y: 1_000.0}, %{x: 1_064.0, y: 1_000.0}],
+               opts
+             )
+
     assert course.navigation_mode == :autopilot
     assert course.destination == %{x: 1_032.0, y: 1_000.0}
     assert course.route_waypoints == [%{x: 1_064.0, y: 1_000.0}]
@@ -307,6 +386,7 @@ defmodule Core.WorldTest do
 
   test "NPC patrol destinations remain independent of player-only course fields", context do
     assert {:ok, session} = World.connect(:npc_path_guard, context.stats, context.world_options)
+
     assert {:ok, _course} =
              World.plot_course(session.id, [%{x: 1_096, y: 1_000}], context.world_options)
 
@@ -346,8 +426,10 @@ defmodule Core.WorldTest do
     assert {:ok, session} = World.connect(:route_validity, context.stats, context.world_options)
     opts = context.world_options
     assert {:ok, before} = World.plot_course(session.id, [%{x: 1_128, y: 1_000}], opts)
+
     assert {:error, :outside_map} =
              World.plot_course(session.id, [%{x: 1_200, y: 1_000}, %{x: -1, y: 10}], opts)
+
     assert {:error, :invalid_course} = World.plot_course(session.id, [], opts)
     assert {:ok, snapshot} = World.snapshot("1-1", opts)
     current = Enum.find(snapshot.entities, &(&1.id == :route_validity))
@@ -383,13 +465,22 @@ defmodule Core.WorldTest do
     opts = context.world_options
 
     assert {:ok, _} = World.plot_course(session.id, [%{x: 1_160, y: 1_000}], opts)
+
     assert {:error, :session_not_found} =
              World.flight_controls(-1, %{throttle: 1.0}, opts)
 
     assert {:ok, command} =
-             World.flight_controls(session.id,
-               %{"throttle" => 0.7, "yaw" => 0.0, "pitch" => 0.0,
-                 "roll" => 0.0, "mode" => "cruise"}, opts)
+             World.flight_controls(
+               session.id,
+               %{
+                 "throttle" => 0.7,
+                 "yaw" => 0.0,
+                 "pitch" => 0.0,
+                 "roll" => 0.0,
+                 "mode" => "cruise"
+               },
+               opts
+             )
 
     assert command.destination == nil
     assert command.route_waypoints == []
@@ -404,6 +495,7 @@ defmodule Core.WorldTest do
 
     assert {:error, :invalid_flight_controls} =
              World.flight_controls(session.id, %{throttle: 999}, opts)
+
     assert {:ok, current} = World.snapshot("1-1", opts)
     assert Enum.find(current.entities, &(&1.id == :flight_pilot)).throttle == 0.7
 
@@ -532,19 +624,34 @@ defmodule Core.WorldTest do
     # Place the NPC 1,000 units down the ship's +Y axis: beyond the old
     # 540-unit cap, inside the new 1,080-unit range and beyond Dart range.
     [{pid, _}] = Registry.lookup(@registry, {:world_map, "1-1"})
+
     :sys.replace_state(pid, fn state ->
       npc = Map.fetch!(state.npcs, npc_id)
       # On the pilot's sight line: the cockpit eye sits 2.75 scene units
       # (45.8 world units) above ship centre, and the wing lasers converge
       # on what lies under the sight (LineOfFire.trace_pair/4).
-      at_distance = %{npc | position: %Core.World.Position{x: 1_000.0, y: 2_000.0,
-                                                            z: 2.75 / 0.06}}
+      at_distance = %{
+        npc
+        | position: %Core.World.Position{x: 1_000.0, y: 2_000.0, z: 2.75 / 0.06}
+      }
+
       pilot = Map.fetch!(state.entities, :long_range_pilot)
-      pilot = %{pilot | orientation: Orientation.from_angles(%{
-        yaw: :math.pi(), pitch: 0.0, roll: 0.0
-      })}
-      %{state | npcs: Map.put(state.npcs, npc_id, at_distance),
-                entities: Map.put(state.entities, :long_range_pilot, pilot)}
+
+      pilot = %{
+        pilot
+        | orientation:
+            Orientation.from_angles(%{
+              yaw: :math.pi(),
+              pitch: 0.0,
+              roll: 0.0
+            })
+      }
+
+      %{
+        state
+        | npcs: Map.put(state.npcs, npc_id, at_distance),
+          entities: Map.put(state.entities, :long_range_pilot, pilot)
+      }
     end)
 
     assert {:ok, result} = World.fire_ready_weapon(session.id, opts)
@@ -566,26 +673,37 @@ defmodule Core.WorldTest do
   test "server honors the pilot's validated firing orientation, never claimed damage", context do
     opts = context.world_options
     assert {:ok, pilot} = World.connect(:aim_verified_pilot, context.stats, opts)
-    local_aim = Orientation.from_angles(%{
-      yaw: 12.0 * :math.pi() / 180.0, pitch: 0.0, roll: 0.0
-    })
+
+    local_aim =
+      Orientation.from_angles(%{
+        yaw: 12.0 * :math.pi() / 180.0,
+        pitch: 0.0,
+        roll: 0.0
+      })
+
     aim_json = Map.new(local_aim, fn {key, value} -> {to_string(key), value} end)
-    invalid = %{"aim_orientation" => Map.new(
-      Orientation.from_angles(%{yaw: :math.pi(), pitch: 0.0, roll: 0.0}),
-      fn {key, value} -> {to_string(key), value} end),
-      "client_tick" => 0, "shot_sequence" => 1}
+
+    invalid = %{
+      "aim_orientation" =>
+        Map.new(
+          Orientation.from_angles(%{yaw: :math.pi(), pitch: 0.0, roll: 0.0}),
+          fn {key, value} -> {to_string(key), value} end
+        ),
+      "client_tick" => 0,
+      "shot_sequence" => 1
+    }
 
     assert {:error, :invalid_shot_aim} =
-      World.fire_ready_weapon(pilot.id, invalid, opts)
+             World.fire_ready_weapon(pilot.id, invalid, opts)
 
-    request = %{"aim_orientation" => aim_json,
-      "client_tick" => 0, "shot_sequence" => 1}
+    request = %{"aim_orientation" => aim_json, "client_tick" => 0, "shot_sequence" => 1}
     assert {:ok, first} = World.fire_ready_weapon(pilot.id, request, opts)
     assert first.hit == false
     assert first.hits == []
+
     assert Enum.all?(first.beams, fn ray ->
-      ray.to.x > ray.from.x and ray.to.y < ray.from.y
-    end)
+             ray.to.x > ray.from.x and ray.to.y < ray.from.y
+           end)
 
     assert {:ok, state} = World.snapshot("1-1", opts)
     ship = Enum.find(state.entities, &(&1.id == :aim_verified_pilot))
@@ -593,18 +711,28 @@ defmodule Core.WorldTest do
     assert ship.next_attack_tick > 0
 
     for _ <- 1..ship.next_attack_tick, do: assert({:ok, _} = World.tick("1-1", opts))
-    assert {:error, :invalid_shot_sequence} =
-      World.fire_ready_weapon(pilot.id,
-        %{request | "client_tick" => ship.next_attack_tick}, opts)
 
-    assert {:ok, second} = World.fire_ready_weapon(pilot.id,
-      %{request | "client_tick" => ship.next_attack_tick, "shot_sequence" => 2}, opts)
+    assert {:error, :invalid_shot_sequence} =
+             World.fire_ready_weapon(
+               pilot.id,
+               %{request | "client_tick" => ship.next_attack_tick},
+               opts
+             )
+
+    assert {:ok, second} =
+             World.fire_ready_weapon(
+               pilot.id,
+               %{request | "client_tick" => ship.next_attack_tick, "shot_sequence" => 2},
+               opts
+             )
+
     assert second.hit == false
   end
 
   test "manual Space laser works without target lock and consumes cooldown on a miss", context do
     assert {:error, :session_not_found} =
              World.fire_ready_weapon(-1, context.world_options)
+
     assert {:ok, session} = World.connect(:manual_gunner, context.stats, context.world_options)
 
     assert {:ok, shot} = World.fire_ready_weapon(session.id, context.world_options)
@@ -615,6 +743,7 @@ defmodule Core.WorldTest do
     assert shot.next_attack_tick > shot.tick
 
     assert_receive {"1-1", :laser_fired, %{attacker_id: :manual_gunner}}
+
     assert {:error, :weapon_cooldown} =
              World.fire_ready_weapon(session.id, context.world_options)
 
@@ -655,21 +784,27 @@ defmodule Core.WorldTest do
     # keyboard hold/release timing dependency. Public gameplay never accepts
     # client-supplied quaternions or client-selected hit IDs.
     [{map_pid, _}] = Registry.lookup(@registry, {:world_map, "1-1"})
+
     :sys.replace_state(map_pid, fn state ->
       entity = Map.fetch!(state.entities, :wing_test_pilot)
       npc_position = Map.fetch!(state.npcs, target.id).position
       # Put the central sight (the pilot's eye, above ship centre) on the
       # target: refine the centre-to-target aim from the eye twice.
       orientation =
-        Enum.reduce(1..2, Orientation.from_angles(%{yaw: yaw, pitch: pitch, roll: 0.0}),
-          fn _, current ->
-            eye = Core.Combat.LineOfFire.eye_position(entity.position, current)
-            ex = npc_position.x - eye.x
-            ey = npc_position.y - eye.y
-            ez = npc_position.z - eye.z
-            Orientation.from_angles(%{yaw: :math.atan2(ex, -ey),
-              pitch: :math.atan2(ez, :math.sqrt(ex * ex + ey * ey)), roll: 0.0})
-          end)
+        Enum.reduce(1..2, Orientation.from_angles(%{yaw: yaw, pitch: pitch, roll: 0.0}), fn _,
+                                                                                            current ->
+          eye = Core.Combat.LineOfFire.eye_position(entity.position, current)
+          ex = npc_position.x - eye.x
+          ey = npc_position.y - eye.y
+          ez = npc_position.z - eye.z
+
+          Orientation.from_angles(%{
+            yaw: :math.atan2(ex, -ey),
+            pitch: :math.atan2(ez, :math.sqrt(ex * ex + ey * ey)),
+            roll: 0.0
+          })
+        end)
+
       entity = %{entity | orientation: orientation}
       %{state | entities: Map.put(state.entities, :wing_test_pilot, entity)}
     end)
@@ -682,8 +817,9 @@ defmodule Core.WorldTest do
     assert burst.target_id == target.id
     assert burst.damage == context.stats.damage
     assert burst.next_attack_tick > burst.tick
+
     assert {:error, :weapon_cooldown} =
-      World.fire_ready_weapon(session.id, context.world_options)
+             World.fire_ready_weapon(session.id, context.world_options)
 
     assert {:ok, after_fire} = World.snapshot("1-1", context.world_options)
     updated = Enum.find(after_fire.entities, &(&1.id == target.id))
@@ -742,6 +878,7 @@ defmodule Core.WorldTest do
     # There is only one Dart. Move it beyond the 3,600-unit player weapon
     # range to test disengaged damage without introducing a second NPC.
     [{pid, _}] = Registry.lookup(@registry, {:world_map, "1-1"})
+
     :sys.replace_state(pid, fn state ->
       npc = Map.fetch!(state.npcs, npc_id)
       moved = %{npc | position: %Core.World.Position{x: 5_200.0, y: 1_000.0}}
@@ -750,6 +887,7 @@ defmodule Core.WorldTest do
 
     assert {:ok, _selection} =
              World.select_target(session.id, npc_id, context.world_options)
+
     assert {:ok, %{changed: true}} =
              World.engage_combat(session.id, context.world_options)
 
@@ -770,8 +908,7 @@ defmodule Core.WorldTest do
     # Returning the same Dart to range resumes laser damage on next tick.
     :sys.replace_state(pid, fn state ->
       npc = Map.fetch!(state.npcs, npc_id)
-      moved = %{npc | position: %Core.World.Position{x: 1_280.0, y: 1_000.0},
-                     destination: nil}
+      moved = %{npc | position: %Core.World.Position{x: 1_280.0, y: 1_000.0}, destination: nil}
       %{state | npcs: Map.put(state.npcs, npc_id, moved)}
     end)
 
@@ -877,12 +1014,14 @@ defmodule Core.WorldTest do
     assert destroyed_player.target_id == nil
     assert destroyed_player.engaged_target_id == nil
     refute Enum.any?(destroyed_tick.entities, &(&1.id == npc_id))
+
     assert {:error, :target_not_found} =
              World.select_target(session.id, npc_id, context.world_options)
 
     for tick <- 2..31 do
       assert {:ok, %{tick: ^tick}} = World.tick("1-1", context.world_options)
     end
+
     assert {:ok, snapshot} = World.snapshot("1-1", context.world_options)
     assert Enum.count(snapshot.entities, &(&1.kind == :npc)) == 1
 
@@ -1093,10 +1232,13 @@ defmodule Core.WorldTest do
     for _ <- 1..85, do: assert(:ok = SolarNavigation.tick(@solar_navigation_server))
 
     assert {:ok, held} = World.solar_snapshot(session.id, opts)
+
     assert %{id: encounter_id, classification: :neutral_flyby} =
-      held.pending_encounter
+             held.pending_encounter
+
     assert {:ok, %{navigation: combat, enemy: enemy}} =
-      World.solar_enter_tactical(session.id, encounter_id, opts)
+             World.solar_enter_tactical(session.id, encounter_id, opts)
+
     assert combat.tactical_encounter.classification == :neutral_flyby
     assert combat.cruise_paused
     assert enemy.display_name == held.pending_encounter.call_sign
@@ -1104,8 +1246,10 @@ defmodule Core.WorldTest do
     assert enemy.ship_class == "scow"
     assert enemy.state == :cruise
     assert enemy.destination_3d != nil
+
     assert %{origin_id: "earth", destination_id: "venus"} =
-      combat.tactical_encounter.course |> Map.take([:origin_id, :destination_id])
+             combat.tactical_encounter.course |> Map.take([:origin_id, :destination_id])
+
     # The current courier on Earth -> Venus has its own independent
     # outbound course. The tactical Scow must use that, not our own route.
     assert %{origin_id: "earth", destination_id: "venus"} = enemy.course
@@ -1132,8 +1276,10 @@ defmodule Core.WorldTest do
     refute_receive {"1-1", :laser_fired, %{attacker_id: ^enemy_id}}
 
     assert {:ok, _} = World.select_target(session.id, enemy.id, opts)
+
     assert {:ok, %{destroyed: false, target_id: target_id}} =
-      World.attack(session.id, opts)
+             World.attack(session.id, opts)
+
     assert target_id == enemy.id
     assert :sys.get_state(map_pid).solar_tactical[session.entity_id].provoked? == true
 
@@ -1155,8 +1301,12 @@ defmodule Core.WorldTest do
     pilot_id = session.entity_id
 
     assert_receive {"1-1", :laser_fired,
-                    %{attacker_id: ^enemy_id, target_id: ^pilot_id,
-                      shield_damage: shield_damage, hull_damage: hull_damage}}
+                    %{
+                      attacker_id: ^enemy_id,
+                      target_id: ^pilot_id,
+                      shield_damage: shield_damage,
+                      hull_damage: hull_damage
+                    }}
 
     assert shield_damage == expected_damage.shield_damage
     assert hull_damage == expected_damage.hull_damage
@@ -1205,7 +1355,8 @@ defmodule Core.WorldTest do
     # Retiring the encounter must release the original cruise without
     # accidentally retaining the NPC's aggression in future voyages.
     assert {:ok, resumed} =
-      World.solar_finish_tactical(session.id, encounter_id, :retreat, opts)
+             World.solar_finish_tactical(session.id, encounter_id, :retreat, opts)
+
     assert resumed.tactical_encounter == nil
     refute resumed.cruise_paused
     assert :sys.get_state(map_pid).solar_tactical == %{}
@@ -1290,11 +1441,17 @@ defmodule Core.WorldTest do
 
     :sys.replace_state(map_pid, fn state ->
       ready_scow = %{Map.fetch!(state.npcs, enemy_id) | next_attack_tick: state.tick}
-      distant_player = %{Map.fetch!(state.entities, session.entity_id) | position: distant_position}
 
-      %{state |
-        npcs: Map.put(state.npcs, enemy_id, ready_scow),
-        entities: Map.put(state.entities, session.entity_id, distant_player)}
+      distant_player = %{
+        Map.fetch!(state.entities, session.entity_id)
+        | position: distant_position
+      }
+
+      %{
+        state
+        | npcs: Map.put(state.npcs, enemy_id, ready_scow),
+          entities: Map.put(state.entities, session.entity_id, distant_player)
+      }
     end)
 
     assert {:ok, out_of_range_tick} = World.tick("1-1", opts)
@@ -1314,7 +1471,8 @@ defmodule Core.WorldTest do
     for _ <- 1..5, do: assert(:ok = SolarNavigation.tick(@solar_navigation_server))
 
     assert {:ok, %{pending_encounter: encounter}} =
-      World.solar_stage_story_contact(9_741, :corsair_raid, opts)
+             World.solar_stage_story_contact(9_741, :corsair_raid, opts)
+
     assert encounter.classification == :hostile_contact
 
     assert {:ok, %{enemy: enemy}} = World.solar_enter_tactical(session.id, encounter.id, opts)
@@ -1328,6 +1486,7 @@ defmodule Core.WorldTest do
 
     assert {:ok, _} = World.select_target(session.id, enemy.id, opts)
     threshold = div(npc.max_hull, 2) + 5
+
     :sys.replace_state(pid, fn map ->
       current = Map.fetch!(map.npcs, enemy.id)
       %{map | npcs: Map.put(map.npcs, enemy.id, %{current | hull: threshold, shields: 0})}
@@ -1337,7 +1496,8 @@ defmodule Core.WorldTest do
     assert :sys.get_state(pid).npcs[enemy.id].state == :surrendered
 
     assert {:ok, resumed} =
-      World.solar_finish_tactical(session.id, encounter.id, :surrender, opts)
+             World.solar_finish_tactical(session.id, encounter.id, :surrender, opts)
+
     assert resumed.tactical_encounter == nil
   end
 
@@ -1353,14 +1513,16 @@ defmodule Core.WorldTest do
     encounter_id = held.pending_encounter.id
 
     assert {:ok, %{enemy: enemy}} =
-      World.solar_enter_tactical(session.id, encounter_id, opts)
+             World.solar_enter_tactical(session.id, encounter_id, opts)
+
     assert enemy.ship_class == "scow"
 
     assert {:error, :enemy_not_surrendered} =
-      World.solar_finish_tactical(session.id, encounter_id, :surrender, opts)
+             World.solar_finish_tactical(session.id, encounter_id, :surrender, opts)
 
     [{pid, _}] = Registry.lookup(@registry, {:world_map, "1-1"})
     assert {:ok, _} = World.select_target(session.id, enemy.id, opts)
+
     :sys.replace_state(pid, fn map ->
       npc = Map.fetch!(map.npcs, enemy.id)
       updated = %{npc | hull: 170, shields: 0}
@@ -1402,20 +1564,29 @@ defmodule Core.WorldTest do
     refute_receive {"1-1", :laser_fired, %{attacker_id: ^surrendered_id}}
 
     assert {:ok, resumed} =
-      World.solar_finish_tactical(session.id, encounter_id, :surrender, opts)
+             World.solar_finish_tactical(session.id, encounter_id, :surrender, opts)
+
     assert resumed.tactical_encounter == nil
     refute resumed.cruise_paused
     refute Map.has_key?(:sys.get_state(pid).npcs, enemy.id)
 
     # A surrender must leave the same cargo with the same disabled vessel.
     contact = :sys.get_state(@solar_navigation_server).traffic[held.pending_encounter.contact_id]
-    assert contact.combat == %{hull: 68, max_hull: 210, shields: 0,
-                               max_shields: 45, status: :surrendered}
+
+    assert contact.combat == %{
+             hull: 68,
+             max_hull: 210,
+             shields: 0,
+             max_shields: 45,
+             status: :surrendered
+           }
+
     assert contact.state == :disabled
     assert contact.cargo == %{"medical_supplies" => 48}
     assert :ok = SolarNavigation.tick(@solar_navigation_server)
+
     assert :sys.get_state(@solar_navigation_server).traffic[contact.id].position_km ==
-      contact.position_km
+             contact.position_km
   end
 
   @tag no_initial_encounter: true, no_auto_respawn: true
@@ -1450,13 +1621,14 @@ defmodule Core.WorldTest do
     :sys.replace_state(map_pid, fn map ->
       scow = Map.fetch!(map.npcs, enemy.id)
       %{heading: heading} = scow.course
+
       near_end = %Core.World.Position{
         x: scow.destination.x - heading.x * 2.0,
         y: scow.destination.y - heading.y * 2.0,
         z: scow.destination.z
       }
-      %{map | npcs: Map.put(map.npcs, enemy.id,
-        %{scow | position: near_end})}
+
+      %{map | npcs: Map.put(map.npcs, enemy.id, %{scow | position: near_end})}
     end)
 
     assert {:ok, after_pass} = World.tick("1-1", opts)
@@ -1478,8 +1650,9 @@ defmodule Core.WorldTest do
     assert :ok = SolarNavigation.tick(@solar_navigation_server)
     assert {:ok, moving} = World.solar_snapshot(session.id, opts)
     assert moving.elapsed_ms == held.elapsed_ms + 1_000
+
     assert {:error, :no_tactical_encounter} =
-      World.solar_finish_tactical(session.id, encounter_id, :victory, opts)
+             World.solar_finish_tactical(session.id, encounter_id, :victory, opts)
   end
 
   @tag no_initial_encounter: true, no_auto_respawn: true
@@ -1490,8 +1663,9 @@ defmodule Core.WorldTest do
     {:ok, session} = World.connect(9_731, stats, opts)
 
     :sys.replace_state(@solar_navigation_server, fn state ->
-      hostile = Map.update!(state.traffic, "traffic:sol:vesper-02",
-        &%{&1 | disposition: :hostile})
+      hostile =
+        Map.update!(state.traffic, "traffic:sol:vesper-02", &%{&1 | disposition: :hostile})
+
       %{state | traffic: hostile}
     end)
 
@@ -1502,11 +1676,13 @@ defmodule Core.WorldTest do
     assert %{id: encounter_id, classification: :hostile_contact} = held.pending_encounter
 
     assert {:error, :interplanetary_cruise_active} = World.attack(session.id, opts)
+
     assert {:error, :encounter_mismatch} =
-      World.solar_enter_tactical(session.id, "forged-contact", opts)
+             World.solar_enter_tactical(session.id, "forged-contact", opts)
 
     assert {:ok, %{navigation: combat, enemy: enemy}} =
-      World.solar_enter_tactical(session.id, encounter_id, opts)
+             World.solar_enter_tactical(session.id, encounter_id, opts)
+
     assert combat.tactical_encounter.id == encounter_id
     assert combat.cruise_paused
     assert enemy.display_name == held.pending_encounter.call_sign
@@ -1521,14 +1697,17 @@ defmodule Core.WorldTest do
     assert :ok = SolarNavigation.tick(@solar_navigation_server)
     assert {:ok, frozen} = World.solar_snapshot(session.id, opts)
     assert frozen.elapsed_ms == held.elapsed_ms
+
     assert {:error, :enemy_still_active} =
-      World.solar_finish_tactical(session.id, encounter_id, :victory, opts)
+             World.solar_finish_tactical(session.id, encounter_id, :victory, opts)
+
     assert {:error, :tactical_encounter_active} =
-      World.solar_resolve_encounter(session.id, encounter_id, :continue, opts)
+             World.solar_resolve_encounter(session.id, encounter_id, :continue, opts)
 
     assert {:ok, other} = World.connect(9_732, context.stats, opts)
+
     assert {:error, :no_pending_encounter} =
-      World.solar_enter_tactical(other.id, encounter_id, opts)
+             World.solar_enter_tactical(other.id, encounter_id, opts)
 
     assert {:ok, _lock} = World.select_target(session.id, enemy.id, opts)
     assert {:ok, %{destroyed: true}} = World.attack(session.id, opts)
@@ -1543,15 +1722,18 @@ defmodule Core.WorldTest do
     refute_receive {"1-1", :laser_fired, %{attacker_id: ^destroyed_enemy_id}}
 
     assert {:ok, resumed} =
-      World.solar_finish_tactical(session.id, encounter_id, :victory, opts)
+             World.solar_finish_tactical(session.id, encounter_id, :victory, opts)
+
     assert resumed.status == :traveling
     refute resumed.cruise_paused
     assert resumed.tactical_encounter == nil
     assert resumed.pending_encounter == nil
     assert {:ok, map} = World.snapshot("1-1", opts)
     refute Enum.any?(map.entities, &(&1.id == enemy.id))
+
     destroyed_contact =
       :sys.get_state(@solar_navigation_server).traffic[held.pending_encounter.contact_id]
+
     assert destroyed_contact.state == :destroyed
     assert destroyed_contact.combat.hull == 0
     assert destroyed_contact.combat.status == :destroyed
@@ -1560,8 +1742,9 @@ defmodule Core.WorldTest do
     assert :ok = SolarNavigation.tick(@solar_navigation_server)
     assert {:ok, moving} = World.solar_snapshot(session.id, opts)
     assert moving.elapsed_ms == held.elapsed_ms + 1_000
+
     assert {:error, :no_tactical_encounter} =
-      World.solar_finish_tactical(session.id, encounter_id, :victory, opts)
+             World.solar_finish_tactical(session.id, encounter_id, :victory, opts)
   end
 
   @tag no_initial_encounter: true, no_auto_respawn: true
@@ -1570,8 +1753,9 @@ defmodule Core.WorldTest do
     {:ok, session} = World.connect(9_733, context.stats, opts)
 
     :sys.replace_state(@solar_navigation_server, fn state ->
-      hostile = Map.update!(state.traffic, "traffic:sol:vesper-02",
-        &%{&1 | disposition: :hostile})
+      hostile =
+        Map.update!(state.traffic, "traffic:sol:vesper-02", &%{&1 | disposition: :hostile})
+
       %{state | traffic: hostile}
     end)
 
@@ -1579,19 +1763,22 @@ defmodule Core.WorldTest do
     for _ <- 1..85, do: assert(:ok = SolarNavigation.tick(@solar_navigation_server))
     {:ok, held} = World.solar_snapshot(session.id, opts)
     encounter_id = held.pending_encounter.id
+
     assert {:ok, %{enemy: enemy}} =
-      World.solar_enter_tactical(session.id, encounter_id, opts)
+             World.solar_enter_tactical(session.id, encounter_id, opts)
+
     assert {:error, :encounter_mismatch} =
-      World.solar_finish_tactical(session.id, "other", :retreat, opts)
+             World.solar_finish_tactical(session.id, "other", :retreat, opts)
+
     assert {:ok, resumed} =
-      World.solar_finish_tactical(session.id, encounter_id, :retreat, opts)
+             World.solar_finish_tactical(session.id, encounter_id, :retreat, opts)
+
     assert resumed.elapsed_ms == held.elapsed_ms
     assert resumed.pending_encounter == nil
     assert resumed.tactical_encounter == nil
     assert {:ok, map} = World.snapshot("1-1", opts)
     refute Enum.any?(map.entities, &(&1.id == enemy.id))
   end
-
 
   @tag no_initial_encounter: true, no_auto_respawn: true
   test "a defeated pilot cannot forge survival and does not retain a stuck SOL hold",
@@ -1600,8 +1787,9 @@ defmodule Core.WorldTest do
     {:ok, session} = World.connect(9_734, context.stats, opts)
 
     :sys.replace_state(@solar_navigation_server, fn state ->
-      hostile = Map.update!(state.traffic, "traffic:sol:vesper-02",
-        &%{&1 | disposition: :hostile})
+      hostile =
+        Map.update!(state.traffic, "traffic:sol:vesper-02", &%{&1 | disposition: :hostile})
+
       %{state | traffic: hostile}
     end)
 
@@ -1611,11 +1799,13 @@ defmodule Core.WorldTest do
     encounter_id = held.pending_encounter.id
 
     assert {:ok, %{enemy: enemy}} =
-      World.solar_enter_tactical(session.id, encounter_id, opts)
+             World.solar_enter_tactical(session.id, encounter_id, opts)
+
     assert {:error, :pilot_still_alive} =
-      World.solar_finish_tactical(session.id, encounter_id, :defeat, opts)
+             World.solar_finish_tactical(session.id, encounter_id, :defeat, opts)
 
     [{map_server, _}] = Registry.lookup(@registry, {:world_map, "1-1"})
+
     :sys.replace_state(map_server, fn state ->
       player = Map.fetch!(state.entities, session.entity_id)
       destroyed = %{player | status: :destroyed, hull: 0}
@@ -1623,7 +1813,8 @@ defmodule Core.WorldTest do
     end)
 
     assert {:ok, canceled} =
-      World.solar_finish_tactical(session.id, encounter_id, :defeat, opts)
+             World.solar_finish_tactical(session.id, encounter_id, :defeat, opts)
+
     assert canceled.status == :idle
     assert canceled.location_id == "earth"
     assert canceled.pending_encounter == nil
@@ -1633,7 +1824,6 @@ defmodule Core.WorldTest do
     assert {:error, :attacker_destroyed} = World.attack(session.id, opts)
   end
 
-
   @tag no_initial_encounter: true, no_auto_respawn: true
   test "a previously damaged real courier enters tactical combat without repairing",
        context do
@@ -1642,9 +1832,11 @@ defmodule Core.WorldTest do
 
     # Simulate a previously settled injury on the actual SOL traffic entry.
     :sys.replace_state(@solar_navigation_server, fn state ->
-      traffic = Map.update!(state.traffic, "traffic:sol:vesper-02", fn ship ->
-        %{ship | combat: %{ship.combat | hull: 125, shields: 11}}
-      end)
+      traffic =
+        Map.update!(state.traffic, "traffic:sol:vesper-02", fn ship ->
+          %{ship | combat: %{ship.combat | hull: 125, shields: 11}}
+        end)
+
       %{state | traffic: traffic}
     end)
 
@@ -1653,7 +1845,8 @@ defmodule Core.WorldTest do
     {:ok, held} = World.solar_snapshot(session.id, opts)
 
     assert {:ok, %{enemy: enemy, navigation: active}} =
-      World.solar_enter_tactical(session.id, held.pending_encounter.id, opts)
+             World.solar_enter_tactical(session.id, held.pending_encounter.id, opts)
+
     assert active.tactical_encounter.contact_id == "traffic:sol:vesper-02"
     assert active.tactical_encounter.voyage_number == 1
     assert enemy.hull == 125
@@ -1661,25 +1854,33 @@ defmodule Core.WorldTest do
     assert enemy.shields == 11
     assert enemy.max_shields == 45
 
-    assert {:ok, _} = World.solar_finish_tactical(
-      session.id, held.pending_encounter.id, :retreat, opts)
+    assert {:ok, _} =
+             World.solar_finish_tactical(
+               session.id,
+               held.pending_encounter.id,
+               :retreat,
+               opts
+             )
+
     actual = :sys.get_state(@solar_navigation_server).traffic["traffic:sol:vesper-02"]
     assert actual.combat.hull == 125
     assert actual.combat.shields == 11
     assert actual.state == :in_transit
   end
 
-
   @tag no_initial_encounter: true, no_auto_respawn: true
   test "physical IDs and damaged hull survive the strategic-tactical handoff", context do
     {:ok, full} = Core.Ships.Condition.initial(context.stats)
     damaged = %{full | hull: full.hull - 1, shields: 0}
-    opts = Keyword.merge(context.world_options,
-      ship_instance_id: 42_001, combat_condition: damaged)
+
+    opts =
+      Keyword.merge(context.world_options, ship_instance_id: 42_001, combat_condition: damaged)
+
     {:ok, session} = World.connect(9_741, context.stats, opts)
 
     assert {:ok, %{ship_instance_id: 42_001, combat: ^damaged}} =
              World.ship_condition(session.id, opts)
+
     assert {:ok, _} = World.solar_set_course(session.id, "venus", opts)
     for _ <- 1..85, do: assert(:ok = SolarNavigation.tick(@solar_navigation_server))
     {:ok, held} = World.solar_snapshot(session.id, opts)
@@ -1687,8 +1888,10 @@ defmodule Core.WorldTest do
 
     assert {:ok, %{enemy: enemy}} = World.solar_enter_tactical(session.id, encounter_id, opts)
     assert enemy.strategic_vessel_id == held.pending_encounter.contact_id
+
     assert {:ok, %{tactical_encounter: nil}} =
              World.solar_finish_tactical(session.id, encounter_id, :retreat, opts)
+
     assert {:ok, %{ship_instance_id: 42_001, combat: ^damaged}} =
              World.ship_condition(session.id, opts)
   end
@@ -1705,8 +1908,9 @@ defmodule Core.WorldTest do
     assert {:ok, %{enemy: enemy}} = World.solar_enter_tactical(session.id, encounter_id, opts)
     assert {:error, :tactical_encounter_active} = World.disconnect(session.id, opts)
 
-    failing = Keyword.put(opts, :persist_player_condition,
-      fn _ -> {:error, :storage_unavailable} end)
+    failing =
+      Keyword.put(opts, :persist_player_condition, fn _ -> {:error, :storage_unavailable} end)
+
     assert {:error, :storage_unavailable} =
              World.solar_finish_tactical(session.id, encounter_id, :retreat, failing)
 
@@ -1715,20 +1919,26 @@ defmodule Core.WorldTest do
     # Both combatants are frozen until the map, DB and SOL owners agree.
     assert {:error, :entity_not_found} =
              World.move(session.id, %{x: 1_100, y: 1_100}, opts)
+
     assert {:ok, %{combat: _frozen_condition}} =
              World.ship_condition(session.id, opts)
+
     assert pending.prepared.outcome == :retreat
     assert pending.prepared.report.npc.contact_id == enemy.strategic_vessel_id
     assert :sys.get_state(@solar_navigation_server).tactical_claims != %{}
+
     assert {:error, :tactical_settlement_conflict} =
              World.solar_finish_tactical(session.id, encounter_id, :surrender, opts)
 
     assert {:ok, %{tactical_encounter: nil}} =
              World.solar_finish_tactical(session.id, encounter_id, :retreat, opts)
+
     assert :sys.get_state(map_server).solar_tactical == %{}
     assert :sys.get_state(@solar_navigation_server).tactical_claims == %{}
+
     assert {:ok, %{combat: _restored_condition}} =
              World.ship_condition(session.id, opts)
+
     assert :ok = World.disconnect(session.id, opts)
   end
 
@@ -1742,28 +1952,43 @@ defmodule Core.WorldTest do
     encounter_id = held.pending_encounter.id
 
     assert {:ok, _} = World.solar_enter_tactical(session.id, encounter_id, opts)
-    assert {:ok, verified} = Core.World.MapServer.prepare_solar_tactical(
-      @registry, "1-1", session.id, session.entity_id, encounter_id, :retreat)
+
+    assert {:ok, verified} =
+             Core.World.MapServer.prepare_solar_tactical(
+               @registry,
+               "1-1",
+               session.id,
+               session.entity_id,
+               encounter_id,
+               :retreat
+             )
+
     assert {:ok, %{tactical_encounter: nil}} =
-             SolarNavigation.finish_tactical(@solar_navigation_server, session.entity_id,
-               encounter_id, :retreat, verified.npc)
+             SolarNavigation.finish_tactical(
+               @solar_navigation_server,
+               session.entity_id,
+               encounter_id,
+               :retreat,
+               verified.npc
+             )
 
     assert {:ok, %{tactical_encounter: nil}} =
              World.solar_finish_tactical(session.id, encounter_id, :retreat, opts)
+
     [{map_server, _}] = Registry.lookup(@registry, {:world_map, "1-1"})
     assert :sys.get_state(map_server).solar_tactical == %{}
     assert :sys.get_state(@solar_navigation_server).tactical_claims == %{}
   end
 
-
-
   @tag no_initial_encounter: true
-  test "prepared disconnect detaches and freezes an entity until durable save succeeds", context do
+  test "prepared disconnect detaches and freezes an entity until durable save succeeds",
+       context do
     opts = context.world_options
     {:ok, session} = World.connect(:departing_ship, context.stats, opts)
     assert {:ok, %{combat: initial}} = World.prepare_disconnect(session.id, opts)
     assert {:ok, true} = World.pending_disconnect?(session.id, opts)
     assert {:ok, %{combat: ^initial}} = World.prepare_disconnect(session.id, opts)
+
     assert {:error, :entity_not_found} =
              World.move(session.id, %{x: 1_100, y: 1_100}, opts)
 
@@ -1772,6 +1997,4 @@ defmodule Core.WorldTest do
     assert :ok = World.disconnect(session.id, opts)
     assert {:error, :session_not_found} = World.prepare_disconnect(session.id, opts)
   end
-
-
 end

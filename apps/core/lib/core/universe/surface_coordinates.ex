@@ -29,6 +29,7 @@ defmodule Core.Universe.SurfaceCoordinates do
       lat = latitude * :math.pi() / 180.0
       lon = longitude * :math.pi() / 180.0
       cos_lat = :math.cos(lat)
+
       vector =
         cond do
           latitude == 90 -> {0.0, 0.0, 1.0}
@@ -52,8 +53,7 @@ defmodule Core.Universe.SurfaceCoordinates do
       {face, u, v} = face_uv(x, y, z)
       {i, s} = cell(u)
       {j, t} = cell(v)
-      {:ok, %{body_id: body, face: face, i: i, j: j, s: s, t: t,
-        height_m: height_m * 1.0}}
+      {:ok, %{body_id: body, face: face, i: i, j: j, s: s, t: t, height_m: height_m * 1.0}}
     else
       {:error, :invalid_surface_coordinates}
     end
@@ -78,8 +78,11 @@ defmodule Core.Universe.SurfaceCoordinates do
       u = 2.0 * (address.i + address.s) / @cells - 1.0
       v = 2.0 * (address.j + address.t) / @cells - 1.0
       {x, y, z} = direction(address.face, u, v)
-      scale = (radius_km * 1_000.0 + address.height_m) /
-        :math.sqrt(x * x + y * y + z * z)
+
+      scale =
+        (radius_km * 1_000.0 + address.height_m) /
+          :math.sqrt(x * x + y * y + z * z)
+
       {:ok, %{x: x * scale, y: y * scale, z: z * scale}}
     else
       {:error, :invalid_surface_coordinates}
@@ -91,7 +94,7 @@ defmodule Core.Universe.SurfaceCoordinates do
     with true <- SurfaceTransit.surface_capable?(body),
          true <- Enum.all?([x, y, z], &bounded?(&1, 1.0e12)),
          {:ok, radius} <- Sol.planet_radius_km(body) do
-      height = :math.sqrt(x*x + y*y + z*z) - radius * 1_000.0
+      height = :math.sqrt(x * x + y * y + z * z) - radius * 1_000.0
       from_direction(body, {x, y, z}, height)
     else
       _ -> {:error, :invalid_surface_coordinates}
@@ -103,24 +106,26 @@ defmodule Core.Universe.SurfaceCoordinates do
   @doc "East/up/north tangent-frame offset in metres from a nearby origin."
   def local_offset(%{body_id: body} = origin, %{body_id: body} = target) do
     with {:ok, a} <- cartesian(origin), {:ok, b} <- cartesian(target) do
-      horizontal = :math.sqrt(a.x*a.x + a.y*a.y)
-      radius = :math.sqrt(horizontal*horizontal + a.z*a.z)
-      up = {a.x/radius, a.y/radius, a.z/radius}
-      east = if horizontal > 1.0e-8,
-        do: {-a.y/horizontal, a.x/horizontal, 0.0},
-        else: {0.0, 1.0, 0.0}
-      north = cross(up, east)
-      delta = {b.x-a.x, b.y-a.y, b.z-a.z}
+      horizontal = :math.sqrt(a.x * a.x + a.y * a.y)
+      radius = :math.sqrt(horizontal * horizontal + a.z * a.z)
+      up = {a.x / radius, a.y / radius, a.z / radius}
 
-      {:ok, %{east_m: dot(delta, east), up_m: dot(delta, up),
-        north_m: dot(delta, north)}}
+      east =
+        if horizontal > 1.0e-8,
+          do: {-a.y / horizontal, a.x / horizontal, 0.0},
+          else: {0.0, 1.0, 0.0}
+
+      north = cross(up, east)
+      delta = {b.x - a.x, b.y - a.y, b.z - a.z}
+
+      {:ok, %{east_m: dot(delta, east), up_m: dot(delta, up), north_m: dot(delta, north)}}
     end
   end
 
   def local_offset(_, _), do: {:error, :invalid_surface_coordinates}
 
-  defp cross({a,b,c}, {x,y,z}), do: {b*z-c*y, c*x-a*z, a*y-b*x}
-  defp dot({a,b,c}, {x,y,z}), do: a*x+b*y+c*z
+  defp cross({a, b, c}, {x, y, z}), do: {b * z - c * y, c * x - a * z, a * y - b * x}
+  defp dot({a, b, c}, {x, y, z}), do: a * x + b * y + c * z
 
   @doc """
   Move along a great circle by a local east/north displacement in metres.
@@ -165,7 +170,7 @@ defmodule Core.Universe.SurfaceCoordinates do
       u = normalize({a.x, a.y, a.z})
       v = normalize({b.x, b.y, b.z})
       {x, y, z} = cross(u, v)
-      angle = :math.atan2(:math.sqrt(x*x + y*y + z*z), dot(u, v))
+      angle = :math.atan2(:math.sqrt(x * x + y * y + z * z), dot(u, v))
       {:ok, radius_km * 1_000.0 * angle}
     end
   end
@@ -218,24 +223,24 @@ defmodule Core.Universe.SurfaceCoordinates do
         {:error, :tile_budget_exceeded}
 
       level == target ->
-        collect_tiles(rest, body, centre, cap, target, remaining - 1,
-          [{body, face, level, i, j} | acc])
+        collect_tiles(rest, body, centre, cap, target, remaining - 1, [
+          {body, face, level, i, j} | acc
+        ])
 
       true ->
         children =
-          for dj <- 0..1, di <- 0..1,
-            do: {face, level + 1, i * 2 + di, j * 2 + dj}
+          for dj <- 0..1, di <- 0..1, do: {face, level + 1, i * 2 + di, j * 2 + dj}
 
         collect_tiles(children ++ rest, body, centre, cap, target, remaining, acc)
     end
   end
 
   defp normalize({x, y, z}) do
-    scale({x, y, z}, 1.0 / :math.sqrt(x*x + y*y + z*z))
+    scale({x, y, z}, 1.0 / :math.sqrt(x * x + y * y + z * z))
   end
 
-  defp scale({x,y,z}, n), do: {x*n, y*n, z*n}
-  defp add({a,b,c}, {x,y,z}), do: {a+x,b+y,c+z}
+  defp scale({x, y, z}, n), do: {x * n, y * n, z * n}
+  defp add({a, b, c}, {x, y, z}), do: {a + x, b + y, c + z}
 
   @doc """
   Locate a canonical surface address in a quadtree tile at the requested level.
@@ -269,16 +274,33 @@ defmodule Core.Universe.SurfaceCoordinates do
   @doc "JSON-safe representation, independent of orbital checkpoint fields."
   def dump(address) do
     if valid?(address) do
-      {:ok, %{"body_id" => address.body_id, "face" => address.face,
-        "i" => address.i, "j" => address.j, "s" => address.s,
-        "t" => address.t, "height_m" => address.height_m}}
+      {:ok,
+       %{
+         "body_id" => address.body_id,
+         "face" => address.face,
+         "i" => address.i,
+         "j" => address.j,
+         "s" => address.s,
+         "t" => address.t,
+         "height_m" => address.height_m
+       }}
     else
       {:error, :invalid_surface_coordinates}
     end
   end
 
-  def load(%{"body_id" => body, "face" => face, "i" => i, "j" => j,
-      "s" => s, "t" => t, "height_m" => h} = data) when map_size(data) == 7 do
+  def load(
+        %{
+          "body_id" => body,
+          "face" => face,
+          "i" => i,
+          "j" => j,
+          "s" => s,
+          "t" => t,
+          "height_m" => h
+        } = data
+      )
+      when map_size(data) == 7 do
     address = %{body_id: body, face: face, i: i, j: j, s: s, t: t, height_m: h}
     if valid?(address), do: {:ok, address}, else: {:error, :invalid_surface_coordinates}
   end
