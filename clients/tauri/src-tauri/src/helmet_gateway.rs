@@ -224,7 +224,72 @@ fn visual_context(view: Option<&serde_json::Value>) -> serde_json::Value {
     });
     let combat = self_id.is_some() &&
         view.and_then(|v| v.get("mode")).and_then(serde_json::Value::as_str) == Some("combat");
-    serde_json::json!({"self_id":self_id,"mode":if combat {"combat"} else {"standby"}})
+    let navigation = visual_navigation(view.and_then(|v| v.get("navigation")));
+    serde_json::json!({"self_id":self_id,"mode":if combat {"combat"} else {"standby"},"navigation":navigation})
+}
+
+// Second allowlist at the native boundary. Never relay raw navigation,
+// encounter records, route plans, inventory or arbitrary nested data.
+fn visual_navigation(input: Option<&serde_json::Value>) -> serde_json::Value {
+    use serde_json::{json, Value};
+    fn number(v: &Value) -> Option<f64> {
+        v.as_f64().filter(|n| n.is_finite() && n.abs() <= 1e15)
+    }
+    fn point(v: &Value) -> Option<Value> {
+        Some(json!({"x":number(v.get("x")?)?,"y":number(v.get("y")?)?,"z":number(v.get("z")?)?}))
+    }
+    let Some(v) = input else { return json!({"planetary_view":null,"tactical_active":false}) };
+    let mut result = json!({"planetary_view":null,"tactical_active":v.get("tactical_active").and_then(Value::as_bool)==Some(true)});
+    if let Some(p) = v.get("planetary_view") {
+        if let (Some(id), Some(stage), Some(radius), Some(distance), Some(angle)) = (
+            p.get("body_id").and_then(Value::as_str), p.get("stage").and_then(Value::as_str),
+            p.get("radius_km").and_then(number), p.get("visual_distance_km").and_then(number),
+            p.get("angular_diameter_deg").and_then(number)) {
+            let valid_id = !id.is_empty() && id.len() <= 40 &&
+                id.as_bytes()[0].is_ascii_lowercase() &&
+                id.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_' || c == b'-');
+            let ratio = radius / distance;
+            if valid_id && matches!(stage, "approach_preview" | "orbital_preview") &&
+                p.get("visual_only").and_then(Value::as_bool)==Some(true) &&
+                radius > 0.0 && distance > 0.0 && angle > 0.0 && ratio > 0.0 && ratio < 0.92 &&
+                (2.0 * ratio.asin().to_degrees() - angle).abs() <= 0.15 {
+                let mut planet = json!({"body_id":id,"stage":stage,"radius_km":radius,
+                    "visual_distance_km":distance,"angular_diameter_deg":angle,"visual_only":true});
+                if let Some(center) = p.get("planet_center").and_then(point) {
+                    planet["planet_center"] = center;
+                }
+                result["planetary_view"] = planet;
+            }
+        }
+    }
+    if let Some(p) = v.get("space_environment") {
+        if let (Some(id), Some(kind), Some(intensity)) = (p.get("region_id").and_then(Value::as_str),
+            p.get("kind").and_then(Value::as_str), p.get("intensity").and_then(number)) {
+            if !id.is_empty() && id.len() <= 96 &&
+                matches!(kind, "open_space" | "asteroid_belt" | "orbital_debris" | "ion_storm") &&
+                (0.0..=1.0).contains(&intensity) && p.get("visual_only").and_then(Value::as_bool)==Some(true) {
+                result["space_environment"] = json!({"region_id":id,"kind":kind,"intensity":intensity,"visual_only":true});
+            }
+        }
+    }
+    if v.get("status").and_then(Value::as_str)==Some("idle") &&
+        v.get("location_id").is_some_and(Value::is_null) &&
+        v.get("green_starbase_nearby").and_then(Value::as_bool)==Some(true) {
+        if let Some(site) = v.get("starbases").and_then(Value::as_array).and_then(|bases| {
+            bases.iter().find_map(|b| {
+                if b.get("id").and_then(Value::as_str)==Some("sol:starbase:green") &&
+                    b.get("model").and_then(Value::as_str)==Some("green_pyramid_starbase_v1") {
+                    b.get("site_3d").and_then(point)
+                } else { None }
+            })
+        }) {
+            result["status"] = json!("idle");
+            result["location_id"] = Value::Null;
+            result["green_starbase_nearby"] = json!(true);
+            result["starbases"] = json!([{"id":"sol:starbase:green","model":"green_pyramid_starbase_v1","site_3d":site}]);
+        }
+    }
+    result
 }
 
 fn session_authorized(pairing: &Mutex<Pairing>, token: &str) -> bool {
@@ -370,6 +435,21 @@ mod tests {
             assert_eq!(route("GET", path), None);
         }
         assert_eq!(route("POST", "/helmet/world?since=0"), None);
+    }
+    #[test]
+    fn visual_navigation_retains_starbase_and_strips_private_fields() {
+        let input = serde_json::json!({"status":"idle","location_id":null,"green_starbase_nearby":true,
+            "starbases":[{"id":"sol:starbase:green","model":"green_pyramid_starbase_v1",
+                "site_3d":{"x":12,"y":15,"z":0,"secret":"ignored"},"secret":"ignored"}],
+            "contacts":[{"cargo":"private"}]});
+        let result = visual_navigation(Some(&input));
+        assert_eq!(result["starbases"][0]["site_3d"], serde_json::json!({"x":12.0,"y":15.0,"z":0.0}));
+        assert!(result.get("contacts").is_none());
+        assert!(result["starbases"][0].get("secret").is_none());
+        let mut departed = input;
+        departed["green_starbase_nearby"] = serde_json::json!(false);
+        assert!(visual_navigation(Some(&departed)).get("starbases").is_none());
+        assert!(visual_navigation(None).get("starbases").is_none());
     }
     #[test]
     fn invitation_is_single_use_and_session_is_separate_and_expires() {

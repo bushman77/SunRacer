@@ -100,3 +100,11 @@ test("local flight uses existing renderer without a server channel", () => {
   assert.match(gateway, /fn visual_context\(/)
   assert.match(control, /this.gatewayPaired = state.paired === true/)
 })
+
+test("native SBS frames carry only projected navigation and apply it to the shared renderer", () => {
+  const desktop = read("../../../apps/sunracer_web/assets/js/game/client.js")
+  const local = read("../../../apps/sunracer_web/assets/js/game/local_gateway_helmet.mjs")
+  assert.match(desktop, /navigation: projectGatewayNavigation\(this.navComputer\?\.solarNavigation\)/)
+  assert.match(gateway, /fn visual_navigation\(/)
+  assert.match(local, /this.navComputer.solarNavigation = projectGatewayNavigation\(view\?\.navigation\)/)
+})

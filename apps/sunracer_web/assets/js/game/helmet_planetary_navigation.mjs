@@ -53,3 +53,22 @@ export function helmetPlanetaryNavigation(payload) {
 
   return navigation
 }
+
+
+// The native gateway gets only the fields the visual renderer consumes.
+// The legacy helper accepts the trusted server's planet object as-is; this
+// separate projection strips nested extras before crossing the native IPC.
+export function projectGatewayNavigation(payload) {
+  const projected = helmetPlanetaryNavigation(payload)
+  const view = projected.planetary_view
+  if (view) {
+    const {body_id, stage, radius_km, visual_distance_km, angular_diameter_deg} = view
+    const clean = {body_id, stage, radius_km, visual_distance_km, angular_diameter_deg, visual_only: true}
+    const center = view.planet_center
+    if (center && [center.x, center.y, center.z].every(Number.isFinite)) {
+      clean.planet_center = {x: center.x, y: center.y, z: center.z}
+    }
+    projected.planetary_view = clean
+  }
+  return projected
+}

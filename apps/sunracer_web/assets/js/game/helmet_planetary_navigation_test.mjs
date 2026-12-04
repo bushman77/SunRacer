@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import {helmetPlanetaryNavigation} from "./helmet_planetary_navigation.mjs"
+import {helmetPlanetaryNavigation, projectGatewayNavigation} from "./helmet_planetary_navigation.mjs"
 import {starbaseVisible} from "./green_starbase_visual.js"
 import {readFileSync} from "node:fs"
 
@@ -100,4 +100,19 @@ test("HMD accepts only sanitized environmental scenery metadata",()=>{
       space_environment:value,
     }).space_environment,undefined)
   }
+})
+
+test("native gateway retains Green Starbase only while nearby, and strips private nested planet data", () => {
+  const payload = {status:"idle", location_id:null, green_starbase_nearby:true,
+    starbases:[{...greenStarbase, secret:"not forwarded"}],
+    planetary_view:{...planet("earth"), secret:"not forwarded", planet_center:{x:1,y:2,z:3,secret:4}},
+    contacts:[{cargo:"private"}]}
+  const visual = projectGatewayNavigation(payload)
+  assert.equal(starbaseVisible(visual,"sol:free_15"),true)
+  assert.deepEqual(visual.starbases,[greenStarbase])
+  assert.equal(visual.planetary_view.secret,undefined)
+  assert.deepEqual(visual.planetary_view.planet_center,{x:1,y:2,z:3})
+  assert.equal(visual.contacts,undefined)
+  assert.equal(starbaseVisible(projectGatewayNavigation({...payload,green_starbase_nearby:false}),"sol:free_15"),false)
+  assert.equal(starbaseVisible(projectGatewayNavigation(null),"sol:free_15"),false)
 })

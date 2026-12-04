@@ -1,3 +1,4 @@
+import {projectGatewayNavigation} from "./helmet_planetary_navigation.mjs"
 import {terrainCompatible, DEM_DATUM_M, DEM_ATTRIBUTION} from "./earth_terrain.mjs"
 import {EarthTerrainPreview} from "./earth_terrain_preview.mjs"
 import {SURFACE_VIEW_OPTIONS, readSurfaceView, saveSurfaceView} from "./surface_view_distance.mjs"
@@ -177,6 +178,7 @@ class SpaceClient {
       invoke: () => this.root.dataset.nativeClient === "true"
         ? window.__TAURI__?.core?.invoke : null,
       gatewayView: () => ({self_id: this.selfId,
+        navigation: projectGatewayNavigation(this.navComputer?.solarNavigation),
         mode: this.channel?.state === "joined" && this.selfId && this.navComputer?.isOpen === false ? "combat" : "standby"}),
     })
     this.docked = false

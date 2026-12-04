@@ -1,6 +1,7 @@
 import {HelmetClient} from "./helmet_client.mjs"
 import {pilotBerthedInWorld} from "./green_starbase_interior_state.mjs"
 import {localVisualPose} from "./local_visual_pose.mjs"
+import {projectGatewayNavigation} from "./helmet_planetary_navigation.mjs"
 
 // Reuse the existing presentation, never its Phoenix connection.
 export class LocalGatewayHelmet extends HelmetClient {
@@ -53,6 +54,8 @@ export class LocalGatewayHelmet extends HelmetClient {
     if (snap) this.entities.clear()
     this.mode = "combat"
     this.localRelayActive = true
+    // Replace on every frame: departures and absent metadata clear old scenery.
+    this.navComputer.solarNavigation = projectGatewayNavigation(view?.navigation)
     this.applyWorld(map, {snap})
     this.localVisualPose = localVisualPose(map, self, performance.now())
     if (this.immersiveReady && !this.running) this.startRendering()

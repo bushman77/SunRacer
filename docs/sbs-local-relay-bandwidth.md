@@ -345,3 +345,12 @@ rendering. Paired sessions survive panel close; STOP LOCAL HEADSET revokes.
 Ten-minute lifetime remains. Station interiors, server gaze actions,
 full asset delivery and certificate onboarding remain separate work.
 Verify trusted TLS before scanning a real session QR.
+
+## Stage 5 follow-up: flight scenery
+
+The local gateway now forwards explicitly projected solar navigation for the
+Green Starbase, planetary previews and visual-only environmental profiles.
+Rust independently allowlists these fields, and the phone replaces its visual
+navigation on every snapshot, clearing it on departure. No new Phoenix
+subscription or headset credential is required. Station interiors remain
+outside this fix. Test starbase arrival and departure on the installed client.
