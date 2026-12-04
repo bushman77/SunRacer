@@ -48,3 +48,7 @@ See [Supply Line](../../01-sol/03-supply-line.md). Commission safe return travel
 ## Catalogue foundation — 2026-12-04
 
 The inspected source already defines `return_shuttle` as Earth Shuttle Attendant, at the existing arrival pad. Retain that identity; Lena Ward is not instantiated or substituted. Core.Universe.SurfaceSettlements references that contact and the existing arrival region and route. The three initial facility records have no surveyed placements. Elias Mercer remains proposed; no quest interaction is live. Focused tests authored, not executed here.
+
+## Candidate footprint survey — 2026-12-04
+
+The first bounded diagnostic surveys use the current Earth arrival terrain, its 10 m triangular grid and local metre coordinates (north is negative Z). Candidate rectangles: terminal X -60..-20, Z -50..-20; depot X 20..60, Z -50..-10; inspection office X 20..50, Z 20..50. Central |X| < 20 m is kept clear for the existing shuttle and passenger approach. These are proposed building footprints, not a replacement for the existing shuttle pad. Provisional survey criteria: maximum triangle gradient 10%, total relief 1 m. Reports identify terrain source and fingerprint; even a passing survey does not approve placement, water classification, obstacle clearance, walking routes, geometry or foundations. Run `Core.World.EarthSettlementSurvey.report()` locally and review results before construction. Five tests authored, execution pending.
