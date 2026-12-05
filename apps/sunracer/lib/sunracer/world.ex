@@ -25,6 +25,7 @@ defmodule Sunracer.World do
   alias Sunracer.Piracy
   alias Sunracer.PilotLocation
   alias Sunracer.Story
+  alias Sunracer.Quest.Combat, as: QuestCombat
   alias Sunracer.Story.{Prologue, LeakedRoutes}
   alias Sunracer.World.PubSub
 
@@ -492,6 +493,52 @@ defmodule Sunracer.World do
       _ -> {:error, :invalid_story_topic}
     end
   end
+
+  @doc "Reconcile and stage personal scripted combat using fresh authenticated navigation."
+  def advance_scripted_combat(session_id) do
+    with true <- QuestCombat.available?(),
+         {:ok, session} <- SessionManager.fetch(SessionManager, session_id),
+         {:ok, nil} <- Simulation.pending_tactical_cleanup(session_id),
+         {:ok, navigation} <- Simulation.solar_snapshot(session_id) do
+      server = Module.concat(SessionManager, SolarNavigation)
+
+      result =
+        QuestCombat.advance(
+          QuestCombat.active_catalog(),
+          session.player_id,
+          navigation,
+          fn script, voyage ->
+            with {:ok, %{docked: false, combat: %{status: :alive, hull: hull}}} when hull > 0 <-
+                   Simulation.ship_condition(session_id) do
+              GenServer.call(server, {:stage_story_contact, session.player_id, script, voyage})
+            else
+              _ -> {:error, :ship_unavailable}
+            end
+          end,
+          fn id -> GenServer.call(server, {:story_settlement, session.player_id, id}) end
+        )
+
+      publish_combat_progress(session.player_id, result)
+      result
+    else
+      _ -> :ignored
+    end
+  rescue
+    error ->
+      require Logger
+      Logger.warning("Scripted combat reconciliation failed: " <> Exception.message(error))
+      :ignored
+  end
+
+  defp publish_combat_progress(player_id, {:ok, state, []}) do
+    if Enum.any?(state.attempts, fn {_, attempt} -> attempt.status == :resolved end) do
+      if story = Sunracer.Quest.Station.story_snapshot(player_id) do
+        PubSub.broadcast("sol", :scripted_quest_updated, %{player_id: player_id, story: story})
+      end
+    end
+  end
+
+  defp publish_combat_progress(_, _), do: :ok
 
   @doc "Stage a private interception only on the active, verified Earth-bound voyage."
   def advance_intercept(session_id) do
@@ -987,7 +1034,7 @@ defmodule Sunracer.World do
     server = Module.concat(SessionManager, SolarNavigation)
     claim_cargo? = Keyword.get(opts, :claim_cargo, false) == true
 
-    if claim_cargo? and StoryTraffic.script_of(encounter_id) == :leaked_routes_intercept do
+    if claim_cargo? and StoryTraffic.intercept?(StoryTraffic.script_of(encounter_id)) do
       {:error, :story_contact_has_no_cargo}
     else
       settle_tactical_verified(session_id, encounter_id, outcome, claim_cargo?, server)
@@ -1004,6 +1051,23 @@ defmodule Sunracer.World do
         ShipCondition.save_verified(player_id, ship_id, combat)
       end,
       persist_tactical_effect: fn player_id, id, verified_outcome, npc_report ->
+        if StoryTraffic.script_of(id) == :following_money_intercept do
+          case QuestCombat.settle(QuestCombat.active_catalog(), player_id, id, verified_outcome, npc_report) do
+            {:error, _} = error ->
+              error
+
+            result ->
+              publish_combat_progress(player_id, result)
+              {:ok, %{}}
+          end
+        else
+          persist_ordinary_tactical_effect(player_id, id, verified_outcome, npc_report, claim_cargo?, server)
+        end
+      end
+    )
+  end
+
+  defp persist_ordinary_tactical_effect(player_id, id, verified_outcome, npc_report, claim_cargo?, server) do
         if verified_outcome == :surrender do
           # A DB receipt can outlive the temporary SOL tactical lease if map
           # cleanup failed. Replay its exact debit instead of trying to mint
@@ -1047,8 +1111,6 @@ defmodule Sunracer.World do
         else
           {:ok, %{}}
         end
-      end
-    )
   end
 
   @doc "Read-only receipt for an authenticated pilot after cargo seizure."

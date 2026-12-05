@@ -964,6 +964,16 @@ defmodule SunracerWeb.WorldChannel do
 
   def handle_info({:story_updated, _payload}, socket), do: {:noreply, socket}
 
+  def handle_info(
+        {:scripted_quest_updated, %{player_id: player_id, story: story}},
+        %{assigns: %{current_player_id: player_id}} = socket
+      ) do
+    :ok = push(socket, "story_updated", story)
+    {:noreply, socket}
+  end
+
+  def handle_info({:scripted_quest_updated, _payload}, socket), do: {:noreply, socket}
+
   # A low-frequency authoritative pose checkpoint protects against killed
   # clients/VMs. MapServer's fast simulation tick never performs SQL I/O.
   @impl true
@@ -1078,6 +1088,22 @@ defmodule SunracerWeb.WorldChannel do
     arrived? = key != socket.assigns[:story_nav_key] and elem(key, 0) == :idle
 
     socket = assign(socket, :story_nav_key, key)
+
+    combat_key = {
+      Map.get(navigation, :voyage_number),
+      Map.get(navigation, :status),
+      Map.get(navigation, :pending_encounter),
+      Map.get(navigation, :tactical_encounter),
+      Map.get(navigation, :free_flight),
+      Map.get(navigation, :logout_paused)
+    }
+
+    if combat_key != socket.assigns[:scripted_combat_key] or
+         Core.Universe.StoryTraffic.intercept_route?(:following_money_intercept, navigation) do
+      _ = World.advance_scripted_combat(socket.assigns.world_session_id)
+    end
+
+    socket = assign(socket, :scripted_combat_key, combat_key)
 
     cond do
       match?(%{chapter: "sol.leaked_routes", step: 8, skipped: false}, progress) and

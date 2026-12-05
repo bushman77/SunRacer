@@ -280,6 +280,70 @@ defmodule Sunracer.Quest.PersistenceTest do
     assert :ignored = record(combat_ctx, :turn_in, mission.turn_in, "again")
   end
 
+  test "combat adapter stages only accepted qualifying voyages and reconciles lost attempts", ctx do
+    qualify(ctx, 500)
+    alias Sunracer.Quest.Combat
+    alias Core.Universe.{GreenStarbase, StoryTraffic}
+
+    objective = %{
+      id: "resolve_transit",
+      evidence: "transit_secured",
+      requires: [],
+      event: "combat_resolved",
+      combat: %{script: "following_money_intercept"},
+      label: "Resolve Cinder-04"
+    }
+
+    mission = %{ctx.mission | id: ctx.mission.chapter <> ".test_adapter", objectives: [objective]}
+    assert {:ok, registry} = Loader.load(@root)
+    assert {:ok, index} = Router.new([mission], registry)
+    catalog = %{missions: [mission], index: index, registry: registry}
+    combat_ctx = %{ctx | mission: mission, index: index}
+
+    nav = %{
+      system_id: "sol", status: :traveling, origin_id: "mercury", destination_id: nil,
+      destination_position_km: GreenStarbase.position_km(), free_flight: false,
+      logout_paused: false, pending_encounter: nil, tactical_encounter: nil,
+      travel_distance_km: 100.0, distance_travelled_km: 12.0, voyage_number: 7
+    }
+
+    stage = fn script, voyage ->
+      id = StoryTraffic.intercept_id(ctx.pilot, script, voyage)
+      send(self(), {:staged, id})
+      {:ok, %{pending_encounter: %{id: id}}}
+    end
+
+    no_receipt = fn _ -> nil end
+    assert :ignored = Combat.advance(catalog, ctx.pilot, nav, stage, no_receipt)
+    refute_received {:staged, _}
+    assert {:ok, _, []} = record(combat_ctx, :accept, mission.accept, "accept")
+    assert :ignored = Combat.advance(catalog, ctx.pilot, %{nav | origin_id: "venus"}, stage, no_receipt)
+    assert :staged = Combat.advance(catalog, ctx.pilot, nav, stage, no_receipt)
+    assert_received {:staged, id}
+    assert :ignored = Combat.advance(catalog, ctx.pilot, %{nav | pending_encounter: %{id: id}}, stage, no_receipt)
+    refute_received {:staged, _}
+
+    report = %{
+      encounter_id: id,
+      contact_id: StoryTraffic.contact_id(ctx.pilot, :following_money_intercept),
+      voyage_number: 7
+    }
+    assert {:error, :quest_combat_report_mismatch} =
+             Combat.settle(catalog, ctx.pilot, id, :victory, %{report | contact_id: "wrong"})
+
+    assert {:ok, failed, []} = Combat.advance(catalog, ctx.pilot, nav, stage, no_receipt)
+    assert failed.attempts[objective.id].status == :failed
+    assert :ignored = Combat.settle(catalog, ctx.pilot, id, :victory, report)
+    assert :ignored = Combat.advance(catalog, ctx.pilot, nav, stage, no_receipt)
+    assert :staged = Combat.advance(catalog, ctx.pilot, %{nav | voyage_number: 8}, stage, no_receipt)
+    assert_received {:staged, next_id}
+    report = %{report | encounter_id: next_id, voyage_number: 8}
+    assert {:ok, resolved, []} = Combat.settle(catalog, ctx.pilot, next_id, :surrender, report)
+    assert resolved.evidence == MapSet.new(["transit_secured"])
+    assert :ignored = Combat.settle(catalog, ctx.pilot, next_id, :surrender, report)
+    assert credits(ctx) == 500
+  end
+
   test "zero balance uses the full advance and settles 260 credits", ctx do
     qualify(ctx, 0)
     accept(ctx)
