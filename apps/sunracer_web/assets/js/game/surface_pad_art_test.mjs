@@ -2,6 +2,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import {surfacePadPlan, padInstanceGroups, siteSurfaceMaterial,
   PAD_HALF_M, PAD_LAYERS, PAD_MAX_RELIEF_M} from "./surface_pad_art.mjs"
+import {SURFACE_FALLBACK} from "./earth_architecture_materials.mjs"
 
 test("pad plan is deterministic and identical for every client", () => {
   const first = surfacePadPlan()
@@ -88,6 +89,34 @@ test("repeated dressing is grouped for instancing and text is never instanced", 
   assert.ok(single.some(p => p.text))
   // Instancing must materially reduce the per-frame draw calls.
   assert.ok(instanced.length + single.length < plan.length / 2)
+})
+
+// Measured from a running client on the real Poly Haven pack: the lit textured
+// concrete pad. The flat fallback the pad falls back to is lighter and cooler.
+const LIT_CONCRETE = 0x47463e
+const luminance = hex => 0.2126 * ((hex >> 16) & 255) +
+  0.7152 * ((hex >> 8) & 255) + 0.0722 * (hex & 255)
+
+test("the decal palette is calibrated against the real paving, not the placeholder", () => {
+  const plan = surfacePadPlan()
+  const seam = plan.find(p => p.role === "slab_seam")
+  // A joint must read as recessed on the textured pad and on the flat
+  // fallback alike. Picking a value darker than only the old placeholder is
+  // what made the joints show up as pale stripes over the real concrete.
+  assert.ok(luminance(seam.color) < luminance(LIT_CONCRETE) - 10,
+    "expansion joints must be clearly darker than the lit paving")
+  assert.ok(luminance(seam.color) < luminance(SURFACE_FALLBACK.concrete.color) - 10,
+    "expansion joints must also be darker than the untextured fallback")
+  // Painted markings have to stay legible against both.
+  for (const p of plan.filter(p => ["perimeter", "guide", "safety", "lane_edge",
+    "edge_light"].includes(p.role))) {
+    assert.ok(luminance(p.color) > luminance(LIT_CONCRETE) + 25,
+      `${p.role} must read as paint on the textured pad`)
+    assert.ok(luminance(p.color) > luminance(SURFACE_FALLBACK.concrete.color) + 10,
+      `${p.role} must still read as paint on the untextured fallback`)
+  }
+  assert.equal(plan.filter(p => luminance(p.color) < luminance(seam.color)).length, 0,
+    "the joint should be the darkest thing on the pad")
 })
 
 test("site approach roles resolve to the intended architectural surfaces", () => {

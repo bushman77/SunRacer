@@ -47,8 +47,14 @@ const MATERIAL_OF = {
   edge_light: null,
 }
 
+// Calibrated against the real Poly Haven concrete, not the flat placeholder
+// the pad used before this pass. Lit in game the textured pad measures about
+// RGB 71,70,62; the old placeholder was 112,123,125. A joint picked to be
+// darker than the placeholder came out lighter and cooler than the asset and
+// read as a pale stripe. Every value here must stay on the correct side of
+// both references: the joint darker than either, the paint lighter than both.
 const COLOR_OF = {
-  slab_seam: 0x4e5856,
+  slab_seam: 0x2d2f2a,
   service_lane: 0x3b3f42,
   perimeter: 0xf2c14e,
   lane_edge: 0xe0b457,
@@ -116,10 +122,13 @@ export function surfacePadPlan({lowPower = false, padHalf = PAD_HALF_M} = {}) {
   const inner = padHalf - 4
   const span = inner * 2
 
-  // Cast concrete slab joints across the whole pad on a regular bay spacing.
+  // Expansion joints on a regular bay spacing. The paving material carries
+  // its own much finer slab pattern, so these stay narrow and dark and read
+  // as the widely spaced structural joints a real apron has, rather than
+  // competing with the texture's own joints.
   for (const offset of seamOffsets(padHalf, SLAB_M)) {
-    parts.push(part("slab_seam", offset, 0, .16, padHalf * 2))
-    parts.push(part("slab_seam", 0, offset, padHalf * 2, .16))
+    parts.push(part("slab_seam", offset, 0, .12, padHalf * 2))
+    parts.push(part("slab_seam", 0, offset, padHalf * 2, .12))
   }
 
   // Restrained painted perimeter, inset so it never overhangs the pad edge.
