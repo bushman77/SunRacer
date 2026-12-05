@@ -4,7 +4,7 @@ defmodule Sunracer.Quest.Presentation do
   protocol is reused; completion refers to the mission, not the whole chapter.
   """
 
-  alias Sunracer.Quest.{Registry, State}
+  alias Sunracer.Quest.{LocalContact, Registry, State}
 
   def story(mission, %State{} = state, registry, receipt) do
     checks =
@@ -38,6 +38,7 @@ defmodule Sunracer.Quest.Presentation do
 
     content = mission.presentation
     prompt = prompt(mission, state)
+    remote = LocalContact.next_objective(mission, state)
 
     %{
       chapter: mission.chapter,
@@ -54,14 +55,24 @@ defmodule Sunracer.Quest.Presentation do
         speaker: content.speaker,
         station: content.station,
         text: prompt.text,
-        objective: prompt.objective,
+        objective: remote_objective(remote, prompt.objective),
         checks: checks,
-        action: nil
+        action: remote_action(remote)
       }
     }
   end
 
   def greeting(mission, %State{} = state), do: prompt(mission, state).text
+
+  defp remote_objective({_, entry}, _fallback),
+    do: "Travel to #{entry.location_name} and contact #{entry.name}"
+
+  defp remote_objective(nil, fallback), do: fallback
+
+  defp remote_action({_, entry}),
+    do: %{id: "contact_story", label: "Contact #{entry.name}"}
+
+  defp remote_action(nil), do: nil
 
   defp prompt(mission, %State{status: :active} = state) do
     if Enum.all?(mission.objectives, &MapSet.member?(state.completed, &1.id)),

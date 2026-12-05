@@ -17,6 +17,7 @@ defmodule Sunracer.Quest.Station do
     Dialogue,
     Engine,
     Event,
+    LocalContact,
     Persistence,
     Presentation,
     State
@@ -74,6 +75,34 @@ defmodule Sunracer.Quest.Station do
   @doc "Read-only HUD projection; absent/ineligible scripted assignments leave the legacy HUD intact."
   def story_snapshot(pilot_id) do
     if catalog = active_catalog(), do: project_story(catalog, pilot_id, nil)
+  end
+
+  @doc "Read-only local communications projection for an outstanding scripted objective."
+  def local_contact(pilot_id) do
+    if catalog = active_catalog() do
+      catalog
+      |> entries(pilot_id, nil, fn _ -> true end)
+      |> Enum.find_value(fn {mission, state, facts} ->
+        LocalContact.offer(mission, state, catalog.registry, facts)
+      end)
+    end
+  end
+
+  @doc false
+  # Internal only: World has just revalidated the channel-owned voyage token,
+  # authenticated session, navigation and ship condition. Never call from a
+  # client payload or from ordinary station dialogue.
+  def local_talk(session_id, pilot_id, %{mission_id: id, topic: topic} = contact) do
+    with catalog when is_map(catalog) <- active_catalog(),
+         ^contact <- local_contact(pilot_id),
+         %{id: ^id} <- Map.get(catalog.topics, topic),
+         {:ok, entry} <- LocalContact.lookup(contact.station_id, contact.npc_id),
+         reply <- LocalContact.reply(%{station: contact.station_id, npc: contact.npc_id}, entry),
+         {:ok, response, nil} <- handle(catalog, session_id, pilot_id, reply, topic, nil) do
+      {:ok, Map.take(response, [:message, :story])}
+    else
+      _ -> {:error, :local_story_contact_required}
+    end
   end
 
   # Prefer an active assignment, then an eligible offer, then a completed

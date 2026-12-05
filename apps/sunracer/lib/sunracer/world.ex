@@ -449,7 +449,9 @@ defmodule Sunracer.World do
   def local_story_contact(session_id) do
     with {:ok, session} <- SessionManager.fetch(SessionManager, session_id),
          %{chapter: "sol.leaked_routes"} = progress <- Story.progress(session.player_id),
-         %{} = contact <- LeakedRoutes.local_contact(progress),
+         %{} = contact <-
+           LeakedRoutes.local_contact(progress) ||
+             Sunracer.Quest.Station.local_contact(session.player_id),
          {:ok, navigation} <- Simulation.solar_snapshot(session_id),
          true <- LeakedRoutes.local_contact_available?(contact, navigation),
          {:ok, %{map_id: map_id}} <- region_for_player(session.player_id),
@@ -465,10 +467,17 @@ defmodule Sunracer.World do
 
   @doc "Revalidate the channel-owned contact before recording the selected topic."
   def local_story_talk(session_id, token, topic) do
-    with {:ok, %{npc_id: npc_id, topic: ^topic}, ^token} <- local_story_contact(session_id),
-         {:ok, session} <- SessionManager.fetch(SessionManager, session_id),
-         {:ok, message} <- local_story_topic(session.player_id, npc_id, topic) do
-      {:ok, %{message: message, story: Story.snapshot(session.player_id)}}
+    with {:ok, %{npc_id: npc_id, topic: ^topic} = contact, ^token} <-
+           local_story_contact(session_id),
+         {:ok, session} <- SessionManager.fetch(SessionManager, session_id) do
+      if Map.has_key?(contact, :mission_id) do
+        Sunracer.Quest.Station.local_talk(session_id, session.player_id, contact)
+      else
+        case local_story_topic(session.player_id, npc_id, topic) do
+          {:ok, message} -> {:ok, %{message: message, story: Story.snapshot(session.player_id)}}
+          _ -> {:error, :local_story_contact_required}
+        end
+      end
     else
       _ -> {:error, :local_story_contact_required}
     end

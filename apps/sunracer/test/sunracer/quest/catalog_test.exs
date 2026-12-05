@@ -4,7 +4,6 @@ defmodule Sunracer.Quest.CatalogTest do
   alias Sunracer.Quest.{Catalog, Loader}
 
   @root Path.expand("../../../priv/quests", __DIR__)
-  @mission "campaign/sol/following_money/account_holder.exs"
 
   setup do
     root = Path.join(System.tmp_dir!(), "quest-catalog-#{System.unique_integer([:positive])}")
@@ -29,6 +28,27 @@ defmodule Sunracer.Quest.CatalogTest do
       end)
 
     assert log =~ "Quest catalog validation failed"
+  end
+
+  test "catalog accepts a known remote identity but rejects an impersonator", %{root: root} do
+    File.cp_r!(@root, root)
+    path = Path.join(root, "sol/venus/nadia_pell.exs")
+    File.mkdir_p!(Path.dirname(path))
+
+    definition = %{
+      npc: "venus_auditor",
+      station: "sol:remote:venus",
+      name: "Nadia Pell",
+      revision: 1,
+      topics: [%{id: "quest.test.remote", label: "Confirm", response: "Confirmed"}]
+    }
+
+    File.write!(path, inspect(definition, limit: :infinity))
+    assert {:ok, catalog} = Catalog.build(root)
+    assert Map.has_key?(catalog.registry, {definition.station, definition.npc})
+
+    File.write!(path, inspect(%{definition | name: "Impersonator"}, limit: :infinity))
+    assert {:error, {:unknown_roster_contact, _, _}} = Catalog.build(root)
   end
 
   test "discovers distinct missions and rejects topic reuse or duplicate identity", %{root: root} do

@@ -4,7 +4,7 @@ defmodule Sunracer.Quest.Catalog do
   require Logger
 
   alias Core.World.StationAttendants
-  alias Sunracer.Quest.{Loader, Router}
+  alias Sunracer.Quest.{Loader, LocalContact, Router}
 
   @snapshot_key {__MODULE__, :snapshot}
 
@@ -121,10 +121,11 @@ defmodule Sunracer.Quest.Catalog do
 
   defp validate_roster(registry) do
     Enum.reduce_while(registry, :ok, fn {{station, npc}, definition}, :ok ->
-      if Enum.any?(
-           StationAttendants.public(station),
-           &(&1.id == npc and &1.name == definition.name)
-         ) do
+      if LocalContact.known?(station, npc, definition.name) or
+           Enum.any?(
+             StationAttendants.public(station),
+             &(&1.id == npc and &1.name == definition.name)
+           ) do
         {:cont, :ok}
       else
         {:halt, {:error, {:unknown_roster_contact, station, npc}}}
