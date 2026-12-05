@@ -33,6 +33,20 @@ def build_parser():
     return parser
 
 
+def colorspace(image):
+    """Read an image's colour space without tripping Blender's enum warning.
+
+    Internal datablocks such as Render Result and Viewer Node carry no valid
+    colour space, and reading the enum directly logs a bpy.rna warning.
+    """
+    try:
+        if not getattr(image, "has_data", True) and not image.filepath:
+            return ""
+        return image.colorspace_settings.name or ""
+    except (AttributeError, TypeError):
+        return ""
+
+
 def main(argv):
     import bpy
 
@@ -46,7 +60,7 @@ def main(argv):
             "file": Path(source).name,
             "size": list(image.size),
             "channels": image.channels,
-            "colorspace": image.colorspace_settings.name,
+            "colorspace": colorspace(image),
             "is_float": bool(image.is_float),
             "packed": bool(image.packed_file),
             "role": classify(source) or classify(image.name),
@@ -61,7 +75,7 @@ def main(argv):
                     continue
                 nodes.append({
                     "image": node.image.name,
-                    "colorspace": node.image.colorspace_settings.name,
+                    "colorspace": colorspace(node.image),
                     "role": classify(node.image.filepath_from_user() or node.image.name),
                 })
         materials.append({"name": material.name, "textures": nodes})
@@ -88,11 +102,15 @@ def main(argv):
         "materials": materials,
         "meshes": sorted(meshes, key=lambda m: (-m["triangles"], m["name"])),
         "roles": role_index([i["file"] for i in images]),
-        "missing_textures": sorted({
+        "missing_textures": sorted(({
+            "file": name, "role": classify(name),
+            "note": "preview scene asset, not a material map" if classify(name) is None
+                    else "material map is absent from the archive",
+        } for name in {
             Path(i.filepath_from_user() or i.filepath or i.name).name
             for i in bpy.data.images
             if not i.packed_file and i.filepath and not Path(i.filepath_from_user()).is_file()
-        }),
+        }), key=lambda entry: entry["file"]),
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2), encoding="utf-8")

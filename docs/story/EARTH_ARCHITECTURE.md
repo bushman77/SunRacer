@@ -59,12 +59,36 @@ The site approach parts the existing `surfaceSitePlan` already derives from the 
 
 ## Observed source contents
 
-From the owner's first run on Blender 4.1.1. `concrete_pavement` ships base colour, OpenGL normal, roughness and displacement, with **no ambient occlusion map** — which is why AO is optional rather than required. `asphalt_floor` and `corrugated_iron` yielded base colour, normal and roughness, with `corrugated_iron` also providing metalness. `utility_box_01` exported a single primitive. Displacement was correctly set aside in every case, and no DirectX normal was encountered.
+From the owner's run on Blender 4.1.1, all four archives inspected and converted.
+
+| Asset | Maps present | Set aside |
+| --- | --- | --- |
+| concrete_pavement | albedo, normal (`nor_gl`), roughness | displacement |
+| asphalt_floor | albedo, normal (`nor_gl`), roughness | displacement |
+| corrugated_iron | albedo, normal (`nor_gl`), roughness, metalness | displacement |
+| utility_box_01 | albedo, normal (`nor_gl`), roughness, metalness | — |
+
+**None of the four ships an ambient occlusion map**, which is why AO is optional rather than required. Only `corrugated_iron` and `utility_box_01` ship metalness. Every source map is 4096 × 4096; normal, roughness and metalness arrive as float EXR and base colour as JPEG. No DirectX normal was encountered, and displacement was set aside in every case.
+
+Two benign entries appear in the inspection reports and are not material gaps. `graffiti_shelter_1k.hdr` is the preview scene's lighting HDRI, referenced by the blend but absent from the archive; the report now labels it as a preview asset rather than a missing map. `Viewer Node` and `Render Result` are internal Blender datablocks with no pixels and no colour space; they are excluded from role selection. The material archives also contain preview sphere and plane meshes, which are irrelevant because material mode exports no geometry.
+
+## Measured output
+
+1K, base colour at quality 92 and linear maps at 95:
+
+| Asset | Output |
+| --- | --- |
+| concrete_pavement | 3 maps, 992,308 bytes |
+| asphalt_floor | 3 maps, 1,311,629 bytes |
+| corrugated_iron | 4 maps, 737,418 bytes |
+| utility_box_01 | 4,404 triangles, 750,484 byte GLB |
+
+Embedded into the client: 3 surfaces, 3,041,355 bytes of maps. The utility box is prepared but not embedded, because only material surfaces enter the module. Measured bundle effect: `app.js` 29.9 → 33.8 MB, `native_game.js` 29.6 → 33.5 MB, `helmet_gateway.js` 29.1 → 33.0 MB, so about +3.9 MB each, consistent with base64 overhead on 3.04 MB. esbuild's size warning was already present before this pass. If that growth needs trimming the levers are `--jpeg-quality`, `--data-quality` and `--resolution 512`; the 4K sources stay cached, so re-running costs nothing.
 
 ## Verification status
 
 Executed in the editing environment: 729 JS tests pass (705 before this pass, 24 added) and 36 Python pipeline tests pass. Archive extraction, SHA-256 cache addressing, role classification, the driver-to-Blender-script argument contracts and the whole offline `--check` and embedding path were exercised against synthetic fixture archives and a fixture pack.
 
-Verified on the owner's machine: all four archives extract, classify and convert, and Blender 4.1.1 writes every expected map. Draco is present in that build and stayed off, as intended.
+Verified on the owner's machine: the full pipeline runs end to end. All four archives extract, classify and convert; Blender 4.1.1 writes every expected map; the manifest validates; the module is generated; and `mix assets.build` and the native and SBS bundles all rebuild. Draco is present in that Blender build and stayed off, as intended.
 
-Not executed anywhere yet, and required before visual acceptance: a clean end-to-end run through `setup_earth_architecture_materials.py` producing the embedded module, `mix format`, `mix precommit`, the Phoenix server with the structure flags, actual rendering in browser, desktop and phone SBS, and measured frame time, draw calls, triangles and VRAM. No screenshots were taken and no GPU work was performed. Texture colour-space correctness on write, JPEG quality on the normal maps, the painted designation's orientation and the real tiling scale all need eyes on a running client; the first two are the specific risks created by writing linear data as JPEG.
+Not executed anywhere yet, and required before visual acceptance: `mix format`, `mix precommit`, the Phoenix server with `SUNRACER_SCRIPTED_QUESTS=1` and `SUNRACER_EARTH_STRUCTURES=1`, actual rendering in browser, desktop and phone SBS, and measured frame time, draw calls, triangles and VRAM. No screenshots have been taken and no GPU work has been performed, so nothing is known yet about how any of this looks. The specific risks to examine, in order: banding or mottling on the normal and roughness maps, since linear float data is now written through JPEG; whether the concrete and asphalt tile at a believable slab scale at eye height and at distance; the painted designation's orientation and legibility; and z-fighting or shimmer where decal bands meet at grazing angles.

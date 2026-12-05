@@ -1,3 +1,7 @@
+## 2026-12-05 — Realism pass 1: asset pipeline proven, visual review outstanding
+
+- Pipeline now verified end to end on the real archives: inspect, convert, manifest, embed and all three client bundles rebuild cleanly. 3,041,355 bytes of 1K maps embedded across concrete, asphalt and corrugated iron, costing about +3.9 MB per bundle; utility box prepared at 4,404 triangles and deliberately unplaced. Documentation corrected to record that no archive ships ambient occlusion. The milestone now turns entirely on owner visual acceptance of the landing pad and on the Mix tasks and server commissioning, none of which has been run; no rendering or performance claim exists yet.
+
 ## 2026-12-05 — Realism pass 1: pipeline corrections
 
 - First owner run surfaced a driver-to-Blender argument mismatch that blocked inspection, and payload sizes that correctly failed the manifest: 16-bit PNG normals at ~6 MiB per 1K map and a 6.3 MiB utility box. Both fixed by moving every map to 8-bit JPEG with a separate higher quality for linear data, forcing JPEG inside the GLB, and making the per-map allowance scale with resolution while the pack budget stays the real guard. Added the contract test that would have caught the argument bug. No change to the pad art, the client fallback behaviour or any validation that was deliberately left strict. Awaiting a clean end-to-end run and owner visual review.
