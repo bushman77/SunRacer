@@ -46,8 +46,9 @@ defmodule Sunracer.Quest.CatalogTest do
   test "discovers distinct missions and rejects topic reuse or duplicate identity", %{root: root} do
     File.cp_r!(@root, root)
     assert {:ok, original} = Catalog.build(root)
-    [mission, _ledger] = original.missions
+    mission = Enum.find(original.missions, &(&1.id == "sol.following_money.account_holder"))
     File.rm!(Path.join(root, "campaign/sol/following_money/mercury_ledger.exs"))
+    File.rm!(Path.join(root, "campaign/sol/following_money/chain_of_custody.exs"))
 
     # Make a second valid mission using separate topic IDs at the same posts.
     for path <- Path.wildcard(Path.join(root, "sol/**/*.exs")) do

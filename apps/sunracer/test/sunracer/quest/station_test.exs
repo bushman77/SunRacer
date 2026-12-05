@@ -4,7 +4,8 @@ defmodule Sunracer.Quest.StationTest do
   import Sunracer.AccountsFixtures
   alias Core.World.StationAttendants
   alias Sunracer.Accounts.PlayerAccount
-  alias Sunracer.Quest.{Catalog, LocalContact, Persistence, State, Station}
+  alias Sunracer.Quest.{Catalog, Combat, LocalContact, Persistence, State, Station}
+  alias Core.Universe.{GreenStarbase, StoryTraffic}
   alias Sunracer.Story.{Progress, Prologue, Reward}
 
   @green "sol:starbase:green"
@@ -88,7 +89,8 @@ defmodule Sunracer.Quest.StationTest do
     assert ctx.mission.id == "sol.following_money.account_holder"
     assert ctx.catalog.topics[ctx.mission.offer.topic] == ctx.mission
     assert map_size(ctx.catalog.registry) == 5
-    assert map_size(ctx.catalog.index) == 7
+    assert map_size(ctx.catalog.index) == 12
+    assert length(ctx.catalog.missions) == 3
   end
 
   test "unqualified pilot cannot open the offer", ctx do
@@ -242,15 +244,18 @@ defmodule Sunracer.Quest.StationTest do
     assert Station.story_snapshot(ctx.pilot) == nil
   end
 
-  test "Mercury Ledger requires the paid predecessor and Venus before atomic settlement at Orin", ctx do
+  test "complete chapter requires paid predecessors, Venus, Mercury, authorized combat and Juno", ctx do
     previous = Application.get_env(:sunracer, :scripted_quests_enabled)
     Application.put_env(:sunracer, :scripted_quests_enabled, true)
     on_exit(fn -> Application.put_env(:sunracer, :scripted_quests_enabled, previous) end)
 
     ledger = Enum.find(ctx.catalog.missions, &(&1.id == "sol.following_money.mercury_ledger"))
     [nadia, orin] = ledger.objectives
+    chain = Enum.find(ctx.catalog.missions, &(&1.id == "sol.following_money.chain_of_custody"))
+    [transit, delivery] = chain.objectives
 
     qualify(ctx, 500)
+    assert {:error, :invalid_station_topic} = talk(ctx, chain.offer)
     assert {:error, :invalid_station_topic} = talk(ctx, ledger.offer)
     accept(ctx)
     assert {:ok, _, nil} = talk(ctx, ctx.tarek.contact)
@@ -287,8 +292,9 @@ defmodule Sunracer.Quest.StationTest do
 
     assert {:ok, complete, nil} = talk(ctx, orin.contact)
     assert complete.quest.status == :completed
-    assert complete.story.complete
-    assert complete.story.reward.credits == 500
+    assert complete.story.mission_id == chain.id
+    refute complete.story.complete
+    assert complete.story.step == 1
     assert credits(ctx) == 1260
     assert {:ok, %State{status: :completed, evidence: evidence, processed: processed}} =
              Persistence.load(ledger, ctx.pilot)
@@ -299,6 +305,69 @@ defmodule Sunracer.Quest.StationTest do
     assert {:ok, review, nil} = talk(ctx, orin.contact)
     refute review.message =~ "Assignment complete."
     assert credits(ctx) == 1260
+
+    assert {:error, :quest_offer_required} = talk(ctx, chain.accept)
+    assert {:ok, _, context} = talk(ctx, chain.offer)
+    # Opening and closing the offer does not accept or arm the mission.
+    assert {:ok, %State{status: :available, attempts: %{}}} =
+             Persistence.load(chain, ctx.pilot)
+    assert {:ok, _, context2} = talk(ctx, chain.offer)
+    assert {:error, :quest_offer_required} =
+             talk(ctx, chain.accept, %{context | session_id: @session + 1})
+    assert {:ok, accepted, nil} = talk(ctx, chain.accept, context2)
+    assert accepted.story.mission_id == chain.id
+    assert accepted.story.step == 2
+    assert {:error, :invalid_station_topic} = talk(ctx, chain.turn_in)
+
+    nav = %{
+      system_id: "sol", status: :traveling, origin_id: "mercury",
+      destination_id: nil, destination_position_km: GreenStarbase.position_km(),
+      free_flight: false, logout_paused: false, pending_encounter: nil,
+      tactical_encounter: nil, travel_distance_km: 100.0,
+      distance_travelled_km: 12.0, voyage_number: 7
+    }
+
+    stage = fn script, voyage ->
+      id = StoryTraffic.intercept_id(ctx.pilot, script, voyage)
+      {:ok, %{pending_encounter: %{id: id}}}
+    end
+    receipt = fn _ -> nil end
+    assert :ignored = Combat.advance(ctx.catalog, ctx.pilot, %{nav | origin_id: "venus"}, stage, receipt)
+    assert :staged = Combat.advance(ctx.catalog, ctx.pilot, nav, stage, receipt)
+    id = StoryTraffic.intercept_id(ctx.pilot, :following_money_intercept, 7)
+    report = %{encounter_id: id, voyage_number: 7,
+               contact_id: StoryTraffic.contact_id(ctx.pilot, :following_money_intercept)}
+
+    assert {:ok, failed, []} = Combat.settle(ctx.catalog, ctx.pilot, id, :retreat, report)
+    assert failed.attempts[transit.id].status == :failed
+    assert {:error, :invalid_station_topic} = talk(ctx, chain.turn_in)
+    assert :ignored = Combat.advance(ctx.catalog, ctx.pilot, nav, stage, receipt)
+    assert :staged = Combat.advance(ctx.catalog, ctx.pilot, %{nav | voyage_number: 8}, stage, receipt)
+    next_id = StoryTraffic.intercept_id(ctx.pilot, :following_money_intercept, 8)
+    assert :ignored = Combat.settle(ctx.catalog, ctx.pilot, id, :victory, report)
+    assert {:ok, secured, []} =
+             Combat.settle(ctx.catalog, ctx.pilot, next_id, :victory,
+               %{report | encounter_id: next_id, voyage_number: 8})
+
+    assert secured.evidence == MapSet.new(["transit_secured"])
+    assert %{mission_id: mission_id, step: 3, complete: false} = Station.story_snapshot(ctx.pilot)
+    assert mission_id == chain.id
+    assert credits(ctx) == 1260
+
+    assert {:ok, complete, nil} = talk(ctx, delivery.contact)
+    assert complete.quest.status == :completed
+    assert complete.story.complete
+    assert complete.story.reward.credits == 700
+    assert complete.story.prompt.objective =~ "Following the Money complete"
+    assert {:ok, %State{status: :completed, evidence: evidence}} =
+             Persistence.load(chain, ctx.pilot)
+    assert evidence == MapSet.new(["transit_secured", "ledger_delivered"])
+    assert %Reward{credits: 700} = Persistence.reward_receipt(chain, ctx.pilot)
+    assert credits(ctx) == 1960
+
+    assert {:ok, review, nil} = talk(ctx, delivery.contact)
+    refute review.message =~ "Assignment complete."
+    assert credits(ctx) == 1960
   end
 
   test "wrong station or contact cannot obtain evidence", ctx do

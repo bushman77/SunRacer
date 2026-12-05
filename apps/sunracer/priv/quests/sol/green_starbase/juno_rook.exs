@@ -34,6 +34,17 @@
       id: "following_money.accept_mercury_ledger",
       label: "Accept the assignment — 500 credits",
       response: "Travel to Venus and contact Nadia Pell through local ship communications."
+    },
+    %{
+      id: "following_money.deliver_ledger",
+      label: "Deliver the Mercury ledger",
+      response: """
+      Standing access, three operators, most of a year. Mercury confirms the access was actually used. And that onward instruction has no matching refinery dispatch. Someone could be assembling a map of freight movements, but we don't know why.
+
+      I still can't identify the account's owner. Dask's extract identifies a Jovian contractor and its registered handling point. We don't know whether it was paid or whether anything actually moved there. Seven hundred credits, and Dask's name stays off the circulated summary. I'll retain the signed source privately so the evidence remains verifiable.
+
+      Rest. Then we talk about what's moving through Jupiter.
+      """
     }
   ]
 }
