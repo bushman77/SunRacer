@@ -1,7 +1,8 @@
 // Procedural Earth development terrain. Bounded local tile pool, with
 // vertices and ground sampling matching the authoritative Core height field.
-import {GRID_STEP, terrainVertex, terrainHeight, TERRAIN_COVERAGE_HALF_M} from "./earth_terrain.mjs"
-import {DEM_SHA256} from "./earth_dem_data.mjs"
+import {GRID_STEP, terrainVertex, TERRAIN_COVERAGE_HALF_M} from "./earth_terrain.mjs"
+import {geographicTrees} from "./earth_vegetation.mjs"
+import {createEarthTreeRenderer} from "./earth_tree_renderer.mjs"
 import {surfaceViewSpec} from "./surface_view_distance.mjs"
 import {surfaceStructureBoxes} from "./surface_structure_boxes.mjs"
 import {facadePlan,facadeStyle} from "./surface_facade.mjs"
@@ -64,23 +65,7 @@ export function terrainTileData(tile) {
 
 // Sparse, repeatable vegetation. These are decorative meshes only, not
 // harvestable entities or collision obstacles. Do not plant on the pad.
-export function terrainTrees(tile) {
-  const trees=[]
-  for(let j=0;j<10;j++) for(let i=0;i<10;i++){
-    const a=tile.i*10+i,b=tile.j*10+j
-    const hash=(a*73856093+b*19349663)>>>0
-    const x=tile.x-250+i*50+10+(hash%31)
-    const z=tile.z-250+j*50+10+((hash>>>8)%31)
-    if(Math.max(Math.abs(x),Math.abs(z))<120)continue
-    // Clusters of forest alternate with open grassland.
-    const forest=.5+.5*Math.sin(x/270)*Math.cos(z/330)
-    if((hash%100)/100>forest*.65)continue
-    const h=terrainHeight(x,z)
-    if(h>230 && !DEM_SHA256)continue
-    trees.push({x,z,h,size:11+(hash%13),yaw:(hash%628)/100})
-  }
-  return trees
-}
+export function terrainTrees(tile) { return geographicTrees(tile) }
 
 export function buildEarthSurface(interior) {
   const T = interior.THREE
@@ -114,25 +99,11 @@ export function buildEarthSurface(interior) {
     pool.push(slot)
     return slot
   }
-  const trunkMaterial = material(0x69533c)
-  const pineMaterial = material(0x315c31)
-  const trunkGeometry = new T.CylinderGeometry(.13,.22,1,5)
-  const pineGeometry = new T.ConeGeometry(1,1,7)
-  interior.geometries.push(trunkGeometry,pineGeometry)
-  const treeCapacity = 49*100
-  const trunks = new T.InstancedMesh(trunkGeometry,trunkMaterial,treeCapacity)
-  const crowns = new T.InstancedMesh(pineGeometry,pineMaterial,treeCapacity)
-  for(const mesh of [trunks,crowns]){
-    mesh.count=0
-    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
-    mesh.frustumCulled=false
-    group.add(mesh)
-  }
-  const transform = new T.Object3D()
+  const vegetation=createEarthTreeRenderer(T,group,{lowPower:interior.lowPower,ground,parseGltf:interior.parseGltf})
   // Instance buffers need explicit disposal in addition to geometry/materials.
   interior.disposeSurface = () => {
     surfaceMaterials.dispose()
-    trunks.dispose();crowns.dispose()
+    vegetation.dispose()
     for (const slot of pool) slot.mesh.geometry.dispose()
     pool.length = 0
   }
@@ -274,6 +245,7 @@ export function buildEarthSurface(interior) {
     const x = pose?.x ?? 0, z = pose?.z ?? 0
     const tiles = surfaceTiles(x,z,ring)
     const key = ring+":"+tiles.map(t=>t.i+":"+t.j).join(",")
+    vegetation.update(x,z,surfaceTiles(x,z))
     if (key === previous) return
     previous = key
     const wanted = new Set(tiles.map(t=>t.i+":"+t.j))
@@ -307,24 +279,6 @@ export function buildEarthSurface(interior) {
       slot.mesh.geometry.dispose()
       pool.splice(i,1)
     }
-    let count=0
-    // Preserve the existing nearby vegetation budget, independent of terrain range.
-    for(const tile of surfaceTiles(x,z))for(const tree of terrainTrees(tile)){
-      if(interior.lowPower && count>=1000)break
-      const {x,z,h,size,yaw}=tree
-      transform.rotation.set(0,yaw,0)
-      transform.position.set(x,ground+h+size*.23,z)
-      transform.scale.set(size*.28,size*.46,size*.28)
-      transform.updateMatrix()
-      trunks.setMatrixAt(count,transform.matrix)
-      transform.position.set(x,ground+h+size*.63,z)
-      transform.scale.set(size*.23,size*.76,size*.23)
-      transform.updateMatrix()
-      crowns.setMatrixAt(count,transform.matrix)
-      count++
-    }
-    trunks.count=count;crowns.count=count
-    trunks.instanceMatrix.needsUpdate=true;crowns.instanceMatrix.needsUpdate=true
   }
   interior.updateSurface({x:0,z:0})
 }

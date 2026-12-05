@@ -170,7 +170,7 @@ export class StereoSpaceView {
     this.hangar = new GreenStarbaseInterior(THREE, this.hangarScene, {
       // Optional local character asset. The GLB is packaged with the desktop
       // client; the paired SBS display fetches it once as a static file.
-      loadGltf: url => new GLTFLoader().loadAsync(url),
+      loadGltf: url => new GLTFLoader().loadAsync(url), parseGltf: bytes => new GLTFLoader().parseAsync(bytes, ""),
     })
     this.interiorStationId = null
     this.interiorActive = false
@@ -1147,7 +1147,7 @@ export class StereoSpaceView {
       if (stationId !== this.interiorStationId) {
         this.hangar.dispose()
         this.hangar = new GreenStarbaseInterior(THREE, this.hangarScene, {
-          layout: stationLayout(stationId), loadGltf: url => new GLTFLoader().loadAsync(url),
+          layout: stationLayout(stationId), loadGltf: url => new GLTFLoader().loadAsync(url), parseGltf: bytes => new GLTFLoader().parseAsync(bytes, ""),
         })
         this.interiorStationId = stationId
         this.stationViewPose = null

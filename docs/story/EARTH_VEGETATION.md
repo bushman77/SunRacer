@@ -1,0 +1,27 @@
+# Earth vegetation and tree LOD
+
+Run the existing terrain virtualenv interpreter from repository root:
+
+```sh
+"$HOME/.venvs/sunracer-terrain/bin/python" scripts/setup_earth_vegetation.py
+```
+
+Uses ESA WorldCover 2021 v200 (CC BY 4.0, https://doi.org/10.5281/zenodo.7254221), reads the two intersecting 3-degree COGs and resamples nearest-neighbor to the same WGS84 AEQD arrival frame as the local DEM. Crop 800×800 at 20 m; class 10 only permits trees. --offline uses cached crop; --source-dir accepts local TIFFs. No live fetch during gameplay. Geographic data is current-era inspiration, not a future Earth species census. Pine/fir selected by an elevation heuristic; LANDFIRE and canopy density still need integration.
+
+## Poly Haven models (CC0)
+
+Download [Pine Tree 01](https://polyhaven.com/a/pine_tree_01) and [Fir Tree 01](https://polyhaven.com/a/fir_tree_01). In Blender isolate one upright tree per file, simplify mesh and use 1K or smaller maps, export self-contained GLB 2.0 with embedded images, no Draco/meshopt, animations or skins. Each GLB <=8 MiB, <=15,000 triangles and <=8 mesh primitives; single-material mesh primitives. The importer rejects oversize files; it does not automatically decimate or validate species.
+
+```sh
+python3 scripts/setup_earth_tree_models.py --pine /path/to/pine.glb --fir /path/to/fir.glb
+```
+
+Both generated modules stay local (do not commit). Release builds currently use the fallback until a reviewed pack is integrated into packaging. Embedded GLBs load via parseAsync; same geometry normalized to one unit height, instanced per primitive. Invalid or absent GLBs retain fallback.
+
+## Distance tiers
+
+Desktop: <=110 m near (24), <=500 m middle (700), <=1600 m far (3500).
+Low-power: <=65 m near (6), <=250 m middle (180), <=950 m far (1000).
+Overflow drops to lower tier; far overflow culled. Near uses optimized GLB when loaded, otherwise same layered tree geometry as middle; far is low-poly silhouette, not a textured billboard yet. Candidate positions fixed; LOD recomputed after 12 m movement or tile change. No tree collision, logging or harvest.
+
+Run npm test --prefix apps/sunracer_web/assets and mix precommit, rebuild native assets and test desktop/SBS. Check forest distribution, model scale, alpha foliage, LOD transitions, frame time and memory. No real asset imports or GPU tests run in editing environment.

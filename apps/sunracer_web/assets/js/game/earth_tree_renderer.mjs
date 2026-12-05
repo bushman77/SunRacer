@@ -1,0 +1,134 @@
+import {EARTH_TREE_MODELS} from "./earth_tree_models_data.mjs"
+import {geographicTrees,treeLodPlan,treeLodProfile} from "./earth_vegetation.mjs"
+
+const types=["pine","fir"]
+function fallbackGeometry(T,type,far){
+  const positions=[],normals=[],colors=[]
+  const append=(g,x,y,z,color)=>{
+    g.translate(x,y,z)
+    const flat=g.index?g.toNonIndexed():g
+    const p=flat.getAttribute("position"),n=flat.getAttribute("normal"),c=new T.Color(color)
+    for(let i=0;i<p.count;i++){
+      positions.push(p.getX(i),p.getY(i),p.getZ(i))
+      normals.push(n.getX(i),n.getY(i),n.getZ(i))
+      colors.push(c.r,c.g,c.b)
+    }
+    if(flat!==g)flat.dispose()
+    g.dispose()
+  }
+  const pine=type==="pine",sides=far?4:7
+  append(new T.CylinderGeometry(.006,.016,1,sides),0,.5,0,0x65503a)
+  const tiers=far?2:5,base=pine?.36:.14,spread=pine?.14:.19
+  for(let i=0;i<tiers;i++){
+    const t=i/tiers,y=base+t*(1-base),height=Math.min((1-base)*.58,1-y)
+    append(new T.ConeGeometry(spread*(1-t*.78),height,sides),0,y+height/2,0,
+      i%2?0x355b37:0x3c6340)
+  }
+  append(new T.ConeGeometry(spread*.22,.2,sides),0,.9,0,0x355b37)
+  const g=new T.BufferGeometry()
+  for(const [key,array] of [["position",positions],["normal",normals],["color",colors]])
+    g.setAttribute(key,new T.BufferAttribute(new Float32Array(array),3))
+  g.computeBoundingSphere()
+  return g
+}
+function disposeModel(root){
+  const geometries=new Set(),materials=new Set(),textures=new Set()
+  root?.traverse(o=>{
+    if(o.geometry)geometries.add(o.geometry)
+    for(const m of (Array.isArray(o.material)?o.material:[o.material])){
+      if(!m)continue
+      materials.add(m)
+      for(const v of Object.values(m))if(v?.isTexture)textures.add(v)
+    }
+  })
+  geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose())
+}
+
+export function createEarthTreeRenderer(T,group,{lowPower=false,ground=-4.75,parseGltf=null}={}){
+  const profile=treeLodProfile(lowPower)
+  const fallbackMaterial=new T.MeshStandardMaterial({vertexColors:true,roughness:1})
+  const batches=new Map(),models=new Map(),cache=new Map()
+  let disposed=false,last=null,dirty=true
+  const transform=new T.Object3D()
+  const makeBatch=(geometry,material,cap)=>{
+    const mesh=new T.InstancedMesh(geometry,material,cap)
+    mesh.count=0;mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    group.add(mesh);return mesh
+  }
+  for(const type of types)for(const tier of ["near","mid","far"]){
+    const geometry=fallbackGeometry(T,type,tier==="far")
+    batches.set(type+":"+tier,makeBatch(geometry,fallbackMaterial,profile[tier+"Cap"]))
+  }
+  function installModel(type,root){
+    root.updateMatrixWorld(true)
+    const box=new T.Box3().setFromObject(root)
+    const size=box.getSize(new T.Vector3()),center=box.getCenter(new T.Vector3())
+    if(!Number.isFinite(size.y)||size.y<=0||size.x/size.y>1.3||size.z/size.y>1.3)
+      throw Error("Expected one upright tree specimen")
+    const normalization=new T.Matrix4().makeScale(1/size.y,1/size.y,1/size.y)
+      .multiply(new T.Matrix4().makeTranslation(-center.x,-box.min.y,-center.z))
+    const parts=[]
+    let triangles=0
+    root.traverse(o=>{
+      if(!o.isMesh)return
+      if(o.isSkinnedMesh||o.isInstancedMesh||Array.isArray(o.material)||!o.geometry?.getAttribute("position"))
+        throw Error("Expected static single-material tree meshes")
+      triangles+=(o.geometry.index?.count??o.geometry.getAttribute("position").count)/3
+      parts.push(o)
+    })
+    if(!parts.length||parts.length>8||triangles>15000)throw Error("Tree geometry budget exceeded")
+    const meshes=[]
+    try{
+      for(const o of parts){
+        const geometry=o.geometry.clone().applyMatrix4(normalization.clone().multiply(o.matrixWorld))
+        meshes.push(makeBatch(geometry,o.material,profile.nearCap))
+      }
+    }catch(error){
+      for(const mesh of meshes){group.remove(mesh);mesh.geometry.dispose();mesh.dispose()}
+      throw error
+    }
+    models.set(type,{root,meshes});dirty=true
+  }
+  if(typeof parseGltf==="function")for(const type of types){
+    const value=EARTH_TREE_MODELS?.models?.[type]?.base64
+    if(typeof value!=="string"||value.length>12*1024*1024)continue
+    Promise.resolve().then(()=>parseGltf(Uint8Array.from(atob(value),c=>c.charCodeAt(0)).buffer))
+      .then(gltf=>{
+        if(disposed){disposeModel(gltf?.scene);return}
+        try{installModel(type,gltf.scene)}catch{disposeModel(gltf?.scene)}
+      }).catch(()=>{})
+  }
+  function update(x,z,tiles){
+    const tileKey=tiles.map(t=>t.i+":"+t.j).join(",")
+    if(!dirty&&last?.tileKey===tileKey&&Math.hypot(last.x-x,last.z-z)<12)return
+    dirty=false;last={x,z,tileKey}
+    const active=new Set(tiles.map(t=>t.i+":"+t.j))
+    for(const key of cache.keys())if(!active.has(key))cache.delete(key)
+    for(const tile of tiles){
+      const key=tile.i+":"+tile.j
+      if(!cache.has(key))cache.set(key,geographicTrees(tile))
+    }
+    const trees=[...cache.values()].flat()
+    const plan=treeLodPlan(trees,x,z,lowPower)
+    for(const mesh of batches.values())mesh.count=0
+    for(const model of models.values())for(const mesh of model.meshes)mesh.count=0
+    for(const [tier,list] of Object.entries(plan))for(const t of list){
+      const targets=tier==="near"&&models.has(t.type)?models.get(t.type).meshes:[batches.get(t.type+":"+tier)]
+      transform.position.set(t.x,ground+t.h,t.z);transform.rotation.set(0,t.yaw,0)
+      transform.scale.set(t.size*t.width,t.size,t.size*t.width);transform.updateMatrix()
+      for(const mesh of targets)mesh.setMatrixAt(mesh.count++,transform.matrix)
+    }
+    for(const mesh of [...batches.values(),...[...models.values()].flatMap(m=>m.meshes)])
+      mesh.instanceMatrix.needsUpdate=true
+  }
+  return {update,dispose(){
+    disposed=true;cache.clear()
+    for(const mesh of batches.values()){group.remove(mesh);mesh.geometry.dispose();mesh.dispose()}
+    fallbackMaterial.dispose()
+    for(const {root,meshes} of models.values()){
+      for(const mesh of meshes){group.remove(mesh);mesh.geometry.dispose();mesh.dispose()}
+      disposeModel(root)
+    }
+    models.clear()
+  }}
+}
