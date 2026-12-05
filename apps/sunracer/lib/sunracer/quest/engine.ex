@@ -146,13 +146,21 @@ defmodule Sunracer.Quest.Engine do
 
   @doc "Checks previously read prerequisite facts; not a substitute for transactional authorization."
   def eligible?(
-        requirement,
-        %{chapter: chapter, complete: true, skipped: false, flags: flags, receipts: receipts}
+        %{mission_id: id, chapter: chapter, flags: required, receipts: expected},
+        %{mission_id: id, chapter: chapter, complete: true, flags: flags, receipts: receipts}
       )
       when is_map(flags) and is_list(receipts) do
-    chapter == requirement.chapter and
-      Enum.all?(requirement.flags, &(Map.get(flags, &1) == true)) and
-      Enum.all?(requirement.receipts, &(&1 in receipts))
+    Enum.all?(required, &(Map.get(flags, &1) == true)) and
+      Enum.all?(expected, &(&1 in receipts))
+  end
+
+  def eligible?(
+        %{chapter: chapter, flags: required, receipts: expected} = requirement,
+        %{chapter: chapter, complete: true, skipped: false, flags: flags, receipts: receipts}
+      )
+      when map_size(requirement) == 3 and is_map(flags) and is_list(receipts) do
+    Enum.all?(required, &(Map.get(flags, &1) == true)) and
+      Enum.all?(expected, &(&1 in receipts))
   end
 
   def eligible?(_, _), do: false

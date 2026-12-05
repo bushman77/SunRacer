@@ -78,12 +78,30 @@ defmodule Sunracer.Quest.CatalogTest do
       File.write!(path, inspect(candidate, limit: :infinity, printable_limit: :infinity))
     end
 
+    requirement = %{
+      mission_id: mission.id,
+      chapter: mission.chapter,
+      flags: Enum.map(mission.objectives, & &1.evidence),
+      receipts: [mission.id]
+    }
+
+    second = %{second | prerequisite: requirement}
     write.(second)
     assert {:ok, catalog} = Catalog.build(root)
     assert length(catalog.missions) == 2
     assert map_size(catalog.index) == 8
     assert catalog.topics[mission.offer.topic] == mission
     assert catalog.topics[second.offer.topic] == second
+
+    write.(%{second | prerequisite: %{requirement | flags: ["not_authored"]}})
+    assert {:error, {:unknown_mission_evidence, _}} = Catalog.build(root)
+
+    missing = mission.chapter <> ".missing"
+    write.(%{second | prerequisite: %{requirement | mission_id: missing, receipts: [missing]}})
+    assert {:error, {:unknown_or_ambiguous_mission_dependency, _}} = Catalog.build(root)
+
+    write.(%{second | prerequisite: %{requirement | mission_id: second.id, receipts: [second.id]}})
+    assert {:error, :cyclic_mission_dependency} = Catalog.build(root)
 
     write.(%{second | id: mission.id})
     assert {:error, :duplicate_mission_revision} = Catalog.build(root)

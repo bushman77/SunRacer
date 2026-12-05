@@ -3,7 +3,7 @@ defmodule Sunracer.Quest.PersistenceTest do
 
   import Sunracer.AccountsFixtures
   alias Sunracer.Accounts.PlayerAccount
-  alias Sunracer.Quest.{Codec, Event, Instance, Loader, Persistence, Router, State}
+  alias Sunracer.Quest.{Codec, Engine, Event, Instance, Loader, Persistence, Router, State}
   alias Sunracer.Story.{Progress, Reward, Prologue}
 
   @root Path.expand("../../../priv/quests", __DIR__)
@@ -140,6 +140,56 @@ defmodule Sunracer.Quest.PersistenceTest do
     assert %Instance{status: "completed", completed_at: %DateTime{}} = row(ctx)
     assert :ignored = record(ctx, :turn_in, ctx.mission.turn_in, "finish-again")
     assert credits(ctx) == 760
+  end
+
+  test "successor unlocks only after the same pilot's committed predecessor and receipt", ctx do
+    qualify(ctx, 500)
+    requirement = %{
+      mission_id: ctx.mission.id,
+      chapter: ctx.mission.chapter,
+      flags: Enum.map(ctx.mission.objectives, & &1.evidence),
+      receipts: [ctx.mission.id]
+    }
+
+    # Synthetic successor tests the persistence seam without publishing
+    # unfinished Mercury Ledger content or introducing a new station topic.
+    second = %{ctx.mission | id: ctx.mission.chapter <> ".test_successor", prerequisite: requirement}
+    assert {:ok, registry} = Loader.load(@root)
+    assert {:ok, index} = Router.new([ctx.mission, second], registry)
+    successor = %{ctx | mission: second, index: index}
+    eligible = fn ->
+      Engine.eligible?(requirement, Persistence.prerequisite(second, ctx.pilot, index))
+    end
+
+    refute eligible.()
+    assert :ignored = record(successor, :accept, second.accept, "early")
+    accept(ctx)
+    objectives(ctx)
+    refute eligible.()
+    assert :ignored = record(successor, :accept, second.accept, "not-turned-in")
+    assert {:ok, _, [_]} = record(ctx, :turn_in, ctx.mission.turn_in, "finish")
+    assert eligible.()
+
+    other = %{successor | pilot: player_account_fixture().id}
+    refute Engine.eligible?(requirement, Persistence.prerequisite(second, other.pilot, index))
+    assert :ignored = record(other, :accept, second.accept, "other-pilot")
+
+    receipt = reward(ctx)
+    Repo.delete!(receipt)
+    refute eligible.()
+    assert :ignored = record(successor, :accept, second.accept, "missing-receipt")
+    refute row(successor)
+
+    Repo.insert!(%Reward{user_id: ctx.pilot, reward_id: receipt.reward_id,
+      credits: receipt.credits, details: receipt.details})
+    assert eligible.()
+    assert {:ok, %State{status: :active}, []} =
+             record(successor, :accept, second.accept, "eligible")
+
+    assert :ignored = record(successor, :accept, second.accept, "repeat")
+    assert credits(ctx) == 760
+    assert reward(ctx).credits == 300
+    assert {:ok, %State{status: :completed}} = Persistence.load(ctx.mission, ctx.pilot)
   end
 
   test "zero balance uses the full advance and settles 260 credits", ctx do

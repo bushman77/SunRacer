@@ -24,7 +24,8 @@ defmodule Sunracer.Quest.Router do
       end
     end)
     |> case do
-      {:ok, index, _ids} -> {:ok, index}
+      {:ok, index, _ids} ->
+        with :ok <- Campaign.validate_sequence(missions), do: {:ok, index}
       error -> error
     end
   end

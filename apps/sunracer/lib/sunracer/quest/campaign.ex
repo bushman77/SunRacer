@@ -105,7 +105,68 @@ defmodule Sunracer.Quest.Campaign do
       nonempty_ids?(receipts)
   end
 
+  # A scripted successor requires one exact mission in its own chapter,
+  # its committed evidence and its immutable once-only reward receipt.
+  defp prerequisite?(
+         %{mission_id: id, chapter: chapter, flags: flags, receipts: [id]} = requirement,
+         chapter
+       )
+       when map_size(requirement) == 4 do
+    text?(id) and String.starts_with?(id, chapter <> ".") and nonempty_ids?(flags)
+  end
+
   defp prerequisite?(_, _), do: false
+
+  @doc "Validate the complete scripted mission dependency graph."
+  def validate_sequence(missions) do
+    by_id = Enum.group_by(missions, & &1.id)
+
+    with :ok <- Enum.reduce_while(missions, :ok, fn mission, :ok ->
+           case mission.prerequisite do
+             %{mission_id: id, chapter: chapter, flags: flags} ->
+               case Map.get(by_id, id) do
+                 [%{chapter: ^chapter} = previous] ->
+                   evidence = MapSet.new(previous.objectives, & &1.evidence)
+
+                   if MapSet.subset?(MapSet.new(flags), evidence),
+                     do: {:cont, :ok},
+                     else: {:halt, {:error, {:unknown_mission_evidence, mission.id}}}
+
+                 _ ->
+                   {:halt, {:error, {:unknown_or_ambiguous_mission_dependency, mission.id}}}
+               end
+
+             _ ->
+               {:cont, :ok}
+           end
+         end) do
+      if sequence_acyclic?(missions, MapSet.new()),
+        do: :ok,
+        else: {:error, :cyclic_mission_dependency}
+    end
+  end
+
+  defp sequence_acyclic?([], _done), do: true
+
+  defp sequence_acyclic?(remaining, done) do
+    {ready, waiting} =
+      Enum.split_with(remaining, fn
+        %{prerequisite: %{mission_id: id}} -> MapSet.member?(done, id)
+        _ -> true
+      end)
+
+    ready != [] and sequence_acyclic?(waiting, Enum.reduce(ready, done, &MapSet.put(&2, &1.id)))
+  end
+
+  @doc "Depth within a validated sequence, for completed-mission presentation."
+  def sequence_depth(%{prerequisite: %{mission_id: id}}, missions) do
+    case Enum.find(missions, &(&1.id == id)) do
+      nil -> 0
+      previous -> 1 + sequence_depth(previous, missions)
+    end
+  end
+
+  def sequence_depth(_, _), do: 0
 
   defp objective?(
          %{id: id, evidence: evidence, requires: requires, event: "dialogue", contact: contact} =

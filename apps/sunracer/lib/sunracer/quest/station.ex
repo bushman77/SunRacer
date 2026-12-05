@@ -10,7 +10,7 @@ defmodule Sunracer.Quest.Station do
 
   alias Core.World, as: Simulation
   alias Core.World.SessionManager
-  alias Sunracer.Quest.{Catalog, Dialogue, Engine, Event, Persistence, Presentation, State}
+  alias Sunracer.Quest.{Campaign, Catalog, Dialogue, Engine, Event, Persistence, Presentation, State}
 
   @context_seconds 300
   @mutation_kinds [:accept, :dialogue, :fee_confirmed, :turn_in]
@@ -47,7 +47,7 @@ defmodule Sunracer.Quest.Station do
         |> Enum.filter(fn {mission, _, _} ->
           reply.attendant_id == mission.offer.npc and reply.station_id == mission.offer.station
         end)
-        |> preferred()
+        |> preferred(catalog)
 
       case {topic, greeting} do
         {topic, {mission, state, _facts}} when topic in ["greeting", "contracts"] ->
@@ -67,9 +67,9 @@ defmodule Sunracer.Quest.Station do
   end
 
   # Prefer an active assignment, then an eligible offer, then a completed
-  # assignment. The catalog is sorted by stable ID for deterministic ties.
-  # Explicit campaign sequencing is a separate content contract.
-  defp preferred(entries) do
+  # assignment. Within completed assignments prefer the latest dependency
+  # depth, with stable ID as the deterministic tie-break.
+  defp preferred(entries, catalog) do
     Enum.min_by(
       entries,
       fn {mission, state, _facts} ->
@@ -80,7 +80,8 @@ defmodule Sunracer.Quest.Station do
             :completed -> 2
           end
 
-        {priority, mission.id}
+        depth = if state.status == :completed, do: Campaign.sequence_depth(mission, catalog.missions), else: 0
+        {priority, -depth, mission.id}
       end,
       fn -> nil end
     )
@@ -97,7 +98,7 @@ defmodule Sunracer.Quest.Station do
 
           _ ->
             case Persistence.load(mission, pilot_id) do
-              {:ok, state} -> {:ok, state, facts(mission, pilot_id, state)}
+              {:ok, state} -> {:ok, state, facts(catalog, mission, pilot_id, state)}
               error -> error
             end
         end
@@ -119,7 +120,7 @@ defmodule Sunracer.Quest.Station do
   end
 
   defp project_story(catalog, pilot_id, override) do
-    case preferred(entries(catalog, pilot_id, override, fn _ -> true end)) do
+    case preferred(entries(catalog, pilot_id, override, fn _ -> true end), catalog) do
       nil ->
         nil
 
@@ -191,7 +192,7 @@ defmodule Sunracer.Quest.Station do
 
   defp handle_mission(catalog, mission, session_id, pilot_id, reply, topic, previous) do
     with {:ok, state} <- Persistence.load(mission, pilot_id),
-         facts <- facts(mission, pilot_id, state),
+         facts <- facts(catalog, mission, pilot_id, state),
          {:ok, option} <-
            resolve(catalog, mission, state, reply, facts, previous, session_id, pilot_id, topic),
          {:ok, next, effects} <- execute(catalog, mission, pilot_id, reply, state, option) do
@@ -300,10 +301,10 @@ defmodule Sunracer.Quest.Station do
 
   defp execute(_catalog, _mission, _pilot_id, _reply, state, _option), do: {:ok, state, []}
 
-  defp facts(mission, pilot_id, %State{status: :available}),
-    do: %{pilot_id: pilot_id, prerequisite: Persistence.prerequisite(mission, pilot_id)}
+  defp facts(catalog, mission, pilot_id, %State{status: :available}),
+    do: %{pilot_id: pilot_id, prerequisite: Persistence.prerequisite(mission, pilot_id, catalog.index)}
 
-  defp facts(_mission, pilot_id, _state), do: %{pilot_id: pilot_id}
+  defp facts(_catalog, _mission, pilot_id, _state), do: %{pilot_id: pilot_id}
 
   defp context_for(%{kind: kind, id: topic}, session_id, pilot_id, mission, reply)
        when kind in [:offer, :fee_preview] do

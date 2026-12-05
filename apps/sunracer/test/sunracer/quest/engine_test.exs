@@ -116,6 +116,30 @@ defmodule Sunracer.Quest.EngineTest do
              Engine.apply(ctx.mission, ctx.state, e, %{ctx.facts | prerequisite: p})
   end
 
+  test "scripted prerequisite requires exact predecessor, evidence and receipt", ctx do
+    requirement = %{
+      mission_id: ctx.mission.id,
+      chapter: ctx.mission.chapter,
+      flags: ["clearing_counterparty", "depot_consignment"],
+      receipts: [ctx.mission.id]
+    }
+
+    facts = %{
+      mission_id: ctx.mission.id,
+      chapter: ctx.mission.chapter,
+      complete: true,
+      flags: Map.new(requirement.flags, &{&1, true}),
+      receipts: requirement.receipts
+    }
+
+    assert Engine.eligible?(requirement, facts)
+    refute Engine.eligible?(requirement, Map.delete(facts, :mission_id))
+    refute Engine.eligible?(requirement, %{facts | mission_id: "other"})
+    refute Engine.eligible?(requirement, %{facts | complete: false})
+    refute Engine.eligible?(requirement, %{facts | flags: %{}})
+    refute Engine.eligible?(requirement, %{facts | receipts: []})
+  end
+
   test "wrong acceptance topic and repeat acceptance are ignored", ctx do
     wrong = event(ctx.mission, :accept, ctx.mission.offer, "wrong")
     assert :ignored = Engine.apply(ctx.mission, ctx.state, wrong, ctx.facts)

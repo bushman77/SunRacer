@@ -67,8 +67,7 @@ defmodule Sunracer.Quest.Persistence do
     # transitions for this pilot, including first acceptance (no instance yet).
     with {%Progress{}, :missing_prologue} <-
            {lock_progress(pilot_id, Prologue.chapter()), :missing_prologue},
-         {%Progress{} = prior, :missing_prerequisite} <-
-           {lock_progress(pilot_id, mission.prerequisite.chapter), :missing_prerequisite},
+         {:ok, prior} <- lock_legacy_prerequisite(pilot_id, mission.prerequisite),
          {%PlayerAccount{} = account, :missing_account} <-
            {lock_account(pilot_id), :missing_account} do
       row = lock_instance(pilot_id, mission.id)
@@ -84,7 +83,7 @@ defmodule Sunracer.Quest.Persistence do
       facts = %{
         pilot_id: pilot_id,
         credit_balance: account.credits,
-        prerequisite: prerequisite_facts(prior, pilot_id, mission.prerequisite)
+        prerequisite: prerequisite_facts(prior, pilot_id, mission.prerequisite, index, true)
       }
 
       with {:ok, ^mission, ^state} <- Router.route(index, event, %{State.key(state) => state}),
@@ -114,19 +113,64 @@ defmodule Sunracer.Quest.Persistence do
   end
 
   @doc "Read-only eligibility facts; settlement always recomputes them under the existing locks."
-  def prerequisite(mission, pilot_id) do
+  def prerequisite(mission, pilot_id, index \\ %{}) do
     requirement = mission.prerequisite
-    prior = Repo.get_by(Progress, user_id: pilot_id, chapter: requirement.chapter)
-    prerequisite_facts(prior, pilot_id, requirement)
+
+    prior =
+      if not Map.has_key?(requirement, :mission_id),
+        do: Repo.get_by(Progress, user_id: pilot_id, chapter: requirement.chapter)
+
+    prerequisite_facts(prior, pilot_id, requirement, index, false)
   end
 
   @doc "Read the actual immutable mission payout, not the authored gross amount."
   def reward_receipt(mission, pilot_id),
     do: Repo.get_by(Reward, user_id: pilot_id, reward_id: mission.id)
 
-  defp prerequisite_facts(nil, _pilot_id, _requirement), do: nil
+  # The prologue and account locks serialize scripted settlement for a pilot.
+  # Scripted dependencies are checked after the account lock, without creating
+  # a legacy chapter row or acquiring a different pilot's locks.
+  defp lock_legacy_prerequisite(_pilot_id, %{mission_id: _}), do: {:ok, nil}
 
-  defp prerequisite_facts(prior, pilot_id, requirement) do
+  defp lock_legacy_prerequisite(pilot_id, requirement) do
+    case lock_progress(pilot_id, requirement.chapter) do
+      %Progress{} = prior -> {:ok, prior}
+      nil -> {:error, :missing_prerequisite}
+    end
+  end
+
+  defp prerequisite_facts(_prior, pilot_id, %{mission_id: id} = requirement, index, lock?) do
+    previous =
+      Enum.find_value(index, fn
+        {{^id, _, :accept, _}, definition} -> definition
+        _ -> nil
+      end)
+
+    row =
+      if lock?,
+        do: lock_instance(pilot_id, id),
+        else: Repo.get_by(Instance, user_id: pilot_id, mission_id: id)
+
+    with %{chapter: chapter} <- previous,
+         true <- chapter == requirement.chapter,
+         %Instance{completed_at: %DateTime{}} <- row,
+         {:ok, %State{status: :completed, owner: {:player, ^pilot_id}} = state} <-
+           Codec.decode(row, previous) do
+      %{
+        mission_id: id,
+        chapter: chapter,
+        complete: true,
+        flags: Map.new(state.evidence, &{&1, true}),
+        receipts: prerequisite_receipts(pilot_id, requirement.receipts)
+      }
+    else
+      _ -> nil
+    end
+  end
+
+  defp prerequisite_facts(nil, _pilot_id, _requirement, _index, _lock?), do: nil
+
+  defp prerequisite_facts(prior, pilot_id, requirement, _index, _lock?) do
     public = Story.public(prior)
 
     %{
