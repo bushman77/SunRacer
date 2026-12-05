@@ -28,10 +28,25 @@ def validate_tree(data):
     length = struct.unpack_from("<I", data, 12)[0]
     doc = json.loads(data[20:20+length])
     materials = doc.get("materials", [])
-    if not any(m.get("alphaMode") == "MASK" and
-               "baseColorTexture" in m.get("pbrMetallicRoughness", {})
-               for m in materials):
-        raise ValueError("No textured alpha-cutout foliage in exported GLB")
+    print("GLB materials:", [(m.get("name"), m.get("alphaMode", "OPAQUE"),
+                             "baseColorTexture" in m.get("pbrMetallicRoughness", {}))
+                            for m in materials], flush=True)
+    foliage = [m for m in materials if "_twig" in m.get("name", "")]
+    if not foliage or not all(m.get("alphaMode") == "MASK" and
+                              "baseColorTexture" in m.get("pbrMetallicRoughness", {})
+                              for m in foliage):
+        raise ValueError("Expected textured MASK mode on every twig material")
+    for material in foliage:
+        index = material["pbrMetallicRoughness"]["baseColorTexture"]["index"]
+        image = doc["images"][doc["textures"][index]["source"]]
+        if image.get("mimeType") != "image/png":
+            raise ValueError("Foliage base-color texture must preserve alpha as PNG")
+        view = doc["bufferViews"][image["bufferView"]]
+        bin_start = 20 + length + 8
+        offset = bin_start + view.get("byteOffset", 0)
+        png = data[offset:offset+view["byteLength"]]
+        if not png.startswith(b"\x89PNG\r\n\x1a\n") or len(png) < 26 or png[25] not in (4, 6):
+            raise ValueError("Foliage PNG has no explicit alpha channel")
     if not all("TEXCOORD_0" in p["attributes"]
                for mesh in doc.get("meshes", []) for p in mesh.get("primitives", [])):
         raise ValueError("Export lost UV coordinates")
@@ -73,6 +88,8 @@ def main():
                         continue
                     count = validate_tree(data)
                     print(f"Verified {name}: {count:,} triangles / {len(data):,} bytes", flush=True)
+                    # Keep validated specimen available even if the other one fails.
+                    shutil.copy2(output, cache/(name+"-near.glb"))
                     break
                 outputs[name] = output
             subprocess.run([sys.executable, str(ROOT/"scripts/setup_earth_tree_models.py"),

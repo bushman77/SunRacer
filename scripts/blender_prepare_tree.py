@@ -14,6 +14,64 @@ def triangles(obj):
     return sum(max(0, len(p.vertices)-2) for p in obj.data.polygons)
 
 
+def configure_foliage(material, source_name):
+    """Preserve provider diffuse/alpha maps and encode glTF MASK in the graph."""
+    tree = material.node_tree
+    nodes, links = tree.nodes, tree.links
+    shaders = [n for n in nodes if n.type == "BSDF_PRINCIPLED"]
+    if len(shaders) != 1:
+        raise RuntimeError("Expected one Principled foliage shader: " + source_name)
+    shader = shaders[0]
+
+    def texture(role):
+        prefix = source_name + "_" + role
+        def matches(image):
+            return image and (image.name.startswith(prefix + ".") or
+                              image.name.startswith(prefix + "_") or
+                              Path(image.filepath).name.startswith(prefix + "_"))
+        candidates = [n for n in nodes if n.type == "TEX_IMAGE" and matches(n.image)]
+        if len(candidates) == 1:
+            return candidates[0], False
+        if len(candidates) > 1:
+            raise RuntimeError("Ambiguous foliage texture nodes: " + prefix)
+        images = [i for i in bpy.data.images if matches(i)]
+        if len(images) != 1:
+            raise RuntimeError("Expected original foliage texture: " + prefix)
+        node = nodes.new("ShaderNodeTexImage")
+        node.image = images[0]
+        return node, True
+
+    diffuse, new_diffuse = texture("diff")
+    alpha, new_alpha = texture("alpha")
+    # Preserve the provider's Mapping/UV chain if either texture was missing
+    # from the copied material; never invent new UV coordinates.
+    for dest, created, other in ((diffuse, new_diffuse, alpha), (alpha, new_alpha, diffuse)):
+        if created and other.inputs["Vector"].is_linked:
+            links.new(other.inputs["Vector"].links[0].from_socket, dest.inputs["Vector"])
+    alpha.image.colorspace_settings.name = "Non-Color"
+    links.new(diffuse.outputs["Color"], shader.inputs["Base Color"])
+    # In Blender 4.2+ glTF detects MASK from a ROUND math node on Alpha.
+    # In 4.1 legacy export also relies on the explicit CLIP material setting.
+    if bpy.app.version >= (4, 2, 0):
+        cutoff = nodes.new("ShaderNodeMath")
+        cutoff.operation = "ROUND"
+        links.new(alpha.outputs["Color"], cutoff.inputs[0])
+        links.new(cutoff.outputs[0], shader.inputs["Alpha"])
+        material.surface_render_method = "DITHERED"
+    else:
+        links.new(alpha.outputs["Color"], shader.inputs["Alpha"])
+        material.blend_method = "CLIP"
+        material.alpha_threshold = .5
+    # Export the Principled shader, not provider-specific mixed BSDFs.
+    outputs = [n for n in nodes if n.type == "OUTPUT_MATERIAL" and n.is_active_output]
+    if len(outputs) != 1:
+        raise RuntimeError("Expected one active foliage material output: " + source_name)
+    links.new(shader.outputs["BSDF"], outputs[0].inputs["Surface"])
+    material.use_backface_culling = False
+    print("Foliage:", source_name, "diffuse:", diffuse.image.name,
+          "alpha:", alpha.image.name, "cutoff: 0.5", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--object", required=True)
@@ -22,8 +80,11 @@ def main():
     parser.add_argument("--target", type=int, default=14000)
     args = parser.parse_args(sys.argv[sys.argv.index("--")+1:])
     source = bpy.context.scene.objects.get(args.object)
-    if source is None or source.type != "MESH" or not source.data.uv_layers:
-        raise RuntimeError("Expected inspected textured tree: " + args.object)
+    if source is None or source.type != "MESH":
+        raise RuntimeError("Expected inspected tree mesh: " + args.object)
+    if not source.data.uv_layers:
+        attributes = [(a.name, a.domain, a.data_type) for a in source.data.attributes]
+        raise RuntimeError(f"Source has no UV layers: {args.object}; attributes: {attributes}")
     if source.modifiers or not 100 <= args.target <= 15000:
         raise RuntimeError("Expected static source and valid target")
     obj = source.copy()
@@ -62,9 +123,9 @@ def main():
                 if node.type == "TEX_IMAGE" and node.image:
                     images.add(node.image)
             if original.name.endswith("_twig"):
-                material.blend_method = "CLIP"
-                material.alpha_threshold = .45
-                material.use_backface_culling = False
+                configure_foliage(material, original.name)
+                images.update(node.image for node in material.node_tree.nodes
+                              if node.type == "TEX_IMAGE" and node.image)
         slot.material = materials[original]
     if not images:
         raise RuntimeError("No source textures found")
