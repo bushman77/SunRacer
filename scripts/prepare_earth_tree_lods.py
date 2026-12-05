@@ -46,14 +46,41 @@ def impostor_record(data):
     return record(data, width=512, height=512)
 
 
+def check_pack():
+    """Verify generated payloads before a native/SBS rebuild, without Blender."""
+    prefix = "export const EARTH_TREE_MODELS = "
+    text = OUTPUT.read_text(encoding="utf-8")
+    if prefix not in text:
+        raise ValueError("Missing generated tree pack; run prepare_earth_tree_lods.py")
+    pack = json.loads(text.split(prefix, 1)[1])
+    if not isinstance(pack, dict):
+        raise ValueError("Tree pack is absent; run prepare_earth_tree_lods.py")
+    for name in SPECIMENS:
+        for key, validator in (("models", validate_tree), ("middle", mid_record),
+                               ("impostors", impostor_record)):
+            item = pack.get(key, {}).get(name)
+            if not isinstance(item, dict):
+                raise ValueError(f"Missing {name} {key}; run prepare_earth_tree_lods.py")
+            data = base64.b64decode(item["base64"], validate=True)
+            if hashlib.sha256(data).hexdigest() != item["sha256"]:
+                raise ValueError(f"Checksum mismatch: {name} {key}")
+            validator(data)
+            print(f"Pack OK: {name} {key}: {len(data):,} bytes", flush=True)
+    print("Complete tree LOD pack verified; rebuild native and SBS assets.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="Validate existing pack only; no Blender")
     parser.add_argument("--pine", type=Path, default=Path.home()/"Downloads"/"pine_tree_01_4k.blend.zip")
     parser.add_argument("--fir", type=Path, default=Path.home()/"Downloads"/"fir_tree_01_4k.blend.zip")
     parser.add_argument("--cache-dir", type=Path, default=Path.home()/".cache"/"sunracer"/"tree-sources")
     parser.add_argument("--blender", default="blender")
     args = parser.parse_args()
     try:
+        if args.check:
+            check_pack()
+            return 0
         blender = shutil.which(args.blender)
         if not blender:
             raise ValueError("Blender executable not found")

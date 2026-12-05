@@ -245,7 +245,7 @@ export function buildEarthSurface(interior) {
     const x = pose?.x ?? 0, z = pose?.z ?? 0
     const tiles = surfaceTiles(x,z,ring)
     const key = ring+":"+tiles.map(t=>t.i+":"+t.j).join(",")
-    vegetation.update(x,z,surfaceTiles(x,z))
+    vegetation.update(x,z,tiles,ring*TILE_M)
     if (key === previous) return
     previous = key
     const wanted = new Set(tiles.map(t=>t.i+":"+t.j))

@@ -34,8 +34,20 @@ test("LOD has bounded budgets and never duplicates a tree",()=>{
 test("distance changes LOD without changing tree location",()=>{
   const trees=[{id:"tree",x:0,z:0}]
   assert.equal(treeLodPlan(trees,20,0).near[0],trees[0])
-  assert.equal(treeLodPlan(trees,200,0).mid[0],trees[0])
-  assert.equal(treeLodPlan(trees,300,0).cross[0],trees[0])
-  assert.equal(treeLodPlan(trees,1000,0).far[0],trees[0])
-  assert.equal(treeLodPlan(trees,2000,0).far.length,0)
+  assert.equal(treeLodPlan(trees,200,0).near[0],trees[0])
+  assert.equal(treeLodPlan(trees,600,0).mid[0],trees[0])
+  assert.equal(treeLodPlan(trees,1000,0).cross[0],trees[0])
+  assert.equal(treeLodPlan(trees,3000,0).far[0],trees[0])
+  assert.equal(treeLodPlan(trees,3000,0,false,2500).far.length,0)
+  assert.equal(treeLodPlan(trees,4100,0).far.length,0)
+})
+
+test("far forest remains represented across the selected view instead of exhausting nearest tiles",()=>{
+  const trees=Array.from({length:12000},(_,i)=>({id:String(i),x:1201+i*2799/12000,z:0}))
+  const plan=treeLodPlan(trees,0,0,false,4000)
+  assert.equal(plan.far.length,treeLodProfile().farCap)
+  assert.ok(plan.far.some(t=>t.x>3900))
+  assert.ok(plan.far.some(t=>t.x<1300))
+  assert.deepEqual(plan,treeLodPlan(trees,0,0,false,4000))
+  assert.ok(treeLodPlan(trees,0,0,false,1500).far.every(t=>t.x<=1500))
 })

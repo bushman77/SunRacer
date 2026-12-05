@@ -50,18 +50,34 @@ export function geographicTrees(tile,{classAt=vegetationClass,hasData=Boolean(ce
   return result
 }
 export function treeLodProfile(lowPower=false){
-  return lowPower?{near:65,mid:125,cross:250,far:950,nearCap:6,midCap:24,crossCap:180,farCap:1000}:
-    {near:110,mid:250,cross:500,far:1600,nearCap:24,midCap:96,crossCap:700,farCap:3500}
+  // Actual mesh tiers have hard caps independent of view distance.
+  return lowPower?{near:110,mid:300,cross:600,far:1450,nearCap:12,midCap:72,crossCap:420,farCap:1400}:
+    {near:250,mid:700,cross:1200,far:4000,nearCap:96,midCap:384,crossCap:1400,farCap:6500}
 }
-export function treeLodPlan(trees,x,z,lowPower=false){
+function stableRank(id){
+  let h=2166136261
+  for(let i=0;i<id.length;i++)h=Math.imul(h^id.charCodeAt(i),16777619)
+  h=Math.imul(h^(h>>>16),0x7feb352d)
+  return ((h^(h>>>15))>>>0)/4294967296
+}
+export function treeLodPlan(trees,x,z,lowPower=false,viewFar=Infinity){
   const p=treeLodProfile(lowPower),result={near:[],mid:[],cross:[],far:[]}
+  const far=Math.min(p.far,Number.isFinite(viewFar)?Math.max(0,viewFar):p.far)
   const ordered=trees.map(t=>({tree:t,d:Math.hypot(t.x-x,t.z-z)}))
-    .filter(t=>t.d<=p.far).sort((a,b)=>a.d-b.d||a.tree.id.localeCompare(b.tree.id))
+    .filter(t=>t.d<=far).sort((a,b)=>a.d-b.d||a.tree.id.localeCompare(b.tree.id))
+  const distant=[]
   for(const {tree,d} of ordered){
     if(d<=p.near&&result.near.length<p.nearCap)result.near.push(tree)
     else if(d<=p.mid&&result.mid.length<p.midCap)result.mid.push(tree)
     else if(d<=p.cross&&result.cross.length<p.crossCap)result.cross.push(tree)
-    else if(result.far.length<p.farCap)result.far.push(tree)
+    else distant.push({tree,d})
   }
+  // Do not exhaust all distant instances on the nearest hillside. Stable
+  // spatial sampling keeps trees represented all the way to the fog boundary.
+  if(distant.length>p.farCap){
+    for(const item of distant)item.rank=stableRank(item.tree.id)*(1+item.d/Math.max(1,far))
+    distant.sort((a,b)=>a.rank-b.rank||a.tree.id.localeCompare(b.tree.id))
+  }
+  result.far=distant.slice(0,p.farCap).map(item=>item.tree)
   return result
 }
