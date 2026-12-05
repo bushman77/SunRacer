@@ -130,11 +130,6 @@ defmodule Sunracer.Quest.Engine do
     end
   end
 
-  defp store_attempt(state, objective_id, encounter_id, voyage, status) do
-    attempt = %{encounter_id: encounter_id, voyage_number: voyage, status: status}
-    {:ok, %{state | attempts: Map.put(state.attempts, objective_id, attempt)}, []}
-  end
-
   defp complete_objective(state, event, %{event: "fee_confirmed"} = objective, facts) do
     case {Map.get(facts, :pilot_id), Map.get(facts, :credit_balance)} do
       {pilot_id, balance}
@@ -146,6 +141,11 @@ defmodule Sunracer.Quest.Engine do
       _ ->
         ignore(:insufficient_facts, event)
     end
+  end
+
+  defp store_attempt(state, objective_id, encounter_id, voyage, status) do
+    attempt = %{encounter_id: encounter_id, voyage_number: voyage, status: status}
+    {:ok, %{state | attempts: Map.put(state.attempts, objective_id, attempt)}, []}
   end
 
   # Observability only; no logging result participates in a domain decision.
