@@ -10,6 +10,10 @@ from pathlib import Path
 import sys
 
 
+# Maximum actual triangle count, not the requested collapse target.
+MIDDLE_TRIANGLE_LIMIT = 12000
+
+
 def triangles(obj):
     return sum(max(0, len(p.vertices)-2) for p in obj.data.polygons)
 
@@ -176,8 +180,8 @@ def optimize_by_material(obj, target):
         print(f"Material {obj.material_slots[slot].material.name}: {count:,} -> {actual:,} triangles (budget {goal:,})", flush=True)
         parts.append(part)
     total = sum(triangles(part) for part in parts)
-    if total > 6000:
-        raise RuntimeError(f"Material-preserving middle mesh exceeds 6000 triangles: {total}")
+    if total > MIDDLE_TRIANGLE_LIMIT:
+        raise RuntimeError(f"Material-preserving middle mesh exceeds {MIDDLE_TRIANGLE_LIMIT} triangles: {total}")
     bpy.data.objects.remove(obj, do_unlink=True)
     bpy.ops.object.select_all(action="DESELECT")
     for part in parts:

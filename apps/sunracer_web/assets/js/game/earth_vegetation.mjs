@@ -51,8 +51,8 @@ export function geographicTrees(tile,{classAt=vegetationClass,hasData=Boolean(ce
 }
 export function treeLodProfile(lowPower=false){
   // Actual mesh tiers have hard caps independent of view distance.
-  return lowPower?{near:110,mid:300,cross:600,far:1450,nearCap:12,midCap:48,crossCap:420,farCap:1400}:
-    {near:250,mid:700,cross:1200,far:4000,nearCap:96,midCap:256,crossCap:1400,farCap:6500}
+  return lowPower?{near:110,mid:300,cross:600,far:1450,nearCap:12,midCap:48,midTriangleBudget:288000,crossCap:420,farCap:1400}:
+    {near:250,mid:700,cross:1200,far:4000,nearCap:96,midCap:256,midTriangleBudget:1536000,crossCap:1400,farCap:6500}
 }
 function stableRank(id){
   let h=2166136261
@@ -60,15 +60,25 @@ function stableRank(id){
   h=Math.imul(h^(h>>>16),0x7feb352d)
   return ((h^(h>>>15))>>>0)/4294967296
 }
-export function treeLodPlan(trees,x,z,lowPower=false,viewFar=Infinity){
+export function treeLodPlan(trees,x,z,lowPower=false,viewFar=Infinity,middleTriangles={}){
+  // The actual per-species geometry determines how many middle trees fit.
+  // Unknown/unloaded variants reserve the maximum until the renderer knows
+  // their actual cost, preventing a late load from exceeding the budget.
+  const middleCost=type=>{
+    const n=middleTriangles[type]
+    return Number.isInteger(n)&&n>=0&&n<=12000?n:12000
+  }
   const p=treeLodProfile(lowPower),result={near:[],mid:[],cross:[],far:[]}
   const far=Math.min(p.far,Number.isFinite(viewFar)?Math.max(0,viewFar):p.far)
   const ordered=trees.map(t=>({tree:t,d:Math.hypot(t.x-x,t.z-z)}))
     .filter(t=>t.d<=far).sort((a,b)=>a.d-b.d||a.tree.id.localeCompare(b.tree.id))
   const distant=[]
+  let middleUsed=0
   for(const {tree,d} of ordered){
     if(d<=p.near&&result.near.length<p.nearCap)result.near.push(tree)
-    else if(d<=p.mid&&result.mid.length<p.midCap)result.mid.push(tree)
+    else if(d<=p.mid&&result.mid.length<p.midCap&&middleUsed+middleCost(tree.type)<=p.midTriangleBudget){
+      result.mid.push(tree);middleUsed+=middleCost(tree.type)
+    }
     else if(d<=p.cross&&result.cross.length<p.crossCap)result.cross.push(tree)
     else distant.push({tree,d})
   }

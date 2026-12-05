@@ -91,6 +91,10 @@ class MiddleBudgetTests(unittest.TestCase):
         with patch("prepare_earth_tree_lods.validate_tree", return_value=4986):
             self.assertEqual(mid_record(b"fixture")["triangles"], 4986)
 
+    def test_observed_fir_material_preserving_geometry_is_accepted(self):
+        with patch("prepare_earth_tree_lods.validate_tree", return_value=9715):
+            self.assertEqual(mid_record(b"fixture")["triangles"], 9715)
+
     def test_actual_export_remains_bounded(self):
         with patch("prepare_earth_tree_lods.validate_tree", return_value=MID_LIMIT + 1):
             with self.assertRaisesRegex(ValueError, "Mid model budget exceeded"):

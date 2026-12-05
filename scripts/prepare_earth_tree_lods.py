@@ -16,14 +16,15 @@ import tempfile
 import zipfile
 
 from inspect_earth_tree_sources import unpack
+from blender_prepare_tree import MIDDLE_TRIANGLE_LIMIT
 from prepare_earth_tree_models import command, validate_tree, SPECIMENS
 from setup_earth_tree_models import OUTPUT
 from setup_earth_materials import atomic_write
 
 # Disconnected foliage geometry may reach a collapse floor above the
 # requested target. Validate the actual export, not the requested ratio.
-MID_LIMIT = 6000
-MID_BYTES = 3 * 1024 * 1024
+MID_LIMIT = MIDDLE_TRIANGLE_LIMIT
+MID_BYTES = 4 * 1024 * 1024
 PNG_BYTES = 2 * 1024 * 1024
 
 

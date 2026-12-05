@@ -7,7 +7,7 @@ export function treePackStatus(pack){
   const valid=(record,limit)=>typeof record?.base64==="string"&&record.base64.length>0&&record.base64.length<=limit
   return Object.fromEntries(types.map(type=>[type,{
     near:valid(pack?.models?.[type],12*1024*1024),
-    mid:valid(pack?.middle?.[type],4*1024*1024),
+    mid:valid(pack?.middle?.[type],Math.ceil(4*1024*1024/3)*4),
     impostor:valid(pack?.impostors?.[type],3*1024*1024)&&
       pack.impostors[type].width===512&&pack.impostors[type].height===512&&
       pack.impostors[type].base64.startsWith("iVBORw0KGgo")
@@ -120,7 +120,7 @@ export function createEarthTreeRenderer(T,group,{lowPower=false,ground=-4.75,par
       triangles+=(o.geometry.index?.count??o.geometry.getAttribute("position").count)/3
       parts.push(o)
     })
-    if(!parts.length||parts.length>8||triangles>(tier==="mid"?6000:15000))throw Error("Tree geometry budget exceeded")
+    if(!parts.length||parts.length>8||triangles>(tier==="mid"?12000:15000))throw Error("Tree geometry budget exceeded")
     const meshes=[]
     const tuned=new Set()
     try{
@@ -133,7 +133,7 @@ export function createEarthTreeRenderer(T,group,{lowPower=false,ground=-4.75,par
       for(const mesh of meshes){group.remove(mesh);mesh.geometry.dispose();mesh.dispose()}
       throw error
     }
-    models.set(type+":"+tier,{root,meshes});dirty=true
+    models.set(type+":"+tier,{root,meshes,triangles});dirty=true
   }
   if(typeof parseGltf==="function")for(const type of types)for(const tier of ["near","mid"]){
     const value=EARTH_TREE_MODELS?.[tier==="near"?"models":"middle"]?.[type]?.base64
@@ -180,7 +180,10 @@ export function createEarthTreeRenderer(T,group,{lowPower=false,ground=-4.75,par
       if(!cache.has(key))cache.set(key,geographicTrees(tile))
     }
     const trees=[...cache.values()].flat()
-    const plan=treeLodPlan(trees,x,z,lowPower,viewFar)
+    const middleTriangles=Object.fromEntries(types.map(type=>[
+      type,models.get(type+":mid")?.triangles??(impostors.has(type)?4:12000)
+    ]))
+    const plan=treeLodPlan(trees,x,z,lowPower,viewFar,middleTriangles)
     for(const mesh of batches.values())mesh.count=0
     for(const model of models.values())for(const mesh of model.meshes)mesh.count=0
     for(const imp of impostors.values())for(const mesh of Object.values(imp.meshes))mesh.count=0

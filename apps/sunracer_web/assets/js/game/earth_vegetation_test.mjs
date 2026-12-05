@@ -51,3 +51,17 @@ test("far forest remains represented across the selected view instead of exhaust
   assert.deepEqual(plan,treeLodPlan(trees,0,0,false,4000))
   assert.ok(treeLodPlan(trees,0,0,false,1500).far.every(t=>t.x<=1500))
 })
+
+test("middle tree budget uses actual per-species triangle cost",()=>{
+  const trees=Array.from({length:1000},(_,i)=>({id:String(i),x:350+i*.3,z:0,
+    type:i%2?"pine":"fir"}))
+  const costs={pine:4986,fir:9715}
+  const profile=treeLodProfile()
+  const plan=treeLodPlan(trees,0,0,false,4000,costs)
+  const count=plan.mid.reduce((total,t)=>total+costs[t.type],0)
+  assert.ok(count<=profile.midTriangleBudget)
+  assert.ok(plan.mid.length>Math.floor(profile.midTriangleBudget/12000))
+  assert.ok(plan.mid.length<=profile.midCap)
+  const conservative=treeLodPlan(trees,0,0,false,4000)
+  assert.ok(conservative.mid.length*12000<=profile.midTriangleBudget)
+})
