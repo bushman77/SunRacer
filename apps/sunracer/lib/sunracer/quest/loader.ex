@@ -8,7 +8,7 @@ defmodule Sunracer.Quest.Loader do
   @content_keys ~w(npc station name revision topics id label response chapter title
     prerequisite offer accept turn_in objectives reward_credits presentation chapter_title
     speaker available active ready completed text objective flags receipts evidence requires mission_id
-    event contact fee credits insufficient_funds preview topic)a
+    event contact fee credits insufficient_funds preview topic combat script)a
 
   def load, do: load(Application.app_dir(:sunracer, "priv/quests"))
 

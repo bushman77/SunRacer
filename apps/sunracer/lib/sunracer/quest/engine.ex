@@ -78,11 +78,8 @@ defmodule Sunracer.Quest.Engine do
   end
 
   defp transition(mission, %State{status: :active} = state, %Event{kind: kind} = event, facts)
-       when kind in [:dialogue, :fee_confirmed] do
-    objective =
-      Enum.find(mission.objectives, fn objective ->
-        objective.contact == event.contact and matches_kind?(objective.event, kind)
-      end)
+       when kind in [:dialogue, :fee_confirmed, :combat_resolved] do
+    objective = Enum.find(mission.objectives, &matches_objective?(&1, event))
 
     cond do
       is_nil(objective) ->
@@ -102,7 +99,8 @@ defmodule Sunracer.Quest.Engine do
   # Offers, previews, declines and all completed instances are read-only.
   defp transition(_, _, event, _), do: ignore(:status_or_read_only_action, event)
 
-  defp complete_objective(state, event, %{event: "dialogue"} = objective, _facts) do
+  defp complete_objective(state, event, %{event: kind} = objective, _facts)
+       when kind in ["dialogue", "combat_resolved"] do
     commit(mark(state, objective), event, [])
   end
 
@@ -152,6 +150,20 @@ defmodule Sunracer.Quest.Engine do
   end
 
   defp done?(state, id), do: MapSet.member?(state.completed, id)
+
+  defp matches_objective?(%{event: "combat_resolved", combat: binding}, %Event{
+         kind: :combat_resolved,
+         contact: binding
+       }),
+       do: true
+
+  defp matches_objective?(%{event: kind, contact: contact}, %Event{
+         kind: event_kind,
+         contact: contact
+       }),
+       do: matches_kind?(kind, event_kind)
+
+  defp matches_objective?(_, _), do: false
 
   defp matches_kind?("dialogue", :dialogue), do: true
   defp matches_kind?("fee_confirmed", :fee_confirmed), do: true

@@ -61,6 +61,6 @@ defmodule Sunracer.Quest.State do
 
   defp in_scope?(:global, _event), do: true
   defp in_scope?({:system, id}, event), do: event.system_id == id
-  defp in_scope?({:station, id}, event), do: event.contact.station == id
+  defp in_scope?({:station, id}, %{contact: %{station: station}}), do: station == id
   defp in_scope?(_, _event), do: false
 end

@@ -4,7 +4,7 @@ defmodule Sunracer.Quest.Campaign do
   This is content validation, not an acceptance or gameplay authorization API.
   """
 
-  alias Sunracer.Quest.Registry
+  alias Sunracer.Quest.{CombatObjective, Registry}
 
   def validate(
         %{
@@ -57,6 +57,9 @@ defmodule Sunracer.Quest.Campaign do
 
       not acyclic?(objectives, MapSet.new()) ->
         {:error, :cyclic_dependency}
+
+      not unique?(for objective <- objectives, objective.event == "combat_resolved", do: objective.combat) ->
+        {:error, :duplicate_combat_binding}
 
       not valid_settlement?(mission) ->
         {:error, :invalid_settlement_objective}
@@ -198,6 +201,21 @@ defmodule Sunracer.Quest.Campaign do
       contact?(preview) and contact_identity(contact) == contact_identity(preview)
   end
 
+  defp objective?(
+         %{
+           id: id,
+           evidence: evidence,
+           requires: requires,
+           event: "combat_resolved",
+           combat: combat,
+           label: label
+         } = objective
+       )
+       when map_size(objective) == 6 do
+    text?(id) and text?(evidence) and ids?(requires) and text?(label) and
+      CombatObjective.valid_binding?(combat)
+  end
+
   defp objective?(_), do: false
 
   defp contact?(%{station: station, npc: npc, topic: topic} = contact)
@@ -230,7 +248,8 @@ defmodule Sunracer.Quest.Campaign do
 
   # The settlement contact is already indexed by turn_in, not by a second
   # distinct binding. All other duplicate contacts remain invalid.
-  defp objective_contacts(%{event: "settlement"}), do: []
+  defp objective_contacts(%{event: event}) when event in ["settlement", "combat_resolved"],
+    do: []
   defp objective_contacts(%{contact: contact, fee: %{preview: preview}}), do: [preview, contact]
   defp objective_contacts(%{contact: contact}), do: [contact]
 

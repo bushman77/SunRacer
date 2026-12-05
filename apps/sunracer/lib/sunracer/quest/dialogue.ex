@@ -116,6 +116,9 @@ defmodule Sunracer.Quest.Dialogue do
       else: []
   end
 
+  # Combat outcomes never become station or remote dialogue actions.
+  defp objective_bindings(%{event: "combat_resolved"}, _state, _previous), do: []
+
   defp objective_bindings(objective, state, previous) do
     cond do
       done?(state, objective.id) ->

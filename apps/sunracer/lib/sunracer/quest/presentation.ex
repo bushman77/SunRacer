@@ -9,18 +9,8 @@ defmodule Sunracer.Quest.Presentation do
   def story(mission, %State{} = state, registry, receipt) do
     checks =
       Enum.map(mission.objectives, fn objective ->
-        contact = objective.contact
-        {:ok, npc} = Registry.fetch(registry, contact.station, contact.npc)
-
-        topic =
-          if objective.event == "fee_confirmed",
-            do: objective.fee.preview.topic,
-            else: contact.topic
-
-        {:ok, definition} = Registry.topic(registry, contact.station, contact.npc, topic)
-
         %{
-          label: "#{npc.name}: #{definition.label}",
+          label: objective_label(objective, registry),
           done: MapSet.member?(state.completed, objective.id)
         }
       end)
@@ -60,6 +50,21 @@ defmodule Sunracer.Quest.Presentation do
         action: remote_action(remote)
       }
     }
+  end
+
+  defp objective_label(%{event: "combat_resolved", label: label}, _registry), do: label
+
+  defp objective_label(objective, registry) do
+    contact = objective.contact
+    {:ok, npc} = Registry.fetch(registry, contact.station, contact.npc)
+
+    topic =
+      if objective.event == "fee_confirmed",
+        do: objective.fee.preview.topic,
+        else: contact.topic
+
+    {:ok, definition} = Registry.topic(registry, contact.station, contact.npc, topic)
+    "#{npc.name}: #{definition.label}"
   end
 
   def greeting(mission, %State{} = state), do: prompt(mission, state).text

@@ -403,7 +403,10 @@ defmodule Sunracer.Quest.Station do
   defp mission_contact?(mission, %{station_id: station, attendant_id: npc}) do
     contacts =
       [mission.offer, mission.accept, mission.turn_in] ++
-        Enum.map(mission.objectives, & &1.contact)
+        Enum.flat_map(mission.objectives, fn
+          %{contact: contact} -> [contact]
+          _ -> []
+        end)
 
     Enum.any?(contacts, &(&1.station == station and &1.npc == npc))
   end

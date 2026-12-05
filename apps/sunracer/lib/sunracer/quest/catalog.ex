@@ -69,6 +69,7 @@ defmodule Sunracer.Quest.Catalog do
             Enum.flat_map(mission.objectives, fn
               %{contact: contact, fee: %{preview: preview}} -> [contact, preview]
               %{contact: contact} -> [contact]
+              %{event: "combat_resolved"} -> []
             end)
 
         keys = Enum.map(contacts, & &1.topic) |> Enum.uniq()

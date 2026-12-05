@@ -205,6 +205,51 @@ defmodule Sunracer.Quest.PersistenceTest do
     assert {:ok, %State{status: :completed}} = Persistence.load(ctx.mission, ctx.pilot)
   end
 
+  test "verified combat evidence persists once and requires separate hand-in for payment", ctx do
+    qualify(ctx, 500)
+    binding = %{script: "following_money_intercept"}
+
+    objective = %{
+      id: "resolve_transit",
+      evidence: "transit_secured",
+      requires: [],
+      event: "combat_resolved",
+      combat: binding,
+      label: "Resolve Cinder-04"
+    }
+
+    mission = %{ctx.mission | id: ctx.mission.chapter <> ".test_combat",
+                              objectives: [objective], reward_credits: 700}
+    assert {:ok, registry} = Loader.load(@root)
+    assert {:ok, index} = Router.new([mission], registry)
+    combat_ctx = %{ctx | mission: mission, index: index}
+    assert {:ok, _, []} = record(combat_ctx, :accept, mission.accept, "accept")
+    assert :ignored = record(combat_ctx, :turn_in, mission.turn_in, "early")
+
+    id = Core.Universe.StoryTraffic.intercept_id(ctx.pilot, :following_money_intercept, 7)
+    verified = %{event(combat_ctx, :combat_resolved, binding, id) |
+                 combat: %{voyage_number: 7, outcome: :surrender}}
+
+    assert :ignored =
+             Persistence.record(index, %{verified | combat: %{verified.combat | outcome: :retreat}})
+
+    assert {:ok, next, []} = Persistence.record(index, verified)
+    assert next.status == :active
+    assert next.evidence == MapSet.new(["transit_secured"])
+    assert {:ok, ^next} = Persistence.load(mission, ctx.pilot)
+    assert :ignored = Persistence.record(index, verified)
+    assert credits(ctx) == 500
+    refute reward(combat_ctx)
+
+    assert {:ok, %State{status: :completed}, [reward]} =
+             record(combat_ctx, :turn_in, mission.turn_in, "finish")
+
+    assert reward.credited_credits == 700
+    assert credits(ctx) == 1200
+    assert %Reward{credits: 700} = reward(combat_ctx)
+    assert :ignored = record(combat_ctx, :turn_in, mission.turn_in, "again")
+  end
+
   test "zero balance uses the full advance and settles 260 credits", ctx do
     qualify(ctx, 0)
     accept(ctx)
