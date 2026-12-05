@@ -24,6 +24,23 @@ export function tuneFoliageMaterial(T,material){
   material.needsUpdate=true
   return true
 }
+// Mobile forest geometry needs only one diffuse/alpha texture per part.
+// Avoid physical material extensions and lighting-dependent shader paths
+// on mobile GPUs; preserve the original glTF texture/UV transform exactly.
+export function createMobileTreeMaterial(T,material){
+  const map=material?.map,image=map?.image
+  if(!map?.isTexture||!image||!(image.width>0)||!(image.height>0))
+    throw Error("Tree part has no decoded base-color texture: "+(material?.name||"unnamed"))
+  const replacement=new T.MeshBasicMaterial({
+    map,color:material.color?.clone()??new T.Color(0xffffff),
+    vertexColors:Boolean(material.vertexColors),
+    alphaTest:material.alphaTest>0?Math.min(material.alphaTest,.28):0,
+    side:material.alphaTest>0?T.DoubleSide:material.side,
+    transparent:false,depthWrite:true,toneMapped:false,fog:true
+  })
+  replacement.name=(material.name||"tree")+" / mobile diffuse"
+  return replacement
+}
 // The offline orthographic render spans 1.08 times the real tree height.
 export const IMPOSTOR_SPAN=1.08
 export function billboardYaw(treeX,treeZ,viewerX,viewerZ){
@@ -122,18 +139,32 @@ export function createEarthTreeRenderer(T,group,{lowPower=false,ground=-4.75,par
     })
     if(!parts.length||parts.length>8||triangles>(tier==="mid"?12000:15000))throw Error("Tree geometry budget exceeded")
     const meshes=[]
-    const tuned=new Set()
+    const materials=new Map()
     try{
+      // Validate every part before allocating the instanced geometry.
+      // A rejected model falls back as a whole, never as white branches.
       for(const o of parts){
-        if(!tuned.has(o.material)){tuneFoliageMaterial(T,o.material);tuned.add(o.material)}
+        if(materials.has(o.material))continue
+        if(lowPower)materials.set(o.material,createMobileTreeMaterial(T,o.material))
+        else{
+          tuneFoliageMaterial(T,o.material)
+          materials.set(o.material,o.material)
+        }
+      }
+      for(const o of parts){
         const geometry=o.geometry.clone().applyMatrix4(normalization.clone().multiply(o.matrixWorld))
-        meshes.push(makeBatch(geometry,o.material,profile[tier+"Cap"]))
+        try{meshes.push(makeBatch(geometry,materials.get(o.material),profile[tier+"Cap"]))}
+        catch(error){geometry.dispose();throw error}
       }
     }catch(error){
       for(const mesh of meshes){group.remove(mesh);mesh.geometry.dispose();mesh.dispose()}
+      if(lowPower)for(const material of materials.values())material.dispose()
       throw error
     }
-    models.set(type+":"+tier,{root,meshes,triangles});dirty=true
+    const replacements=lowPower?[...materials.values()]:[]
+    models.set(type+":"+tier,{root,meshes,triangles,replacements});dirty=true
+    if(lowPower)console.info("SunRacer mobile tree",type,tier,triangles,
+      replacements.map(m=>({name:m.name,width:m.map.image.width,height:m.map.image.height,alphaTest:m.alphaTest})))
   }
   if(typeof parseGltf==="function")for(const type of types)for(const tier of ["near","mid"]){
     const value=EARTH_TREE_MODELS?.[tier==="near"?"models":"middle"]?.[type]?.base64
@@ -203,8 +234,10 @@ export function createEarthTreeRenderer(T,group,{lowPower=false,ground=-4.75,par
     disposed=true;cache.clear()
     for(const mesh of batches.values()){group.remove(mesh);mesh.geometry.dispose();mesh.dispose()}
     fallbackMaterial.dispose()
-    for(const {root,meshes} of models.values()){
+    for(const {root,meshes,replacements} of models.values()){
       for(const mesh of meshes){group.remove(mesh);mesh.geometry.dispose();mesh.dispose()}
+      // Replacement materials share the original maps, owned by root.
+      for(const material of replacements)material.dispose()
       disposeModel(root)
     }
     models.clear()
