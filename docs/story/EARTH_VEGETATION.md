@@ -16,7 +16,7 @@ Download [Pine Tree 01](https://polyhaven.com/a/pine_tree_01) and [Fir Tree 01](
 python3 scripts/setup_earth_tree_models.py --pine /path/to/pine.glb --fir /path/to/fir.glb
 ```
 
-Both generated modules stay local (do not commit). Release builds currently use the fallback until a reviewed pack is integrated into packaging. Embedded GLBs load via parseAsync; same geometry normalized to one unit height, instanced per primitive. Invalid or absent GLBs retain fallback.
+Unreviewed generated modules stay local. For the owner-approved planetary-civilization milestone, the verified optimized tree LOD module and attributed WorldCover crop may be checked in as a reviewed build-input snapshot. Until those actual payloads are committed, clean builds use fallback. Do not commit original Blender archives, extracted source assets, raw WorldCover tiles or caches. Embedded GLBs load via parseAsync; same geometry normalized to one unit height, instanced per primitive. Invalid or absent GLBs retain fallback.
 
 ## Distance tiers
 
@@ -57,3 +57,7 @@ Middle budget revision: material-aware fir measured 9715 triangles before export
 ## SBS mobile texture compatibility
 
 Owner confirmed complete pack and desktop forest, then persistent white trees in phone SBS. Low-power mesh materials now use only decoded diffuse/alpha map with unlit MeshBasicMaterial (same UV transform and color factor), no PBR/normal/specular path, preserved depth/fog/cutout. Any missing or undecoded diffuse map rejects the whole mesh in favor of available textured impostor. Console logs species, tier and map dimensions. This is a compatibility mitigation, not a confirmed diagnosis; test on phone after native rebuild and reconnect. Desktop remains unchanged; existing pack is reused.
+
+## Milestone merge and reproducible forest assets
+
+Owner confirmed the six-payload pack passed `prepare_earth_tree_lods.py --check`, desktop forest rendered without cones, and SBS appearance was satisfactory following mobile compatibility changes. Record exact local tests before merge. Preserve the two reviewed generated modules `earth_tree_models_data.mjs` and `earth_vegetation_data.mjs` together, not the raw source archives. Tree derivatives are from Poly Haven pine_tree_01 and fir_tree_01 (CC0; links above). The WorldCover crop is adapted from ESA WorldCover 2021 v200 under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), with embedded attribution and source DOI above. The existing release workflow prepares terrain material maps separately. The local Copernicus DEM pair and global elevation packs remain separate deployment inputs pending redistribution review and matched server/client rollout; do not silently stage them. No skill or technology tree changes in this milestone.
