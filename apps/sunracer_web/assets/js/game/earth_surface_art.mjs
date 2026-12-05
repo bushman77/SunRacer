@@ -7,6 +7,7 @@ import {surfaceStructureBoxes} from "./surface_structure_boxes.mjs"
 import {facadePlan,facadeStyle} from "./surface_facade.mjs"
 import {surfaceSitePlan} from "./surface_site_art.mjs"
 import {surfaceOfficeArt} from "./surface_office_art.mjs"
+import {installEarthMaterials} from "./earth_materials.mjs"
 export const SURFACE_ID = "sol:surface:earth:arrival_site"
 export const SURFACE_HALF_M = TERRAIN_COVERAGE_HALF_M
 export const TILE_M = 500
@@ -96,6 +97,7 @@ export function buildEarthSurface(interior) {
   }
   const terrainMaterial = new T.MeshStandardMaterial({vertexColors:true,roughness:1})
   interior.materials.push(terrainMaterial)
+  const surfaceMaterials=installEarthMaterials(T,terrainMaterial,{lowPower:interior.lowPower})
   const concrete = material(0x707b7d)
   const yellow = material(0xffd45b, true)
   const white = material(0xe8f1f2, true)
@@ -129,6 +131,7 @@ export function buildEarthSurface(interior) {
   const transform = new T.Object3D()
   // Instance buffers need explicit disposal in addition to geometry/materials.
   interior.disposeSurface = () => {
+    surfaceMaterials.dispose()
     trunks.dispose();crowns.dispose()
     for (const slot of pool) slot.mesh.geometry.dispose()
     pool.length = 0
