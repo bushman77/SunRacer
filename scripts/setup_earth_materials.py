@@ -16,7 +16,11 @@ ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "apps/sunracer_web/assets/js/game/earth_material_data.mjs"
 API = "https://api.polyhaven.com/files/"
 ASSETS = {"grass": "aerial_grass_rock", "rock": "rocky_terrain"}
-MAPS = {"albedo": "diff", "normal": "nor_gl", "roughness": "rough"}
+# API channel labels differ from the on-disk filename suffixes.
+MAPS = {"albedo": "Diffuse", "normal": "nor_gl", "roughness": "Rough"}
+ALIASES = {"Diffuse": ("Diffuse", "diff", "diffuse"),
+           "nor_gl": ("nor_gl",),
+           "Rough": ("Rough", "rough", "roughness")}
 LIMIT = 3 * 1024 * 1024
 USER_AGENT = "SunRacer-TerrainBuild/1.0 (github.com/bushman77/SunRacer)"
 
@@ -54,7 +58,13 @@ def metadata(cache, asset, offline):
 
 
 def select_map(meta, key):
-    formats = meta[key]["1k"]
+    if not isinstance(meta, dict):
+        raise ValueError("Expected Poly Haven file metadata object")
+    formats = next((meta[name]["1k"] for name in ALIASES[key]
+                    if isinstance(meta.get(name), dict)
+                    and isinstance(meta[name].get("1k"), dict)), None)
+    if formats is None:
+        raise ValueError(f"Missing 1K {key} map; available channels: {', '.join(sorted(meta))}")
     for ext in ("jpg", "png"):
         if ext not in formats:
             continue
