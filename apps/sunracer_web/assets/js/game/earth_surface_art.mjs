@@ -9,6 +9,8 @@ import {facadePlan,facadeStyle} from "./surface_facade.mjs"
 import {surfaceSitePlan} from "./surface_site_art.mjs"
 import {surfaceOfficeArt} from "./surface_office_art.mjs"
 import {installEarthMaterials} from "./earth_materials.mjs"
+import {installArchitectureMaterials,scaleBoxUvs,SURFACE_TILE_M} from "./earth_architecture_materials.mjs"
+import {surfacePadPlan,padInstanceGroups,siteSurfaceMaterial,PAD_HALF_M,PAD_THICKNESS_M} from "./surface_pad_art.mjs"
 export const SURFACE_ID = "sol:surface:earth:arrival_site"
 export const SURFACE_HALF_M = TERRAIN_COVERAGE_HALF_M
 export const TILE_M = 500
@@ -83,9 +85,11 @@ export function buildEarthSurface(interior) {
   const terrainMaterial = new T.MeshStandardMaterial({vertexColors:true,roughness:1})
   interior.materials.push(terrainMaterial)
   const surfaceMaterials=installEarthMaterials(T,terrainMaterial,{lowPower:interior.lowPower})
-  const concrete = material(0x707b7d)
-  const yellow = material(0xffd45b, true)
-  const white = material(0xe8f1f2, true)
+  const architecture = installArchitectureMaterials(T,{lowPower:interior.lowPower})
+  // Shared across the pad, the site paving and the restricted apron. The
+  // installer owns these materials and their textures; never hand them to
+  // interior.materials, which would dispose them a second time.
+  const surfaceMaterial = name => (name ? architecture.material(name) : null)
   const steel = material(0x455a65)
   const blue = material(0x357ea5)
   const ground = -4.75
@@ -103,6 +107,7 @@ export function buildEarthSurface(interior) {
   // Instance buffers need explicit disposal in addition to geometry/materials.
   interior.disposeSurface = () => {
     surfaceMaterials.dispose()
+    architecture.dispose()
     vegetation.dispose()
     for (const slot of pool) slot.mesh.geometry.dispose()
     pool.length = 0
@@ -158,8 +163,15 @@ export function buildEarthSurface(interior) {
       structureGroup.add(mesh)
     }
     for (const p of surfaceSitePlan(boxes)) {
+      const surfaceName = siteSurfaceMaterial(p.role)
+      const surface = surfaceMaterial(surfaceName)
       const geometry = new T.BoxGeometry(p.width_m,p.height_m,p.depth_m)
-      const mesh = new T.Mesh(geometry,facadeMaterial(p.color,
+      if (surface) {
+        scaleBoxUvs(geometry.getAttribute("uv").array,p.width_m,p.height_m,p.depth_m,
+          SURFACE_TILE_M[surfaceName])
+        geometry.getAttribute("uv").needsUpdate = true
+      }
+      const mesh = new T.Mesh(geometry,surface ?? facadeMaterial(p.color,
         p.role === "edge" || p.role === "guide" || p.role === "hazard"))
       mesh.position.set(p.x,ground+p.base_m+p.height_m/2,p.z)
       structureGroup.add(mesh)
@@ -202,11 +214,94 @@ export function buildEarthSurface(interior) {
       }
     }
   }
-  box(84,.12,84,concrete,0,ground+.06,0)
-  for (const x of [-38,38]) box(1,.04,76,yellow,x,ground+.14,0)
-  for (const z of [-38,38]) box(76,.04,1,yellow,0,ground+.14,z)
-  for (const x of [-10,10]) box(1.5,.04,20,white,x,ground+.14,-18)
-  box(20,.04,1.5,white,0,ground+.14,-18)
+  // Arrival pad. The 84 x 84 footprint, the 0.12 slab thickness and the
+  // authoritative terrain elevation are unchanged; only the surface treatment
+  // is new. UVs are scaled to world metres so the paving tiles at slab scale
+  // instead of stretching one texture across the whole pad.
+  const padSize = PAD_HALF_M * 2
+  const padGeometry = new T.BoxGeometry(padSize,PAD_THICKNESS_M,padSize)
+  const padSurface = surfaceMaterial("concrete")
+  if (padSurface) {
+    scaleBoxUvs(padGeometry.getAttribute("uv").array,padSize,PAD_THICKNESS_M,padSize,
+      SURFACE_TILE_M.concrete)
+    padGeometry.getAttribute("uv").needsUpdate = true
+  }
+  interior.geometries.push(padGeometry)
+  const padMesh = new T.Mesh(padGeometry,padSurface)
+  padMesh.position.set(0,ground+PAD_THICKNESS_M/2,0)
+  group.add(padMesh)
+  // Flush pad decals: slab seams, perimeter, guidance, passenger safety
+  // markings, the asphalt freight service lane and low-profile edge markers.
+  // Nothing here is a collider and nothing exceeds the decal relief budget.
+  const decalMaterials = new Map()
+  const decalMaterial = p => {
+    const surface = surfaceMaterial(p.material)
+    if (surface) return surface
+    const key = p.color + ":" + p.basic
+    if (!decalMaterials.has(key)) decalMaterials.set(key,material(p.color,p.basic))
+    return decalMaterials.get(key)
+  }
+  const decalGeometry = p => {
+    const geometry = new T.BoxGeometry(p.width_m,p.height_m,p.depth_m)
+    if (p.material && surfaceMaterial(p.material)) {
+      scaleBoxUvs(geometry.getAttribute("uv").array,p.width_m,p.height_m,p.depth_m,
+        SURFACE_TILE_M[p.material])
+      geometry.getAttribute("uv").needsUpdate = true
+    }
+    interior.geometries.push(geometry)
+    return geometry
+  }
+  const decalY = p => ground + p.base_m + p.height_m / 2
+  const {instanced,single} = padInstanceGroups(surfacePadPlan({lowPower:interior.lowPower}))
+  for (const members of instanced) {
+    const geometry = decalGeometry(members[0])
+    const surface = decalMaterial(members[0])
+    if (typeof T.InstancedMesh === "function" && typeof T.Matrix4 === "function") {
+      const mesh = new T.InstancedMesh(geometry,surface,members.length)
+      const matrix = new T.Matrix4()
+      members.forEach((p,index) => {
+        matrix.makeTranslation(p.x,decalY(p),p.z)
+        mesh.setMatrixAt(index,matrix)
+      })
+      mesh.instanceMatrix.needsUpdate = true
+      group.add(mesh)
+      continue
+    }
+    for (const p of members) {
+      const mesh = new T.Mesh(geometry,surface)
+      mesh.position.set(p.x,decalY(p),p.z)
+      group.add(mesh)
+    }
+  }
+  for (const p of single) {
+    if (p.text) {
+      if (typeof document === "undefined" || !T.CanvasTexture || !T.PlaneGeometry) continue
+      const canvas = document.createElement("canvas")
+      canvas.width = 2048; canvas.height = 256
+      const ctx = canvas.getContext("2d")
+      if (!ctx) continue
+      ctx.clearRect(0,0,2048,256)
+      ctx.fillStyle = "rgba(232,241,242,0.82)"
+      ctx.font = "bold 168px sans-serif"; ctx.textAlign = "center"
+      ctx.textBaseline = "middle"
+      ctx.fillText(p.text,1024,140,1960)
+      const texture = new T.CanvasTexture(canvas)
+      texture.colorSpace = T.SRGBColorSpace
+      interior.textures.push(texture)
+      const m = new T.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false})
+      interior.materials.push(m)
+      const g = new T.PlaneGeometry(p.width_m,p.depth_m)
+      interior.geometries.push(g)
+      const mesh = new T.Mesh(g,m)
+      mesh.rotation.x = -Math.PI / 2
+      mesh.position.set(p.x,ground+p.base_m+p.height_m,p.z)
+      group.add(mesh)
+      continue
+    }
+    const mesh = new T.Mesh(decalGeometry(p),decalMaterial(p))
+    mesh.position.set(p.x,decalY(p),p.z)
+    group.add(mesh)
+  }
   // Open-air return terminal. Keep all substantial equipment above the
   // shared walking plane rather than implying unsupported obstacle physics.
   box(14,.8,10,steel,0,5.7,-4)

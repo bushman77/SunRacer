@@ -83,3 +83,28 @@ Use the existing server-supplied boxes as the source of truth. Derive decoration
 ## Next milestone (not authorized by this art pass)
 
 Permanent Earth support NPCs, first Continental Operations survey mission issued at Green Starbase, concurrent side-quest tracking, then repeatable contract economy and Green Starbase modernization. No new NPCs, quest activation, pricing or story changes in this pass.
+
+## Implementation note — structure commissioning, 2026-12-05
+
+Static inspection only. No Elixir toolchain, Blender or Poly Haven archive was available in the editing environment, so the server was never started and nothing below is a runtime observation.
+
+The payload path and the client wiring were both traced and are **not** the fault. `map_server.ex` gates `surface_structure_boxes` on `candidate_station_id(state) == "sol:base:earth"`, and the arrival site is a room of that station — `EarthArrival.surface?/2` matches `@station "sol:base:earth"` against `room_id "earth_surface"` — so the boxes are included while the pilot is on the surface. On the client, `client.js` and `helmet_client.mjs` both read `map.surface_structure_boxes`, `sbs_relay_world.mjs` revalidates and forwards them, and `stereo_view.js` calls `setSurfaceStructures` whenever `stationLayout(stationId)` is `"surface"`.
+
+Two things upstream of that are worth checking first, in this order.
+
+**The flag is environment gated.** `config/runtime.exs` sets `:earth_structures_enabled` only when `config_env() == :dev` *and* `SUNRACER_EARTH_STRUCTURES == "1"`. Under any other `MIX_ENV` the flag is false with no warning, and `SurfaceStructureLayout.current/0` returns empty rather than failing.
+
+**A survey failure takes down Core startup instead of reporting which candidate failed.** `SurfaceStructures.descriptor/1` accepts a candidate only when `report.within_terrain_limits? and report.relief_m == 0.0`. That second clause is exact float equality against zero, while `SurfaceFootprint` already passes anything with grade ≤ 0.1 and relief ≤ 1.0 m. Any terrain source that gives a candidate even sub-millimetre relief fails, `Enum.reduce_while` halts on the first failure, and commissioning is all-or-nothing: one candidate removes all three buildings. `SurfaceStructureLayout.configure(true)` then returns the bare `{:error, :unsuitable_foundation}` or `{:error, :terrain_unavailable}` from its `with`, and because `Core.Application.start/2` wraps that in `with :ok <- ...`, the error becomes the application's start result. Core fails to boot with a bare reason rather than naming the candidate, the terrain source or the measured relief.
+
+This pass deliberately changed none of it: relaxing the relief clause would be bypassing terrain validation to make buildings appear. To pinpoint it locally, with both flags set:
+
+```elixir
+Application.get_env(:core, :earth_structures_enabled)
+Core.World.EarthSettlementSurvey.report()
+Core.World.SurfaceStructures.preview()
+length(Core.World.SurfaceStructureLayout.current().buildings)
+```
+
+`report()` gives the terrain source and fingerprint plus each candidate's `relief_m` and `max_grade`, which identifies the offending rectangle directly. If `preview()` returns `{:ok, _}` and the buildings are still absent in a client, the fault is downstream and the payload and wiring notes above narrow it to the client build. If `preview()` returns an error, the survey or the terrain source is the thing to fix, not the art.
+
+Worth separating in a later pass, not here: reporting the failing candidate instead of a bare atom, and deciding whether the exact-zero relief clause is the intended acceptance rule or a stricter-than-surveyed accident.
