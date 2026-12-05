@@ -10,11 +10,14 @@ defmodule SunracerWeb.PartyManagerTest do
 
   defp pilot(server, id) do
     owner = self()
-    pid = spawn(fn ->
-      {:ok, _} = PartyManager.register(id, "Pilot #{id}", server)
-      send(owner, {:ready, id})
-      loop(owner, server, id)
-    end)
+
+    pid =
+      spawn(fn ->
+        {:ok, _} = PartyManager.register(id, "Pilot #{id}", server)
+        send(owner, {:ready, id})
+        loop(owner, server, id)
+      end)
+
     assert_receive {:ready, ^id}
     on_exit(fn -> if Process.alive?(pid), do: Process.exit(pid, :kill) end)
     pid
@@ -26,6 +29,7 @@ defmodule SunracerWeb.PartyManagerTest do
       {:party_message, message} -> send(owner, {:delivered, id, message})
       {:party_state, _} -> :ok
     end
+
     loop(owner, server, id)
   end
 
@@ -36,7 +40,9 @@ defmodule SunracerWeb.PartyManagerTest do
     reply
   end
 
-  test "only invited pilot can accept and only current members receive messages", %{server: server} do
+  test "only invited pilot can accept and only current members receive messages", %{
+    server: server
+  } do
     a = pilot(server, 1)
     b = pilot(server, 2)
     c = pilot(server, 3)
@@ -61,11 +67,13 @@ defmodule SunracerWeb.PartyManagerTest do
     assert :ok = call(a, {:invite, 2})
     assert {:ok, %{invitation: %{id: token}}} = call(b, :snapshot)
     assert :ok = call(b, {:decline, token})
-    for {id, pid} <- Enum.zip(2..6, [b,c,d,e,f]) do
+
+    for {id, pid} <- Enum.zip(2..6, [b, c, d, e, f]) do
       assert :ok = call(a, {:invite, id})
       assert {:ok, %{invitation: %{id: token}}} = call(pid, :snapshot)
       assert :ok = call(pid, {:accept, token})
     end
+
     assert {:error, "party_full"} = call(a, {:invite, 7})
     assert {:ok, %{party: nil}} = call(g, :snapshot)
     assert :ok = call(a, {:transfer, 2})

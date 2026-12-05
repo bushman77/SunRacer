@@ -42,10 +42,11 @@ defmodule Sunracer.Trade do
         |> Enum.filter(&(&1.quantity > 0 or &1.buy_price != nil))
 
       {:ok,
-       %{credits: account.credits,
-         hold: %{capacity: ship.cargo_capacity,
-           used: Inventory.cargo_tonnage(player_id)},
-         goods: goods}}
+       %{
+         credits: account.credits,
+         hold: %{capacity: ship.cargo_capacity, used: Inventory.cargo_tonnage(player_id)},
+         goods: goods
+       }}
     else
       nil -> {:error, :account_not_found}
       {:error, _} = error -> error
@@ -68,8 +69,7 @@ defmodule Sunracer.Trade do
              {:ok, _hold} <- Inventory.remove_cargo(player_id, cargo_id, amount),
              {:ok, updated} <- credit(account, total),
              {:ok, view} <- snapshot(player_id) do
-          %{exchange: view,
-            receipt: receipt("sold", cargo_id, amount, price, total, updated)}
+          %{exchange: view, receipt: receipt("sold", cargo_id, amount, price, total, updated)}
         else
           nil -> Repo.rollback(:account_not_found)
           {:error, reason} -> Repo.rollback(reason)
@@ -94,8 +94,7 @@ defmodule Sunracer.Trade do
              {:ok, _hold} <- Inventory.add_cargo(player_id, cargo_id, amount),
              {:ok, updated} <- credit(account, -total),
              {:ok, view} <- snapshot(player_id) do
-          %{exchange: view,
-            receipt: receipt("bought", cargo_id, amount, price, total, updated)}
+          %{exchange: view, receipt: receipt("bought", cargo_id, amount, price, total, updated)}
         else
           nil -> Repo.rollback(:account_not_found)
           false -> Repo.rollback(:insufficient_credits)
@@ -141,7 +140,14 @@ defmodule Sunracer.Trade do
   defp receipt(action, cargo_id, amount, price, total, account) do
     {:ok, item} = CargoCatalog.fetch(cargo_id)
 
-    %{action: action, cargo_id: cargo_id, name: item.name, amount: amount,
-      unit_price: price, total: total, credits_remaining: account.credits}
+    %{
+      action: action,
+      cargo_id: cargo_id,
+      name: item.name,
+      amount: amount,
+      unit_price: price,
+      total: total,
+      credits_remaining: account.credits
+    }
   end
 end

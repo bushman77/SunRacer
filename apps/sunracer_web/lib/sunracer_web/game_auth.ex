@@ -51,8 +51,12 @@ defmodule SunracerWeb.GameAuth do
     conn = establish_session(conn, account)
 
     if remember? do
-      put_resp_cookie(conn, @remember_cookie, remember_token(account, :browser),
-        Keyword.put(cookie_options(conn), :max_age, @remember_max_age))
+      put_resp_cookie(
+        conn,
+        @remember_cookie,
+        remember_token(account, :browser),
+        Keyword.put(cookie_options(conn), :max_age, @remember_max_age)
+      )
     else
       delete_resp_cookie(conn, @remember_cookie, cookie_options(conn))
     end
@@ -70,10 +74,14 @@ defmodule SunracerWeb.GameAuth do
     conn = fetch_cookies(conn)
 
     case Map.get(conn.req_cookies, @remember_cookie) do
-      nil -> assign(conn, :current_player, nil)
+      nil ->
+        assign(conn, :current_player, nil)
+
       token ->
         case verify_remember_token(token, :browser) do
-          {:ok, account} -> establish_session(conn, account)
+          {:ok, account} ->
+            establish_session(conn, account)
+
           :error ->
             conn
             |> delete_resp_cookie(@remember_cookie, cookie_options(conn))
@@ -90,7 +98,8 @@ defmodule SunracerWeb.GameAuth do
   def remember_token(%PlayerAccount{} = account, audience)
       when audience in [:browser, :native] do
     Phoenix.Token.sign(SunracerWeb.Endpoint, remember_salt(audience), %{
-      player_id: account.id, session_id: account.session_id
+      player_id: account.id,
+      session_id: account.session_id
     })
   end
 
@@ -98,7 +107,8 @@ defmodule SunracerWeb.GameAuth do
       when is_binary(token) and byte_size(token) <= 4096 and audience in [:browser, :native] do
     with {:ok, %{player_id: player_id, session_id: session_id}} <-
            Phoenix.Token.verify(SunracerWeb.Endpoint, remember_salt(audience), token,
-             max_age: @remember_max_age),
+             max_age: @remember_max_age
+           ),
          %PlayerAccount{id: ^player_id, verification: %{"verified" => true}} = account <-
            Accounts.get_by_session_id(session_id) do
       {:ok, account}

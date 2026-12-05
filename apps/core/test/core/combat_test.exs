@@ -9,11 +9,16 @@ defmodule Core.CombatTest do
     assert weapon.attack_range == 1_080.0
     assert weapon.damage == 40
 
-    attacker = combatant(:player, :pilot, {1_000, 1_000},
-      attack_range: weapon.attack_range, damage: weapon.damage)
+    attacker =
+      combatant(:player, :pilot, {1_000, 1_000},
+        attack_range: weapon.attack_range,
+        damage: weapon.damage
+      )
+
     in_range = combatant(:npc, "in", {2_080, 1_000})
     out_of_range = combatant(:npc, "out", {2_081, 1_000})
     assert :ok == Combat.validate_attack(attacker, in_range, 0)
+
     assert {:error, :out_of_range} =
              Combat.validate_attack(attacker, out_of_range, 0)
   end

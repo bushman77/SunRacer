@@ -30,7 +30,8 @@ defmodule Sunracer.Quest.State do
       when is_binary(id) and id != "" and is_integer(revision) and revision > 0 and
              is_integer(pilot_id) and pilot_id > 0 do
     if valid_scope?(scope) do
-      {:ok, %__MODULE__{mission_id: id, revision: revision, owner: {:player, pilot_id}, scope: scope}}
+      {:ok,
+       %__MODULE__{mission_id: id, revision: revision, owner: {:player, pilot_id}, scope: scope}}
     else
       {:error, :invalid_scope}
     end
@@ -52,6 +53,7 @@ defmodule Sunracer.Quest.State do
   def matches?(_, _), do: false
 
   defp valid_scope?(:global), do: true
+
   defp valid_scope?({kind, id}) when kind in [:station, :system] and is_binary(id),
     do: String.valid?(id) and String.trim(id) != ""
 

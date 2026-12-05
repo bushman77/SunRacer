@@ -22,31 +22,41 @@ defmodule Core.Universe.SpaceBases do
   # boot, only explicit production and trader unloading can replenish stock.
   # Keep the original game's starter manifests available on their return legs.
   @profiles %{
-    "mercury" => {%{"rare_ores" => 220, "refined_minerals" => 300},
-                  %{"rare_ores" => 12, "refined_minerals" => 8}},
-    "venus" => {%{"civilian_mail" => 380, "refined_minerals" => 280,
-                   "industrial_parts" => 120},
-                 %{"refined_minerals" => 8, "industrial_parts" => 4}},
-    "earth" => {%{"industrial_machinery" => 580, "industrial_parts" => 900,
-                   "medical_supplies" => 380, "survey_equipment" => 160,
-                   "spare_parts" => 320, "civilian_mail" => 500},
-                 %{"industrial_parts" => 16, "industrial_machinery" => 6,
-                   "medical_supplies" => 6}},
-    "mars" => {%{"refined_minerals" => 480, "rock_samples" => 240,
-                  "spare_parts" => 180, "industrial_parts" => 150},
-                %{"refined_minerals" => 16, "rock_samples" => 8}},
-    "jupiter" => {%{"hydrogen_cells" => 490, "rare_ores" => 220,
-                     "research_data" => 140},
-                   %{"hydrogen_cells" => 18}},
-    "saturn" => {%{"research_data" => 300, "hydrogen_cells" => 340,
-                    "rare_ores" => 100},
-                  %{"research_data" => 10, "hydrogen_cells" => 9}},
-    "uranus" => {%{"hydrogen_cells" => 300, "rare_ores" => 280},
-                  %{"hydrogen_cells" => 12, "rare_ores" => 5}},
-    "neptune" => {%{"research_data" => 240, "rare_ores" => 240},
-                   %{"research_data" => 10, "rare_ores" => 6}},
-    "pluto" => {%{"rock_samples" => 360, "rare_ores" => 260},
-                 %{"rock_samples" => 14, "rare_ores" => 6}}
+    "mercury" =>
+      {%{"rare_ores" => 220, "refined_minerals" => 300},
+       %{"rare_ores" => 12, "refined_minerals" => 8}},
+    "venus" =>
+      {%{"civilian_mail" => 380, "refined_minerals" => 280, "industrial_parts" => 120},
+       %{"refined_minerals" => 8, "industrial_parts" => 4}},
+    "earth" =>
+      {%{
+         "industrial_machinery" => 580,
+         "industrial_parts" => 900,
+         "medical_supplies" => 380,
+         "survey_equipment" => 160,
+         "spare_parts" => 320,
+         "civilian_mail" => 500
+       }, %{"industrial_parts" => 16, "industrial_machinery" => 6, "medical_supplies" => 6}},
+    "mars" =>
+      {%{
+         "refined_minerals" => 480,
+         "rock_samples" => 240,
+         "spare_parts" => 180,
+         "industrial_parts" => 150
+       }, %{"refined_minerals" => 16, "rock_samples" => 8}},
+    "jupiter" =>
+      {%{"hydrogen_cells" => 490, "rare_ores" => 220, "research_data" => 140},
+       %{"hydrogen_cells" => 18}},
+    "saturn" =>
+      {%{"research_data" => 300, "hydrogen_cells" => 340, "rare_ores" => 100},
+       %{"research_data" => 10, "hydrogen_cells" => 9}},
+    "uranus" =>
+      {%{"hydrogen_cells" => 300, "rare_ores" => 280},
+       %{"hydrogen_cells" => 12, "rare_ores" => 5}},
+    "neptune" =>
+      {%{"research_data" => 240, "rare_ores" => 240}, %{"research_data" => 10, "rare_ores" => 6}},
+    "pluto" =>
+      {%{"rock_samples" => 360, "rare_ores" => 260}, %{"rock_samples" => 14, "rare_ores" => 6}}
   }
 
   @doc """
@@ -56,8 +66,9 @@ defmodule Core.Universe.SpaceBases do
   """
   @spec export_manifest(String.t()) :: %{String.t() => pos_integer()}
   def export_manifest(body_id) do
-    {_stock, production} = Map.get(@profiles, body_id,
-      {%{"refined_minerals" => 100}, %{"refined_minerals" => 4}})
+    {_stock, production} =
+      Map.get(@profiles, body_id, {%{"refined_minerals" => 100}, %{"refined_minerals" => 4}})
+
     {good, _rate} = Enum.max_by(production, fn {id, rate} -> {rate, id} end)
     %{good => 32}
   end
@@ -68,8 +79,9 @@ defmodule Core.Universe.SpaceBases do
     Map.new(Sol.planets(), fn body ->
       # New registered planets get a conservative default refinery without
       # requiring a manual profile before their orbital region can start.
-      {stock, production} = Map.get(@profiles, body.id,
-        {%{"refined_minerals" => 100}, %{"refined_minerals" => 4}})
+      {stock, production} =
+        Map.get(@profiles, body.id, {%{"refined_minerals" => 100}, %{"refined_minerals" => 4}})
+
       {body.id,
        %{
          id: "sol:base:" <> body.id,
@@ -94,6 +106,7 @@ defmodule Core.Universe.SpaceBases do
     Map.new(bases, fn {id, base} ->
       total = base.production_elapsed_ms + elapsed_ms
       cycles = div(total, @production_interval_ms)
+
       stock =
         if cycles == 0 do
           base.stock
@@ -109,8 +122,7 @@ defmodule Core.Universe.SpaceBases do
           end)
         end
 
-      {id, %{base | stock: stock,
-        production_elapsed_ms: rem(total, @production_interval_ms)}}
+      {id, %{base | stock: stock, production_elapsed_ms: rem(total, @production_interval_ms)}}
     end)
   end
 
@@ -152,28 +164,46 @@ defmodule Core.Universe.SpaceBases do
           {bases, ship}
         else
           case available_berth(base) do
-          nil ->
-            {bases, %{ship | state: :awaiting_berth,
-              location_id: destination, position_km: position!(destination)}}
+            nil ->
+              {bases,
+               %{
+                 ship
+                 | state: :awaiting_berth,
+                   location_id: destination,
+                   position_km: position!(destination)
+               }}
 
-          bay ->
-            stock = deposit(base.stock, ship.cargo)
-            next_destination =
-              if destination == ship.home_destination_id,
-                do: ship.home_origin_id, else: ship.home_destination_id
-            wishlist =
-              if next_destination == ship.home_origin_id,
-                do: ship.return_cargo, else: ship.outbound_cargo
+            bay ->
+              stock = deposit(base.stock, ship.cargo)
 
-            {outbound, remaining} = withdraw(stock, wishlist)
-            occupied = %{base | stock: remaining,
-              berths: Map.put(base.berths, bay, ship_id),
-              docking_events: base.docking_events + 1}
+              next_destination =
+                if destination == ship.home_destination_id,
+                  do: ship.home_origin_id,
+                  else: ship.home_destination_id
 
-            {Map.put(bases, destination, occupied),
-             %{ship | state: :docked, location_id: destination,
-               position_km: position!(destination),
-               cargo: outbound, dwell_remaining_ms: 45_000}}
+              wishlist =
+                if next_destination == ship.home_origin_id,
+                  do: ship.return_cargo,
+                  else: ship.outbound_cargo
+
+              {outbound, remaining} = withdraw(stock, wishlist)
+
+              occupied = %{
+                base
+                | stock: remaining,
+                  berths: Map.put(base.berths, bay, ship_id),
+                  docking_events: base.docking_events + 1
+              }
+
+              {Map.put(bases, destination, occupied),
+               %{
+                 ship
+                 | state: :docked,
+                   location_id: destination,
+                   position_km: position!(destination),
+                   cargo: outbound,
+                   dwell_remaining_ms: 45_000
+               }}
           end
         end
 
@@ -200,10 +230,13 @@ defmodule Core.Universe.SpaceBases do
   def catalog do
     Sol.planets()
     |> Enum.map(fn body ->
-      %{id: "sol:base:" <> body.id, body_id: body.id,
+      %{
+        id: "sol:base:" <> body.id,
+        body_id: body.id,
         name: body.name <> " Orbital Base",
         refinery_name: body.name <> " Forward Refinery",
-        berth_count: @berths}
+        berth_count: @berths
+      }
     end)
   end
 
@@ -213,14 +246,18 @@ defmodule Core.Universe.SpaceBases do
     case Map.fetch(bases, body_id) do
       {:ok, base} ->
         %{
-          id: base.id, body_id: body_id, name: base.name,
-          refinery_id: base.refinery_id, refinery_name: base.refinery_name,
+          id: base.id,
+          body_id: body_id,
+          name: base.name,
+          refinery_id: base.refinery_id,
+          refinery_name: base.refinery_name,
           berth_count: base.berth_count,
           occupied_berths: map_size(base.berths),
-          berths: Enum.map(1..base.berth_count, fn n ->
-            id = "bay-" <> Integer.to_string(n)
-            %{id: id, vessel_id: Map.get(base.berths, id)}
-          end),
+          berths:
+            Enum.map(1..base.berth_count, fn n ->
+              id = "bay-" <> Integer.to_string(n)
+              %{id: id, vessel_id: Map.get(base.berths, id)}
+            end),
           refinery_status: :operational,
           docking_events: base.docking_events
         }

@@ -24,6 +24,7 @@ import {SpaceBaseVisual} from "./space_base_visual.js"
 import {AmbientRefineryTraffic} from "./ambient_refinery_traffic.mjs"
 import {GreenStarbaseVisual} from "./green_starbase_visual.js"
 import {GreenStarbaseInterior, stationInteriorVisible} from "./green_starbase_interior.js"
+import {surfaceCameraSegmentClear} from "./surface_structure_boxes.mjs"
 import {stationBanner} from "./station_identity.mjs"
 import {stationLayout} from "./forward_refinery_art.mjs"
 import {EncounterShipVisual} from "./encounter_ship.js"
@@ -169,7 +170,7 @@ export class StereoSpaceView {
     this.hangar = new GreenStarbaseInterior(THREE, this.hangarScene, {
       // Optional local character asset. The GLB is packaged with the desktop
       // client; the paired SBS display fetches it once as a static file.
-      loadGltf: url => new GLTFLoader().loadAsync(url),
+      loadGltf: url => new GLTFLoader().loadAsync(url), parseGltf: bytes => new GLTFLoader().parseAsync(bytes, ""),
     })
     this.interiorStationId = null
     this.interiorActive = false
@@ -1146,7 +1147,7 @@ export class StereoSpaceView {
       if (stationId !== this.interiorStationId) {
         this.hangar.dispose()
         this.hangar = new GreenStarbaseInterior(THREE, this.hangarScene, {
-          layout: stationLayout(stationId), loadGltf: url => new GLTFLoader().loadAsync(url),
+          layout: stationLayout(stationId), loadGltf: url => new GLTFLoader().loadAsync(url), parseGltf: bytes => new GLTFLoader().parseAsync(bytes, ""),
         })
         this.interiorStationId = stationId
         this.stationViewPose = null
@@ -1158,6 +1159,7 @@ export class StereoSpaceView {
       }
       const surface = stationLayout(stationId) === "surface"
       if (surface) {
+        this.hangar.setSurfaceStructures?.(client.surfaceStructureBoxes)
         const spec = surfaceViewSpec(client.surfaceViewDistance, this.hangar.lowPower)
         applyViewFar(this.camera, spec)
         this.hangar.setSurfaceViewDistance?.(spec.id)
@@ -1190,8 +1192,16 @@ export class StereoSpaceView {
         const dt = this.stationLastFrameAt == null ? 0 :
           Math.max(0, Math.min(100, time - this.stationLastFrameAt))
         const blend = 1 - Math.exp(-dt / 75)
-        this.stationViewPose.x += (targetX - this.stationViewPose.x) * blend
-        this.stationViewPose.z += (targetZ - this.stationViewPose.z) * blend
+        // A straight interpolation can cut a corner that the authoritative
+        // walking substeps correctly went around. Snap only on that case.
+        if (surface && !surfaceCameraSegmentClear(client.surfaceStructureBoxes,
+          this.stationViewPose.x, this.stationViewPose.z, targetX, targetZ)) {
+          this.stationViewPose.x = targetX
+          this.stationViewPose.z = targetZ
+        } else {
+          this.stationViewPose.x += (targetX - this.stationViewPose.x) * blend
+          this.stationViewPose.z += (targetZ - this.stationViewPose.z) * blend
+        }
         // Shortest angular rotation: no snap when yaw wraps past 180 degrees.
         const diff = Math.atan2(Math.sin(targetYaw - this.stationViewPose.yaw),
           Math.cos(targetYaw - this.stationViewPose.yaw))

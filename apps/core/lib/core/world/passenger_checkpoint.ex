@@ -11,19 +11,30 @@ defmodule Core.World.PassengerCheckpoint do
 
   @phases ~w(outbound_transit surface return_transit)
 
-  def load(%{"version" => 1, "player_id" => player, "ship_id" => ship,
-      "voyage_number" => voyage, "trip_id" => trip,
-      "route_id" => route_id, "route_revision" => revision,
-      "station_id" => station, "region_id" => region,
-      "phase" => phase, "surface_address" => address} = data)
+  def load(
+        %{
+          "version" => 1,
+          "player_id" => player,
+          "ship_id" => ship,
+          "voyage_number" => voyage,
+          "trip_id" => trip,
+          "route_id" => route_id,
+          "route_revision" => revision,
+          "station_id" => station,
+          "region_id" => region,
+          "phase" => phase,
+          "surface_address" => address
+        } = data
+      )
       when map_size(data) == 11 do
     with true <- positive?(player) and positive?(ship),
          true <- is_integer(voyage) and voyage >= 0,
          true <- is_binary(trip) and byte_size(trip) in 1..96,
          true <- phase in @phases,
          {:ok, route} <- SurfaceTransit.route_from(station),
-         true <- route.id == route_id and route.revision === revision and
-           route.destination_id == region,
+         true <-
+           route.id == route_id and route.revision === revision and
+             route.destination_id == region,
          :ok <- validate_address(phase, address, route.body_id) do
       {:ok, data}
     else

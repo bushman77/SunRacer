@@ -21,16 +21,20 @@ defmodule Core.Universe.Encounters do
 
   @doc "Inbound approaches gain range gradually; departures retain baseline range."
   @spec encounter_radius_km(map()) :: float()
-  def encounter_radius_km(%{position_km: position,
-                             origin_position_km: _from,
-                             destination_position_km: _to} = voyage)
+  def encounter_radius_km(
+        %{position_km: position, origin_position_km: _from, destination_position_km: _to} = voyage
+      )
       when is_map(position),
-    do: @encounter_radius_km + @approach_radius_bonus_km *
-      TradeLanes.inbound_pressure(voyage)
+      do:
+        @encounter_radius_km +
+          @approach_radius_bonus_km *
+            TradeLanes.inbound_pressure(voyage)
 
   def encounter_radius_km(position) when is_map(position),
-    do: @encounter_radius_km + @approach_radius_bonus_km *
-      TradeLanes.pressure(position)
+    do:
+      @encounter_radius_km +
+        @approach_radius_bonus_km *
+          TradeLanes.pressure(position)
 
   @spec nearest(map(), map()) :: map() | nil
   def nearest(ships, %{status: :traveling} = voyage) do

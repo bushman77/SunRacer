@@ -25,11 +25,19 @@ defmodule SunracerWeb.DirectChatChannelTest do
     sender = join_pilot(first)
     _receiver = join_pilot(second)
     _third = join_pilot(third)
+
     for id <- [first.id, second.id, third.id] do
       :ok = Phoenix.PubSub.subscribe(Sunracer.PubSub, "pilot_comms:#{id}")
     end
-    ref = push(sender, "send_tell", %{"recipient" => second.pilot_name, "text" => "Private",
-      "pilot_id" => third.id, "pilot_name" => "Forged"})
+
+    ref =
+      push(sender, "send_tell", %{
+        "recipient" => second.pilot_name,
+        "text" => "Private",
+        "pilot_id" => third.id,
+        "pilot_name" => "Forged"
+      })
+
     assert_reply ref, :ok
     a = first.id
     b = second.id
@@ -61,7 +69,8 @@ defmodule SunracerWeb.DirectChatChannelTest do
 
   test "helmet cannot join direct chat" do
     helmet = socket(UserSocket, "helmet", %{socket_role: :helmet, helmet_player_id: 1})
+
     assert {:error, %{reason: "unauthorized"}} =
-      subscribe_and_join(helmet, DirectChatChannel, "chat:direct")
+             subscribe_and_join(helmet, DirectChatChannel, "chat:direct")
   end
 end

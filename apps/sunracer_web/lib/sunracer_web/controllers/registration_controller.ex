@@ -30,7 +30,11 @@ defmodule SunracerWeb.RegistrationController do
             if deliver_verification(account) == :ok do
               conn
             else
-              put_flash(conn, :error, "Confirmation delivery was unsuccessful. Request a new link using the resend form.")
+              put_flash(
+                conn,
+                :error,
+                "Confirmation delivery was unsuccessful. Request a new link using the resend form."
+              )
             end
 
           redirect(conn, to: ~p"/register/success")
@@ -54,8 +58,7 @@ defmodule SunracerWeb.RegistrationController do
           |> render(:new,
             page_title: "Create pilot account",
             registration_enabled: true,
-            form: Phoenix.Component.to_form(safe_changeset,
-              as: :registration, action: :insert)
+            form: Phoenix.Component.to_form(safe_changeset, as: :registration, action: :insert)
           )
 
         {:error, _reason} ->
@@ -131,7 +134,10 @@ defmodule SunracerWeb.RegistrationController do
 
       _ ->
         conn
-        |> put_flash(:error, "This verification link is invalid, expired or already used. You can request a new one.")
+        |> put_flash(
+          :error,
+          "This verification link is invalid, expired or already used. You can request a new one."
+        )
         |> redirect(to: ~p"/register/resend")
     end
   end
@@ -165,7 +171,10 @@ defmodule SunracerWeb.RegistrationController do
       end
 
       conn
-      |> put_flash(:info, "If this address belongs to an unverified pilot, a confirmation link will be sent if permitted. Check your inbox or try again later.")
+      |> put_flash(
+        :info,
+        "If this address belongs to an unverified pilot, a confirmation link will be sent if permitted. Check your inbox or try again later."
+      )
       |> redirect(to: ~p"/register/success")
     else
       conn
@@ -180,7 +189,10 @@ defmodule SunracerWeb.RegistrationController do
 
   def resend(conn, _params) do
     conn
-    |> put_flash(:info, "If this address belongs to an unverified pilot, a confirmation link will be sent if permitted.")
+    |> put_flash(
+      :info,
+      "If this address belongs to an unverified pilot, a confirmation link will be sent if permitted."
+    )
     |> redirect(to: ~p"/register/success")
   end
 

@@ -32,12 +32,13 @@ defmodule Core.Combat.LineOfFire do
   def wing_muzzles(position, orientation) do
     Enum.map(@wings, fn side ->
       offset = %{
-        x: (if side == :left, do: -1.0, else: 1.0) * @wing_half_span_scene,
+        x: if(side == :left, do: -1.0, else: 1.0) * @wing_half_span_scene,
         y: @muzzle_up_scene,
         z: -@muzzle_forward_scene
       }
 
       scene = Orientation.rotate(orientation, offset)
+
       %{
         side: side,
         from: %{
@@ -53,6 +54,7 @@ defmodule Core.Combat.LineOfFire do
   @spec eye_position(map(), Orientation.t()) :: map()
   def eye_position(position, orientation) do
     scene = Orientation.rotate(orientation, %{x: 0.0, y: @eye_up_scene, z: 0.0})
+
     %{
       x: position.x + scene.x / @scene_scale,
       y: position.y + scene.z / @scene_scale,
@@ -80,6 +82,7 @@ defmodule Core.Combat.LineOfFire do
   def trace_pair(position, orientation, npcs, max_distance)
       when is_list(npcs) and is_number(max_distance) and max_distance > 0 do
     heading = Orientation.forward(orientation)
+
     eligible =
       Enum.filter(npcs, fn npc ->
         Combat.alive?(npc) and Map.get(npc, :state) != :surrendered and
@@ -87,6 +90,7 @@ defmodule Core.Combat.LineOfFire do
       end)
 
     eye = eye_position(position, orientation)
+
     aim =
       case trace(eye, heading, eligible, max_distance) do
         {:hit, _target, impact} -> impact
@@ -104,12 +108,17 @@ defmodule Core.Combat.LineOfFire do
         # Small tolerance so the wing reaches the sphere surface it aims at.
         case trace_segment(origin, direction, eligible, length + 1.0e-6) do
           {:hit, target, impact} ->
-            %{side: side, from: origin, to: impact, target: target,
-              target_id: target.id, hit: true}
+            %{
+              side: side,
+              from: origin,
+              to: impact,
+              target: target,
+              target_id: target.id,
+              hit: true
+            }
 
           {:miss, _endpoint} ->
-            %{side: side, from: origin, to: aim, target: nil,
-              target_id: nil, hit: false}
+            %{side: side, from: origin, to: aim, target: nil, target_id: nil, hit: false}
         end
       end
     end)
@@ -117,8 +126,8 @@ defmodule Core.Combat.LineOfFire do
 
   @doc "Server-approved pair of lock-on beams, drawn towards one actual NPC."
   def locked_pair(position, orientation, npc_position) do
-    to = %{x: npc_position.x, y: npc_position.y,
-           z: Map.get(npc_position, :z, 0.0)}
+    to = %{x: npc_position.x, y: npc_position.y, z: Map.get(npc_position, :z, 0.0)}
+
     Enum.map(wing_muzzles(position, orientation), fn %{side: side, from: origin} ->
       %{side: side, from: origin, to: to, hit: true}
     end)
@@ -167,8 +176,12 @@ defmodule Core.Combat.LineOfFire do
   end
 
   defp segment_sphere(origin, direction, center, radius, length) do
-    offset = %{x: center.x - origin.x, y: center.y - origin.y,
-               z: Map.get(center, :z, 0.0) - Map.get(origin, :z, 0.0)}
+    offset = %{
+      x: center.x - origin.x,
+      y: center.y - origin.y,
+      z: Map.get(center, :z, 0.0) - Map.get(origin, :z, 0.0)
+    }
+
     projection = dot(offset, direction)
     perpendicular_sq = max(0.0, dot(offset, offset) - projection * projection)
 
@@ -176,6 +189,7 @@ defmodule Core.Combat.LineOfFire do
       nil
     else
       entry = projection - :math.sqrt(radius * radius - perpendicular_sq)
+
       cond do
         entry >= 0.0 and entry <= length -> entry
         # Muzzle already inside the sphere (point-blank): it is a hit.
@@ -212,8 +226,7 @@ defmodule Core.Combat.LineOfFire do
   end
 
   defp extend(p, d, distance),
-    do: %{x: p.x + d.x * distance, y: p.y + d.y * distance,
-          z: p.z + d.z * distance}
+    do: %{x: p.x + d.x * distance, y: p.y + d.y * distance, z: p.z + d.z * distance}
 
   defp dot(a, b), do: a.x * b.x + a.y * b.y + a.z * b.z
   defp sub(a, b), do: %{x: a.x - b.x, y: a.y - b.y, z: Map.get(a, :z, 0.0) - Map.get(b, :z, 0.0)}

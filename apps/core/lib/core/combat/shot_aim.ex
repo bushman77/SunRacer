@@ -17,42 +17,59 @@ defmodule Core.Combat.ShotAim do
   def resolve(authoritative, request, server_tick, tick_ms)
       when is_map(authoritative) and is_map(request) do
     if Map.has_key?(request, "aim_orientation") do
-      validate(authoritative, Map.get(request, "aim_orientation"),
-        Map.get(request, "client_tick"), server_tick, tick_ms)
+      validate(
+        authoritative,
+        Map.get(request, "aim_orientation"),
+        Map.get(request, "client_tick"),
+        server_tick,
+        tick_ms
+      )
     else
       {:ok, authoritative}
     end
   end
+
   def resolve(_authoritative, _request, _tick, _tick_ms),
     do: {:error, :invalid_shot_aim}
 
   defp validate(server, client, client_tick, server_tick, tick_ms)
-      when is_map(client) and is_integer(client_tick) and
-           is_integer(server_tick) and is_integer(tick_ms) and tick_ms > 0 do
+       when is_map(client) and is_integer(client_tick) and
+              is_integer(server_tick) and is_integer(tick_ms) and tick_ms > 0 do
     age_ticks = server_tick - client_tick
 
-    with true <- client_tick >= 0 and age_ticks >= 0 and
-                   age_ticks * tick_ms <= @max_snapshot_age_ms,
+    with true <-
+           client_tick >= 0 and age_ticks >= 0 and
+             age_ticks * tick_ms <= @max_snapshot_age_ms,
          {:ok, claimed} <- normalized(client),
          {:ok, server_q} <- normalized(server),
-         allowed = min(@max_aim_offset_deg,
-           @base_tolerance_deg + @max_yaw_deg_per_second *
-             min(350, (age_ticks + 1) * tick_ms) / 1_000),
+         allowed =
+           min(
+             @max_aim_offset_deg,
+             @base_tolerance_deg +
+               @max_yaw_deg_per_second *
+                 min(350, (age_ticks + 1) * tick_ms) / 1_000
+           ),
          true <- deviation_degrees(server_q, claimed) <= allowed do
       {:ok, claimed}
     else
       _ -> {:error, :invalid_shot_aim}
     end
   end
+
   defp validate(_server, _client, _client_tick, _server_tick, _tick_ms),
     do: {:error, :invalid_shot_aim}
 
   defp normalized(q) when is_map(q) do
-    values = Enum.map([{"x", :x}, {"y", :y}, {"z", :z}, {"w", :w}],
-      fn {string_key, atom_key} -> Map.get(q, string_key, Map.get(q, atom_key)) end)
+    values =
+      Enum.map(
+        [{"x", :x}, {"y", :y}, {"z", :z}, {"w", :w}],
+        fn {string_key, atom_key} -> Map.get(q, string_key, Map.get(q, atom_key)) end
+      )
+
     if Enum.all?(values, &finite_number?/1) do
       [x, y, z, w] = Enum.map(values, &(&1 * 1.0))
       length = :math.sqrt(x * x + y * y + z * z + w * w)
+
       if length >= 0.99 and length <= 1.01 do
         {:ok, %{x: x / length, y: y / length, z: z / length, w: w / length}}
       else
@@ -62,11 +79,14 @@ defmodule Core.Combat.ShotAim do
       {:error, :invalid_shot_aim}
     end
   end
+
   defp normalized(_), do: {:error, :invalid_shot_aim}
 
   defp finite_number?(v) when is_integer(v), do: abs(v) <= 1_000_000_000
+
   defp finite_number?(v) when is_float(v),
     do: v == v and abs(v) <= 1_000_000_000
+
   defp finite_number?(_), do: false
 
   defp deviation_degrees(a, b) do

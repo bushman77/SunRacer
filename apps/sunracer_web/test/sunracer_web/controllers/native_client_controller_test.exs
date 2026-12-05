@@ -35,10 +35,12 @@ defmodule SunracerWeb.NativeClientControllerTest do
         password: password
       })
 
-    login = json_post(conn, "/api/native/login", %{
-      username: account.username,
-      password: password
-    })
+    login =
+      json_post(conn, "/api/native/login", %{
+        username: account.username,
+        password: password
+      })
+
     assert get_resp_header(login, "access-control-allow-origin") == [@origin]
     payload = json_response(login, 200)
     assert payload["pilot_id"] == account.id
@@ -60,8 +62,14 @@ defmodule SunracerWeb.NativeClientControllerTest do
   test "native remember token resumes but cannot join sockets or refresh directly", %{conn: conn} do
     password = "remember-native-pilot"
     account = verified_player_account_fixture(%{password: password})
-    login = json_post(conn, "/api/native/login", %{username: account.username,
-      password: password, remember_me: true})
+
+    login =
+      json_post(conn, "/api/native/login", %{
+        username: account.username,
+        password: password,
+        remember_me: true
+      })
+
     payload = json_response(login, 200)
     remember = payload["remember_token"]
     assert is_binary(remember)
@@ -75,15 +83,19 @@ defmodule SunracerWeb.NativeClientControllerTest do
     assert resumed["pilot_id"] == account.id
     refute Map.has_key?(resumed, "remember_token")
     assert {:ok, _} = GameAuth.verify_socket_token(resumed["token"])
-    assert response(json_post(build_conn(), "/api/native/logout", %{}, resumed["token"]), 204) == ""
+
+    assert response(json_post(build_conn(), "/api/native/logout", %{}, resumed["token"]), 204) ==
+             ""
+
     assert json_response(json_post(build_conn(), "/api/native/resume", %{}, remember), 401)
   end
 
   test "native login rejects invalid credentials without a session", %{conn: conn} do
-    result = json_post(conn, "/api/native/login", %{
-      username: "does-not-exist",
-      password: "invalid-credential"
-    })
+    result =
+      json_post(conn, "/api/native/login", %{
+        username: "does-not-exist",
+        password: "invalid-credential"
+      })
 
     assert json_response(result, 401)["error"] == "Invalid or unverified pilot credentials."
   end

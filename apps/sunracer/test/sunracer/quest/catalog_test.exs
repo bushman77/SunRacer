@@ -12,18 +12,21 @@ defmodule Sunracer.Quest.CatalogTest do
     %{root: root}
   end
 
-  test "invalid content while disabled leaves its supervised process alive and unpublished", %{root: root} do
+  test "invalid content while disabled leaves its supervised process alive and unpublished", %{
+    root: root
+  } do
     File.mkdir_p!(root)
     File.write!(Path.join(root, "bad.exs"), "%{")
     key = {__MODULE__, make_ref()}
     on_exit(fn -> :persistent_term.erase(key) end)
 
-    log = ExUnit.CaptureLog.capture_log(fn ->
-      assert {:ok, pid} = GenServer.start_link(Catalog, {root, false, key})
-      assert Process.alive?(pid)
-      assert :persistent_term.get(key, nil) == nil
-      GenServer.stop(pid)
-    end)
+    log =
+      ExUnit.CaptureLog.capture_log(fn ->
+        assert {:ok, pid} = GenServer.start_link(Catalog, {root, false, key})
+        assert Process.alive?(pid)
+        assert :persistent_term.get(key, nil) == nil
+        GenServer.stop(pid)
+      end)
 
     assert log =~ "Quest catalog validation failed"
   end
@@ -37,7 +40,14 @@ defmodule Sunracer.Quest.CatalogTest do
     for path <- Path.wildcard(Path.join(root, "sol/**/*.exs")) do
       assert {:ok, npc} = Loader.read(path)
       copied = Enum.map(npc.topics, &%{&1 | id: "quest.second." <> &1.id})
-      File.write!(path, inspect(%{npc | topics: npc.topics ++ copied}, limit: :infinity, printable_limit: :infinity))
+
+      File.write!(
+        path,
+        inspect(%{npc | topics: npc.topics ++ copied},
+          limit: :infinity,
+          printable_limit: :infinity
+        )
+      )
     end
 
     contact = fn ref -> %{ref | topic: "quest.second." <> ref.topic} end
@@ -52,11 +62,18 @@ defmodule Sunracer.Quest.CatalogTest do
         end
       end)
 
-    second = %{mission | id: mission.chapter <> ".second", title: "Second assignment",
-      offer: contact.(mission.offer), accept: contact.(mission.accept),
-      turn_in: contact.(mission.turn_in), objectives: objectives}
+    second = %{
+      mission
+      | id: mission.chapter <> ".second",
+        title: "Second assignment",
+        offer: contact.(mission.offer),
+        accept: contact.(mission.accept),
+        turn_in: contact.(mission.turn_in),
+        objectives: objectives
+    }
 
     path = Path.join(root, "campaign/sol/following_money/second.exs")
+
     write = fn candidate ->
       File.write!(path, inspect(candidate, limit: :infinity, printable_limit: :infinity))
     end

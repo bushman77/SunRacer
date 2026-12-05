@@ -12,7 +12,7 @@ import {
 // here: the pilot's authenticated room pose is replicated by MapServer, and
 // both the desktop and paired SBS viewer render the same local geometry.
 export class GreenStarbaseInterior {
-  constructor(THREE, scene, {lowPower, loadGltf = null, layout = "starbase"} = {}) {
+  constructor(THREE, scene, {lowPower, loadGltf = null, parseGltf = null, layout = "starbase"} = {}) {
     this.layout = layout
     this.scene = scene
     this.lowPower = typeof lowPower === "boolean" ? lowPower :
@@ -22,6 +22,7 @@ export class GreenStarbaseInterior {
     // Optional, injected only by the live renderer. A missing GLB or loader
     // must never stop the station from displaying its procedural attendants.
     this.loadGltf = loadGltf
+    this.parseGltf = parseGltf
     this.modelAttempted = new Set()
     this.importedCharacters = []
     this.characterAnimators = []

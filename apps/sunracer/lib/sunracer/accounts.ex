@@ -47,7 +47,9 @@ defmodule Sunracer.Accounts do
       when is_integer(id) and is_integer(other_id) and id != other_id and is_boolean(ignored) do
     Repo.transaction(fn ->
       case lock_account(id) do
-        nil -> Repo.rollback(:account_not_found)
+        nil ->
+          Repo.rollback(:account_not_found)
+
         account ->
           ids = ignored_ids(account)
           next = if ignored, do: Enum.uniq([other_id | ids]), else: List.delete(ids, other_id)
@@ -56,7 +58,9 @@ defmodule Sunracer.Accounts do
             Repo.rollback(:ignore_limit)
           else
             account
-            |> PlayerAccount.system_changeset(%{"data" => Map.put(account.data || %{}, "chat_ignored_ids", next)})
+            |> PlayerAccount.system_changeset(%{
+              "data" => Map.put(account.data || %{}, "chat_ignored_ids", next)
+            })
             |> Repo.update()
             |> case do
               {:ok, _} -> next
@@ -240,8 +244,9 @@ defmodule Sunracer.Accounts do
       now = System.system_time(:second)
 
       if account && account.verification["verified"] == true &&
-          PasswordReset.allowed?(account.password_reset, now) do
+           PasswordReset.allowed?(account.password_reset, now) do
         {record, token} = PasswordReset.issue(account.password_reset, now)
+
         case account |> Ecto.Changeset.change(password_reset: record) |> Repo.update() do
           {:ok, updated} -> {updated, token}
           {:error, _} -> Repo.rollback(:reset_update_failed)
@@ -257,14 +262,19 @@ defmodule Sunracer.Accounts do
   @doc "Consume recovery atomically, replace only password and login session."
   def reset_password(user_id, token, password, confirmation)
       when is_integer(user_id) and is_binary(token) and is_binary(password) and
-           is_binary(confirmation) and byte_size(password) <= 72 and byte_size(confirmation) <= 72 do
+             is_binary(confirmation) and byte_size(password) <= 72 and
+             byte_size(confirmation) <= 72 do
     Repo.transaction(fn ->
       case lock_account(user_id) do
         %PlayerAccount{verification: %{"verified" => true}} = account ->
           if PasswordReset.valid?(account.password_reset, token, System.system_time(:second)) do
             account
-            |> PlayerAccount.reset_password_changeset(password, confirmation,
-              random_token(32), PasswordReset.consume(account.password_reset))
+            |> PlayerAccount.reset_password_changeset(
+              password,
+              confirmation,
+              random_token(32),
+              PasswordReset.consume(account.password_reset)
+            )
             |> Repo.update()
             |> case do
               {:ok, updated} -> %{updated | password: nil}
@@ -274,7 +284,8 @@ defmodule Sunracer.Accounts do
             Repo.rollback(:invalid_or_expired_token)
           end
 
-        _ -> Repo.rollback(:invalid_or_expired_token)
+        _ ->
+          Repo.rollback(:invalid_or_expired_token)
       end
     end)
   end

@@ -16,10 +16,13 @@ defmodule SunracerWeb.HelmetManager do
   def cancel_pairing(player_id), do: GenServer.call(__MODULE__, {:cancel_pairing, player_id})
   def redeem(code, name), do: GenServer.call(__MODULE__, {:redeem, code, name})
   def forget(player_id), do: GenServer.call(__MODULE__, {:forget, player_id})
+
   def set_mode(player_id, mode) when mode in [:standby, :combat],
     do: GenServer.call(__MODULE__, {:mode, player_id, mode})
+
   def viewer_online(pid, player_id, device_id),
     do: GenServer.call(__MODULE__, {:viewer_online, pid, player_id, device_id})
+
   def viewer_offline(pid), do: GenServer.call(__MODULE__, {:viewer_offline, pid})
   def rendering(pid, active), do: GenServer.call(__MODULE__, {:rendering, pid, active})
 
@@ -53,7 +56,7 @@ defmodule SunracerWeb.HelmetManager do
 
   def report_alignment(pid, gap_px, separation_mm)
       when is_integer(gap_px) and gap_px in -160..80 and
-           is_integer(separation_mm) and separation_mm in 40..85 do
+             is_integer(separation_mm) and separation_mm in 40..85 do
     GenServer.call(__MODULE__, {:alignment_report, pid, gap_px, separation_mm})
   end
 
@@ -68,8 +71,10 @@ defmodule SunracerWeb.HelmetManager do
     if Helmets.device(player_id) do
       {:reply, {:error, :already_paired}, state}
     else
-      code = Map.get(state.pending, player_id) ||
-        Base.url_encode64(:crypto.strong_rand_bytes(32), padding: false)
+      code =
+        Map.get(state.pending, player_id) ||
+          Base.url_encode64(:crypto.strong_rand_bytes(32), padding: false)
+
       next = %{state | pending: Map.put(state.pending, player_id, code)}
       notify(next, player_id)
       {:reply, {:ok, code}, next}
@@ -83,18 +88,20 @@ defmodule SunracerWeb.HelmetManager do
   end
 
   def handle_call({:redeem, code, name}, _from, state) do
-    owner = Enum.find_value(state.pending, fn {id, pending_code} ->
-      if secure_equal?(pending_code, code), do: id
-    end)
+    owner =
+      Enum.find_value(state.pending, fn {id, pending_code} ->
+        if secure_equal?(pending_code, code), do: id
+      end)
 
     if owner do
       case Helmets.register(owner, name) do
         {:ok, %{device: device, credential: credential}} ->
           next = %{state | pending: Map.delete(state.pending, owner)}
           notify(next, owner)
-          {:reply, {:ok, %{player_id: owner, device_id: device.id,
-                            credential: credential}}, next}
-        {:error, _} = error -> {:reply, error, state}
+          {:reply, {:ok, %{player_id: owner, device_id: device.id, credential: credential}}, next}
+
+        {:error, _} = error ->
+          {:reply, error, state}
       end
     else
       {:reply, {:error, :invalid_pairing}, state}
@@ -103,28 +110,38 @@ defmodule SunracerWeb.HelmetManager do
 
   def handle_call({:forget, player_id}, _from, state) do
     :ok = Helmets.forget(player_id)
-    {removed, remaining} = Enum.split_with(state.viewers,
-      fn {_pid, viewer} -> viewer.player_id == player_id end)
+
+    {removed, remaining} =
+      Enum.split_with(
+        state.viewers,
+        fn {_pid, viewer} -> viewer.player_id == player_id end
+      )
+
     Enum.each(removed, fn {pid, viewer} ->
       Process.demonitor(viewer.monitor, [:flush])
       send(pid, :helmet_revoked)
     end)
-    next = %{state | pending: Map.delete(state.pending, player_id),
-                    viewers: Map.new(remaining)}
+
+    next = %{state | pending: Map.delete(state.pending, player_id), viewers: Map.new(remaining)}
     notify(next, player_id)
     {:reply, :ok, next}
   end
 
   def handle_call({:mode, player_id, mode}, _from, state) do
-    next = %{state | modes: Map.put(state.modes, player_id, mode),
-                    viewers: Map.new(state.viewers, fn {pid, viewer} ->
-                      if viewer.player_id == player_id do
-                        send(pid, {:helmet_mode, mode})
-                        {pid, %{viewer | rendering: false}}
-                      else
-                        {pid, viewer}
-                      end
-                    end)}
+    next = %{
+      state
+      | modes: Map.put(state.modes, player_id, mode),
+        viewers:
+          Map.new(state.viewers, fn {pid, viewer} ->
+            if viewer.player_id == player_id do
+              send(pid, {:helmet_mode, mode})
+              {pid, %{viewer | rendering: false}}
+            else
+              {pid, viewer}
+            end
+          end)
+    }
+
     notify(next, player_id)
     {:reply, :ok, next}
   end
@@ -137,7 +154,9 @@ defmodule SunracerWeb.HelmetManager do
         next = %{state | viewers: Map.put(state.viewers, pid, viewer)}
         notify(next, player_id)
         {:reply, {:ok, Map.get(state.modes, player_id, :standby)}, next}
-      _ -> {:reply, {:error, :revoked}, state}
+
+      _ ->
+        {:reply, {:error, :revoked}, state}
     end
   end
 
@@ -149,6 +168,7 @@ defmodule SunracerWeb.HelmetManager do
 
   def handle_call({:adjust_alignment, player_id, axis, direction}, _from, state) do
     active? = Map.get(state.modes, player_id, :standby) == :combat
+
     viewers =
       for {pid, viewer} <- state.viewers,
           viewer.player_id == player_id and viewer.rendering,
@@ -169,6 +189,7 @@ defmodule SunracerWeb.HelmetManager do
 
   def handle_call({:recenter, player_id}, _from, state) do
     active? = Map.get(state.modes, player_id, :standby) == :combat
+
     viewers =
       for {pid, viewer} <- state.viewers,
           viewer.player_id == player_id and viewer.rendering,
@@ -191,8 +212,7 @@ defmodule SunracerWeb.HelmetManager do
     # Only while the pilot is actually in the cockpit: a relayed intent must
     # not arrive at a laptop sitting in the navigation computer or a station.
     if Map.get(state.modes, player_id) == :combat do
-      Endpoint.broadcast("helmet:control:#{player_id}", "helmet_gaze_action",
-        %{action: action})
+      Endpoint.broadcast("helmet:control:#{player_id}", "helmet_gaze_action", %{action: action})
       {:reply, :ok, state}
     else
       {:reply, {:error, :not_in_cockpit}, state}
@@ -219,7 +239,9 @@ defmodule SunracerWeb.HelmetManager do
         next = %{state | viewers: Map.put(state.viewers, pid, %{viewer | rendering: enabled})}
         notify(next, viewer.player_id)
         {:reply, :ok, next}
-      :error -> {:reply, {:error, :unknown_viewer}, state}
+
+      :error ->
+        {:reply, {:error, :unknown_viewer}, state}
     end
   end
 
@@ -230,7 +252,9 @@ defmodule SunracerWeb.HelmetManager do
         {_viewer, next} = remove_viewer(state, pid)
         notify(next, viewer.player_id)
         {:noreply, next}
-      _ -> {:noreply, state}
+
+      _ ->
+        {:noreply, state}
     end
   end
 
@@ -242,8 +266,7 @@ defmodule SunracerWeb.HelmetManager do
 
   defp public_status(state, player_id) do
     device = Helmets.device(player_id)
-    viewers = for {_pid, viewer} <- state.viewers, viewer.player_id == player_id,
-                  do: viewer
+    viewers = for {_pid, viewer} <- state.viewers, viewer.player_id == player_id, do: viewer
 
     %{
       paired: device != nil,
@@ -257,11 +280,15 @@ defmodule SunracerWeb.HelmetManager do
   end
 
   defp notify(state, player_id) do
-    Endpoint.broadcast("helmet:control:#{player_id}", "helmet_status",
-      public_status(state, player_id))
+    Endpoint.broadcast(
+      "helmet:control:#{player_id}",
+      "helmet_status",
+      public_status(state, player_id)
+    )
   end
 
   defp secure_equal?(a, b) when is_binary(a) and is_binary(b) and byte_size(a) == byte_size(b),
     do: Plug.Crypto.secure_compare(a, b)
+
   defp secure_equal?(_, _), do: false
 end

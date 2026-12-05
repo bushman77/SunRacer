@@ -21,6 +21,7 @@ defmodule Sunracer.TradeTest do
   describe "price book" do
     test "prices every catalog cargo, tight against the outfitter's price curve" do
       listing = Market.listing()
+
       assert Enum.map(listing, & &1.id) |> Enum.sort() ==
                Sunracer.Cargo.Catalog.all() |> Map.keys() |> Enum.sort()
 
@@ -33,8 +34,9 @@ defmodule Sunracer.TradeTest do
       # A full starter hold (4 t) of the best cargo is far below the
       # cheapest 20,000-credit fitting.
       best = listing |> Enum.map(& &1.sell_price) |> Enum.max()
-      assert best * 4 * 10 < Sunracer.Outfitting.Shop.stock() |>
-               Enum.map(& &1.price) |> Enum.min()
+
+      assert best * 4 * 10 <
+               Sunracer.Outfitting.Shop.stock() |> Enum.map(& &1.price) |> Enum.min()
     end
 
     test "stocked goods always cost more to buy than they sell for" do

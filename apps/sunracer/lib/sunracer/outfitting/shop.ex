@@ -39,6 +39,7 @@ defmodule Sunracer.Outfitting.Shop do
         {:error, :not_for_sale}
     end
   end
+
   def price(_), do: {:error, :not_for_sale}
 
   @spec quote(String.t()) :: {:ok, map()} | {:error, :not_for_sale}
@@ -55,12 +56,22 @@ defmodule Sunracer.Outfitting.Shop do
     |> Enum.flat_map(fn item ->
       case price(item.id) do
         {:ok, cost} ->
-          [%{id: item.id, name: item.name,
-             category: Atom.to_string(item.category), price: cost,
-             damage: item.damage, speed: item.speed,
-             shields: item.shields, shield_absorption: item.shield_absorption,
-             shield_regeneration: item.shield_regeneration}]
-        _ -> []
+          [
+            %{
+              id: item.id,
+              name: item.name,
+              category: Atom.to_string(item.category),
+              price: cost,
+              damage: item.damage,
+              speed: item.speed,
+              shields: item.shields,
+              shield_absorption: item.shield_absorption,
+              shield_regeneration: item.shield_regeneration
+            }
+          ]
+
+        _ ->
+          []
       end
     end)
   end

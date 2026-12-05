@@ -24,7 +24,8 @@ config :sunracer_web, SunracerWeb.Endpoint,
 config :logger, level: :warning
 
 # Test signup can verify through Swoosh.Adapters.Test without external email.
-config :sunracer_web, registration_email_enabled: true,
+config :sunracer_web,
+  registration_email_enabled: true,
   registration_from: "noreply@localhost"
 
 # In test we don't send emails

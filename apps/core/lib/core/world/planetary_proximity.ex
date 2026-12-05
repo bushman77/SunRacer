@@ -18,9 +18,10 @@ defmodule Core.World.PlanetaryProximity do
   @spec warning(map(), MapDefinition.t()) :: map() | nil
   def warning(_position, %MapDefinition{planet: nil}), do: nil
 
-  def warning(%{x: x, y: y, z: z},
-              %MapDefinition{planet: %{body_id: id, center: center,
-                                       exclusion_radius: boundary}})
+  def warning(
+        %{x: x, y: y, z: z},
+        %MapDefinition{planet: %{body_id: id, center: center, exclusion_radius: boundary}}
+      )
       when is_number(boundary) and boundary > 0 do
     dx = x - center.x
     dy = y - center.y
@@ -55,7 +56,8 @@ defmodule Core.World.PlanetaryProximity do
   @spec transition(term(), map() | nil, map() | nil, non_neg_integer()) ::
           map() | nil
   def transition(_id, previous, current, _tick)
-      when previous == current and previous == nil, do: nil
+      when previous == current and previous == nil,
+      do: nil
 
   def transition(id, previous, current, tick) do
     old_level = level(previous)

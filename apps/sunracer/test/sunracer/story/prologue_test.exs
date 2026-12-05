@@ -116,14 +116,18 @@ defmodule Sunracer.Story.PrologueTest do
     p = at(6, %{"consignment" => true, "varga_hailed" => true})
     lost = nav(%{status: :idle, voyage_number: 4})
     assert :ignore = Prologue.apply(p, {:navigation, lost})
-    assert :ignore = Prologue.apply(p, {:rescue_recovery,
-      %{lost | tactical_encounter: %{id: @corsair}}})
-    assert :ignore = Prologue.apply(p, {:rescue_recovery,
-      %{lost | pending_encounter: %{id: @corsair}}})
+
+    assert :ignore =
+             Prologue.apply(p, {:rescue_recovery, %{lost | tactical_encounter: %{id: @corsair}}})
+
+    assert :ignore =
+             Prologue.apply(p, {:rescue_recovery, %{lost | pending_encounter: %{id: @corsair}}})
+
     assert :ignore = Prologue.apply(p, {:rescue_recovery, %{voyage_number: 4}})
 
     assert {:ok, %{step: 5, flags: flags} = recovered, [:clear_story_contacts]} =
-      Prologue.apply(p, {:rescue_recovery, lost})
+             Prologue.apply(p, {:rescue_recovery, lost})
+
     assert flags["rescue_failed"] == "encounter_lost"
     assert flags["rescue_failed_voyage"] == 4
     assert flags["consignment"] and flags["varga_hailed"]
@@ -133,24 +137,31 @@ defmodule Sunracer.Story.PrologueTest do
 
     near = nav(%{position_km: GreenStarbase.position_km(), voyage_number: 4})
     assert :ignore = Prologue.apply(recovered, {:navigation, near})
+
     assert {:ok, _, [{:stage, :corsair_raid}]} =
-      Prologue.apply(recovered, {:navigation, %{near | voyage_number: 5}})
+             Prologue.apply(recovered, {:navigation, %{near | voyage_number: 5}})
   end
 
   test "docking, then both station conversations; Mara patches the hull once" do
     assert {:ok, %{step: 8} = docked, []} =
-      Prologue.apply(at(7, %{"data_chip" => true}), :docked_starbase)
+             Prologue.apply(at(7, %{"data_chip" => true}), :docked_starbase)
+
     assert :ignore = Prologue.apply(docked, {:talked, "missions"})
     assert [] = Prologue.topics(docked, "missions")
 
     assert {:ok, %{step: 8} = patched, [:patch_hull]} =
              Prologue.apply(docked, {:talked, "repair"})
+
     assert [%{id: "story"}] = Prologue.topics(patched, "missions")
 
     assert :ignore = Prologue.apply(patched, {:talked, "repair"})
     assert {:ok, %{step: 9}, []} = Prologue.apply(patched, {:talked, "missions"})
-    assert :ignore = Prologue.apply(at(8, %{"talked_mara" => true}),
-      {:talked, "missions"})
+
+    assert :ignore =
+             Prologue.apply(
+               at(8, %{"talked_mara" => true}),
+               {:talked, "missions"}
+             )
   end
 
   test "delivery at Mars needs every crate and completes the prologue" do
@@ -193,12 +204,15 @@ defmodule Sunracer.Story.PrologueTest do
     end
 
     assert Prologue.prompt(at(2)).action.id == "contact_dispatch"
+
     assert {:ok, %{npc_id: "helios_dispatch", cargo: %{count: 3}, reward_credits: 500}} =
-      Prologue.mission_offer(at(2))
+             Prologue.mission_offer(at(2))
+
     assert {:error, :mission_unavailable} = Prologue.mission_offer(at(1))
     assert {:error, :mission_unavailable} = Prologue.mission_offer(at(3))
+
     assert {:error, :mission_unavailable} =
-      Prologue.mission_offer(%{at(2) | skipped: true})
+             Prologue.mission_offer(%{at(2) | skipped: true})
   end
 
   test "every objective fits the stereo HUD's 58-character budget" do
@@ -216,12 +230,18 @@ defmodule Sunracer.Story.PrologueTest do
              "step #{progress.step} objective is #{String.length(objective)} chars: " <>
                objective
     end
+
     assert [%{id: "story"}] = Prologue.topics(at(8), "repair")
     assert [] = Prologue.topics(at(8, %{"talked_mara" => true}), "repair")
     assert [] = Prologue.topics(at(5), "missions")
     assert :error = Prologue.dialogue(at(8), "missions")
-    assert {:ok, line} = Prologue.dialogue(
-      at(8, %{"talked_mara" => true, "data_chip" => true}), "missions")
+
+    assert {:ok, line} =
+             Prologue.dialogue(
+               at(8, %{"talked_mara" => true, "data_chip" => true}),
+               "missions"
+             )
+
     assert line =~ "flight plan"
     assert :error = Prologue.dialogue(at(3), "repair")
   end

@@ -17,7 +17,7 @@ test("the authenticated helmet uses the desktop delta protocol, not recurring fu
   assert.match(client, /this\.channel\.on\("world_delta"/)
   assert.match(client, /this\.worldStream\.apply\(delta\)/)
   assert.match(client, /this\.requestHelmetResync\(\)/)
-  assert.match(server, /def handle_in\("helmet_resync"/)
+  assert.match(server, /def handle_in\(\s*"helmet_resync"/)
   assert.match(server, /World\.region_for_player\(player_id\)/)
 })
 

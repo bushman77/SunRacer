@@ -24,8 +24,17 @@ defmodule Core.Universe.WormholeTransitTest do
 
   test "untrusted claims cannot skip or repair a transit" do
     initial = Transit.new()
-    state = Transit.controls(initial, %{"distance" => 9600, "hull" => 999,
-      "elapsed_ms" => 0, "status" => "arrived", "yaw" => 300, "throttle" => 1})
+
+    state =
+      Transit.controls(initial, %{
+        "distance" => 9600,
+        "hull" => 999,
+        "elapsed_ms" => 0,
+        "status" => "arrived",
+        "yaw" => 300,
+        "throttle" => 1
+      })
+
     assert state.hull == initial.hull
     assert state.distance == 0
     assert state.input.yaw == 0
@@ -76,9 +85,12 @@ defmodule Core.Universe.WormholeTransitTest do
   test "steering inside cancels the countdown without undoing damage" do
     breached = advance(Transit.new() |> Map.put(:x, 500.0), 10)
     assert breached.outside
-    recovered = Enum.reduce(1..10, breached, fn _, s ->
-      s |> Transit.controls(%{yaw: -1}) |> Transit.tick()
-    end)
+
+    recovered =
+      Enum.reduce(1..10, breached, fn _, s ->
+        s |> Transit.controls(%{yaw: -1}) |> Transit.tick()
+      end)
+
     refute recovered.outside
     assert recovered.outside_ms == 0
     assert Transit.public(recovered).breach_remaining_ms == nil
@@ -120,13 +132,15 @@ defmodule Core.Universe.WormholeTransitTest do
   end
 
   test "a steered traversal reaches the destination with accumulated damage" do
-    state = Enum.reduce_while(1..450, Transit.new(), fn _, s ->
-      target = Transit.section(min(Transit.length(), s.distance + 24))
-      yaw = max(-1.0, min(1.0, (target.x - s.x) / 24))
-      pitch = max(-1.0, min(1.0, (target.y - s.y) / 24))
-      next = s |> Transit.controls(%{yaw: yaw, pitch: pitch, throttle: 1}) |> Transit.tick()
-      if next.status == :in_transit, do: {:cont, next}, else: {:halt, next}
-    end)
+    state =
+      Enum.reduce_while(1..450, Transit.new(), fn _, s ->
+        target = Transit.section(min(Transit.length(), s.distance + 24))
+        yaw = max(-1.0, min(1.0, (target.x - s.x) / 24))
+        pitch = max(-1.0, min(1.0, (target.y - s.y) / 24))
+        next = s |> Transit.controls(%{yaw: yaw, pitch: pitch, throttle: 1}) |> Transit.tick()
+        if next.status == :in_transit, do: {:cont, next}, else: {:halt, next}
+      end)
+
     assert state.status == :arrived
     assert state.distance == Transit.length()
     assert state.hull == 220

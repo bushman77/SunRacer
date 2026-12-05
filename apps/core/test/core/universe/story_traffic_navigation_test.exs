@@ -64,13 +64,14 @@ defmodule Core.Universe.StoryTrafficNavigationTest do
     refute Enum.any?(other.contacts, &(&1.id == vesper_id))
     assert {:error, :unknown_contact} = Navigation.hail(server, @other, vesper_id)
 
-    assert {:ok, %{message: message, call_sign: "Vesper-02",
-                   transcript: transcript}} =
+    assert {:ok, %{message: message, call_sign: "Vesper-02", transcript: transcript}} =
              Navigation.hail(server, @pilot, vesper_id)
 
     assert message =~ "Ines Varga"
+
     assert Enum.map(transcript, & &1.speaker) ==
-      ["Captain Ines Varga", "Captain Ines Varga"]
+             ["Captain Ines Varga", "Captain Ines Varga"]
+
     assert Enum.any?(transcript, &String.contains?(&1.text, "Green Starbase"))
 
     assert {:error, :story_contact_protected} =
@@ -155,30 +156,45 @@ defmodule Core.Universe.StoryTrafficNavigationTest do
     assert {:ok, %{status: :idle, location_id: "venus"}} = Navigation.snapshot(server, @pilot)
     assert {:ok, _} = Navigation.set_course(server, @pilot, "earth")
     assert {:error, :invalid_story_route} = Navigation.stage_story_contact(server, @pilot, script)
+
     Enum.reduce_while(1..400, nil, fn _, _ ->
       :ok = Navigation.tick(server)
       {:ok, nav} = Navigation.snapshot(server, @pilot)
       if StoryTraffic.intercept_route?(nav), do: {:halt, nav}, else: {:cont, nil}
-    end) |> then(fn nav -> assert is_map(nav) end)
+    end)
+    |> then(fn nav -> assert is_map(nav) end)
+
     assert {:ok, %{pending_encounter: encounter}} =
-      Navigation.stage_story_contact(server, @pilot, script)
+             Navigation.stage_story_contact(server, @pilot, script)
+
     assert encounter.call_sign == "Breaker-09"
     assert encounter.classification == :hostile_contact
     assert {:ok, other} = Navigation.snapshot(server, @other)
     refute Enum.any?(other.contacts, &(&1.id == encounter.contact_id))
     assert {:error, :unknown_contact} = Navigation.hail(server, @other, encounter.contact_id)
+
     assert {:ok, %{tactical_encounter: tactical}} =
-      Navigation.enter_tactical(server, @pilot, encounter.id)
+             Navigation.enter_tactical(server, @pilot, encounter.id)
+
     assert tactical.private_to == @pilot
-    assert {:ok, %{cargo: %{}} = source} = Navigation.tactical_contact(server, @pilot, encounter.id)
+
+    assert {:ok, %{cargo: %{}} = source} =
+             Navigation.tactical_contact(server, @pilot, encounter.id)
+
     assert source.cargo == %{}
     combat = tactical.combat
-    report = %{contact_id: tactical.contact_id, voyage_number: tactical.voyage_number,
+
+    report = %{
+      contact_id: tactical.contact_id,
+      voyage_number: tactical.voyage_number,
       encounter_id: encounter.id,
-      combat: %{combat | hull: div(combat.max_hull, 2), shields: 0, status: :surrendered}}
+      combat: %{combat | hull: div(combat.max_hull, 2), shields: 0, status: :surrendered}
+    }
+
     assert {:ok, _} = Navigation.finish_tactical(server, @pilot, encounter.id, :surrender, report)
+
     assert {:error, :story_attempt_already_staged} =
-      Navigation.stage_story_contact(server, @pilot, script)
+             Navigation.stage_story_contact(server, @pilot, script)
   end
 
   test "script IDs are recognised without trusting other traffic" do

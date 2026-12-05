@@ -25,6 +25,7 @@ defmodule Sunracer.ShipCondition do
       case condition_row(ship_instance_id) do
         nil ->
           {:ok, initial} = require_condition!(Condition.initial(stats))
+
           initial
           |> new_record(ship_instance_id)
           |> persist!()
@@ -32,6 +33,7 @@ defmodule Sunracer.ShipCondition do
 
         existing ->
           {:ok, revised} = require_condition!(Condition.rebase(as_condition(existing), stats))
+
           if revised == as_condition(existing) do
             revised
           else
@@ -48,25 +50,25 @@ defmodule Sunracer.ShipCondition do
   @spec save_verified(pos_integer(), pos_integer(), map()) :: :ok | {:error, term()}
   def save_verified(player_id, ship_instance_id, combat) do
     case Repo.transaction(fn ->
-      ensure_owned!(player_id, ship_instance_id)
+           ensure_owned!(player_id, ship_instance_id)
 
-      case condition_row(ship_instance_id) do
-        nil ->
-          Repo.rollback(:ship_condition_missing)
+           case condition_row(ship_instance_id) do
+             nil ->
+               Repo.rollback(:ship_condition_missing)
 
-        existing ->
-          {:ok, updated} =
-            require_condition!(Condition.reconcile(as_condition(existing), combat))
+             existing ->
+               {:ok, updated} =
+                 require_condition!(Condition.reconcile(as_condition(existing), combat))
 
-          if updated != as_condition(existing) do
-            existing
-            |> Ecto.Changeset.change(Map.put(updated, :revision, existing.revision + 1))
-            |> persist!()
-          end
+               if updated != as_condition(existing) do
+                 existing
+                 |> Ecto.Changeset.change(Map.put(updated, :revision, existing.revision + 1))
+                 |> persist!()
+               end
 
-          :ok
-      end
-    end) do
+               :ok
+           end
+         end) do
       {:ok, :ok} -> :ok
       {:error, _} = error -> error
     end
@@ -119,8 +121,10 @@ defmodule Sunracer.ShipCondition do
           Repo.rollback(:ship_condition_missing)
 
         %{status: :alive} = existing ->
-          {:ok, patched} = require_condition!(
-            Condition.initial_from_capacities(existing.max_hull, existing.max_shields))
+          {:ok, patched} =
+            require_condition!(
+              Condition.initial_from_capacities(existing.max_hull, existing.max_shields)
+            )
 
           if patched == as_condition(existing) do
             patched
@@ -159,8 +163,10 @@ defmodule Sunracer.ShipCondition do
   defp require_condition!({:error, reason}), do: Repo.rollback(reason)
 
   defp new_record(condition, ship_instance_id) do
-    struct!(PlayerShipCondition,
-      Map.merge(condition, %{player_ship_id: ship_instance_id}))
+    struct!(
+      PlayerShipCondition,
+      Map.merge(condition, %{player_ship_id: ship_instance_id})
+    )
   end
 
   defp persist!(%Ecto.Changeset{} = changeset) do

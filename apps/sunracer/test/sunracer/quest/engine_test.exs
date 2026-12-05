@@ -57,6 +57,7 @@ defmodule Sunracer.Quest.EngineTest do
 
   defp finish_sera(ctx, state, balance) do
     e = event(ctx.mission, :fee_confirmed, ctx.sera.contact, "sera")
+
     assert {:ok, next, [fee]} =
              Engine.apply(ctx.mission, state, e, %{pilot_id: 42, credit_balance: balance})
 
@@ -98,7 +99,8 @@ defmodule Sunracer.Quest.EngineTest do
           %{p | flags: Map.put(p.flags, hd(ctx.mission.prerequisite.flags), false)},
           %{p | receipts: tl(p.receipts)}
         ] do
-      assert :ignored = Engine.apply(ctx.mission, ctx.state, e, %{ctx.facts | prerequisite: wrong})
+      assert :ignored =
+               Engine.apply(ctx.mission, ctx.state, e, %{ctx.facts | prerequisite: wrong})
     end
 
     assert :ignored = Engine.apply(ctx.mission, ctx.state, e)
@@ -109,8 +111,9 @@ defmodule Sunracer.Quest.EngineTest do
   test "legacy chapter completion is independent of its terminal step number", ctx do
     p = %{ctx.facts.prerequisite | step: 15, complete: true}
     e = event(ctx.mission, :accept, ctx.mission.accept, "accept-later-step")
+
     assert {:ok, %State{status: :active}, []} =
-      Engine.apply(ctx.mission, ctx.state, e, %{ctx.facts | prerequisite: p})
+             Engine.apply(ctx.mission, ctx.state, e, %{ctx.facts | prerequisite: p})
   end
 
   test "wrong acceptance topic and repeat acceptance are ignored", ctx do
@@ -130,10 +133,15 @@ defmodule Sunracer.Quest.EngineTest do
     assert next.completed == MapSet.new([ctx.tarek.id, ctx.sera.id])
     assert next.evidence == MapSet.new(["clearing_counterparty", "depot_consignment"])
     {complete, reward} = turn_in(ctx, next)
+
     assert reward == %{
-             kind: :reward, reward_id: ctx.mission.id, gross_credits: 300,
-             advance_offset: 0, credited_credits: 300
+             kind: :reward,
+             reward_id: ctx.mission.id,
+             gross_credits: 300,
+             advance_offset: 0,
+             credited_credits: 300
            }
+
     assert 500 - fee.credits + reward.credited_credits == 760
     assert MapSet.size(complete.processed) == 4
   end
@@ -166,7 +174,12 @@ defmodule Sunracer.Quest.EngineTest do
           {:dialogue, ctx.sera.contact}
         ] do
       assert :ignored =
-               Engine.apply(ctx.mission, active, event(ctx.mission, kind, contact, "preview"), ctx.facts)
+               Engine.apply(
+                 ctx.mission,
+                 active,
+                 event(ctx.mission, kind, contact, "preview"),
+                 ctx.facts
+               )
     end
 
     confirmation = event(ctx.mission, :fee_confirmed, ctx.sera.contact, "confirm")
@@ -187,7 +200,11 @@ defmodule Sunracer.Quest.EngineTest do
 
     for id <- ["tarek", "tarek-again"] do
       assert :ignored =
-               Engine.apply(ctx.mission, next, event(ctx.mission, :dialogue, ctx.tarek.contact, id))
+               Engine.apply(
+                 ctx.mission,
+                 next,
+                 event(ctx.mission, :dialogue, ctx.tarek.contact, id)
+               )
     end
 
     # A consumed event ID cannot advance a different objective.
@@ -197,14 +214,23 @@ defmodule Sunracer.Quest.EngineTest do
 
     for id <- ["sera", "sera-again"] do
       assert :ignored =
-               Engine.apply(ctx.mission, next, event(ctx.mission, :fee_confirmed, ctx.sera.contact, id), ctx.facts)
+               Engine.apply(
+                 ctx.mission,
+                 next,
+                 event(ctx.mission, :fee_confirmed, ctx.sera.contact, id),
+                 ctx.facts
+               )
     end
 
     {complete, _reward} = turn_in(ctx, next)
 
     for id <- ["turn-in", "turn-in-again"] do
       assert :ignored =
-               Engine.apply(ctx.mission, complete, event(ctx.mission, :turn_in, ctx.mission.turn_in, id))
+               Engine.apply(
+                 ctx.mission,
+                 complete,
+                 event(ctx.mission, :turn_in, ctx.mission.turn_in, id)
+               )
     end
   end
 
@@ -236,8 +262,13 @@ defmodule Sunracer.Quest.EngineTest do
       assert :ignored = Engine.apply(ctx.mission, active, e)
     end
 
-    assert :ignored = Engine.apply(%{ctx.mission | revision: 2}, active,
-      event(ctx.mission, :dialogue, ctx.tarek.contact, "tarek"))
+    assert :ignored =
+             Engine.apply(
+               %{ctx.mission | revision: 2},
+               active,
+               event(ctx.mission, :dialogue, ctx.tarek.contact, "tarek")
+             )
+
     assert :ignored = Engine.apply(ctx.mission, active, %{kind: :dialogue})
   end
 
@@ -267,7 +298,11 @@ defmodule Sunracer.Quest.EngineTest do
     assert :ignored = Router.route(router, %{accept | pilot_id: 43}, states)
     assert :ignored = Router.route(router, %{accept | revision: 2}, states)
     assert :ignored = Router.route(router, accept, %{})
-    assert :ignored = Router.route(router, accept, %{State.key(ctx.state) => %{ctx.state | status: :completed}})
+
+    assert :ignored =
+             Router.route(router, accept, %{
+               State.key(ctx.state) => %{ctx.state | status: :completed}
+             })
 
     assert {:error, :duplicate_mission_revision} =
              Router.new([ctx.mission, ctx.mission], ctx.registry)

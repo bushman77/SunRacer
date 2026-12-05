@@ -38,14 +38,26 @@ defmodule Core.Universe.StoryTraffic do
     do: "traffic:sol:story:#{player_id}:breaker-09"
 
   def intercept_id(player_id, voyage),
-    do: "flyby:" <> contact_id(player_id, :leaked_routes_intercept) <> ":" <> Integer.to_string(voyage)
+    do:
+      "flyby:" <>
+        contact_id(player_id, :leaked_routes_intercept) <> ":" <> Integer.to_string(voyage)
 
   @doc "Authoritative route eligibility; supports internal and public navigation snapshots."
-  def intercept_route?(%{system_id: "sol", status: :traveling, origin_id: "venus",
-        destination_id: "earth", free_flight: false, logout_paused: false,
-        pending_encounter: nil, tactical_encounter: nil,
-        travel_distance_km: distance, distance_travelled_km: travelled})
-      when distance > 0 and travelled >= distance * 0.12, do: true
+  def intercept_route?(%{
+        system_id: "sol",
+        status: :traveling,
+        origin_id: "venus",
+        destination_id: "earth",
+        free_flight: false,
+        logout_paused: false,
+        pending_encounter: nil,
+        tactical_encounter: nil,
+        travel_distance_km: distance,
+        distance_travelled_km: travelled
+      })
+      when distance > 0 and travelled >= distance * 0.12,
+      do: true
+
   def intercept_route?(_), do: false
 
   @doc "Which script a contact or encounter ID belongs to, if any."
@@ -142,24 +154,36 @@ defmodule Core.Universe.StoryTraffic do
 
   # Scripted comms are read-only and tied to the contact's server-owned
   # story identity; they never constitute a mission offer or tactical result.
-  defp hail_transcript(:vesper_pass, greeting), do: [
-    %{speaker: "Captain Ines Varga", channel: "Vesper-02", text: greeting},
-    %{speaker: "Captain Ines Varga", channel: "Vesper-02",
-      text: "There's been strange interference around the Green Starbase. " <>
-        "Somebody knows exactly when our shipments leave. Keep a hand " <>
-        "near the flight controls, rookie."}
-  ]
+  defp hail_transcript(:vesper_pass, greeting),
+    do: [
+      %{speaker: "Captain Ines Varga", channel: "Vesper-02", text: greeting},
+      %{
+        speaker: "Captain Ines Varga",
+        channel: "Vesper-02",
+        text:
+          "There's been strange interference around the Green Starbase. " <>
+            "Somebody knows exactly when our shipments leave. Keep a hand " <>
+            "near the flight controls, rookie."
+      }
+    ]
 
-  defp hail_transcript(:corsair_raid, greeting), do: [
-    %{speaker: "Corsair-17", channel: "Unregistered raider", text: greeting},
-    %{speaker: "Corsair-17", channel: "Open channel",
-      text: "Walk away and Vesper's cargo changes hands without you getting hurt. " <>
-        "Stay and you'll learn what our guns can do."}
-  ]
+  defp hail_transcript(:corsair_raid, greeting),
+    do: [
+      %{speaker: "Corsair-17", channel: "Unregistered raider", text: greeting},
+      %{
+        speaker: "Corsair-17",
+        channel: "Open channel",
+        text:
+          "Walk away and Vesper's cargo changes hands without you getting hurt. " <>
+            "Stay and you'll learn what our guns can do."
+      }
+    ]
 
-  defp hail_transcript(:leaked_routes_intercept, greeting), do: [
-    %{speaker: "Breaker-09", channel: "Open channel", text: greeting}
-  ]
+  defp hail_transcript(:leaked_routes_intercept, greeting),
+    do: [
+      %{speaker: "Breaker-09", channel: "Open channel", text: greeting}
+    ]
+
   defp hail_transcript(_, _), do: []
 
   defp spec(:vesper_pass) do
@@ -206,11 +230,22 @@ defmodule Core.Universe.StoryTraffic do
   end
 
   defp spec(:leaked_routes_intercept) do
-    %{call_sign: "Breaker-09", kind: :raider, ship_class: "dart",
-      faction_id: "independent_raiders", disposition: :hostile, purpose: :intercept_traffic,
-      origin_id: "deep_space", destination_id: "earth", cargo: %{}, protected?: false,
-      surrender_at: 0.5, offset_km: %{x: -140_000.0, y: 160_000.0, z: -20_000.0},
-      message: "The exchange record. That's all we want. Hand it over and you can continue on your way."}
+    %{
+      call_sign: "Breaker-09",
+      kind: :raider,
+      ship_class: "dart",
+      faction_id: "independent_raiders",
+      disposition: :hostile,
+      purpose: :intercept_traffic,
+      origin_id: "deep_space",
+      destination_id: "earth",
+      cargo: %{},
+      protected?: false,
+      surrender_at: 0.5,
+      offset_km: %{x: -140_000.0, y: 160_000.0, z: -20_000.0},
+      message:
+        "The exchange record. That's all we want. Hand it over and you can continue on your way."
+    }
   end
 
   defp initial_condition(ship_class) do

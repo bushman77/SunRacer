@@ -55,7 +55,8 @@ defmodule Core.World.StationSafety do
           }
         end
 
-      _ -> nil
+      _ ->
+        nil
     end
   end
 
@@ -82,19 +83,34 @@ defmodule Core.World.StationSafety do
 
   @spec resolve(Entity.t(), Entity.t(), MapDefinition.t(), number()) ::
           {:ok, Entity.t()} | {:impact, Entity.t(), map()}
-  def resolve(%Entity{} = _before, %Entity{} = moved,
-              %MapDefinition{planet: nil}, _elapsed_seconds), do: {:ok, moved}
+  def resolve(
+        %Entity{} = _before,
+        %Entity{} = moved,
+        %MapDefinition{planet: nil},
+        _elapsed_seconds
+      ),
+      do: {:ok, moved}
 
-  def resolve(%Entity{} = _before, %Entity{status: :destroyed} = moved,
-              %MapDefinition{}, _elapsed_seconds), do: {:ok, moved}
+  def resolve(
+        %Entity{} = _before,
+        %Entity{status: :destroyed} = moved,
+        %MapDefinition{},
+        _elapsed_seconds
+      ),
+      do: {:ok, moved}
 
-  def resolve(%Entity{} = before, %Entity{} = moved,
-              %MapDefinition{planet: %{body_id: body_id}}, elapsed_seconds)
+  def resolve(
+        %Entity{} = before,
+        %Entity{} = moved,
+        %MapDefinition{planet: %{body_id: body_id}},
+        elapsed_seconds
+      )
       when is_number(elapsed_seconds) and elapsed_seconds > 0 do
     case OrbitalEntry.space_base(body_id) do
       %{position_3d: center, collision_radius_km: radius} = station ->
         case PlanetaryCollision.first_contact(before.position, moved.position, center, radius) do
-          :clear -> {:ok, moved}
+          :clear ->
+            {:ok, moved}
 
           {:hit, contact} ->
             # Resolve just outside the station's immutable hull, even if an
@@ -104,28 +120,31 @@ defmodule Core.World.StationSafety do
             damage = if speed <= 0.0, do: 0, else: min(100, max(1, ceil(speed / 10.0)))
             {damaged, report} = Combat.apply_damage(moved, damage)
 
-            stopped = %{damaged |
-              position: position,
-              destination: nil,
-              route_waypoints: [],
-              navigation_mode: :manual,
-              throttle: 0.0,
-              cruise_speed: 0.0,
-              velocity: @zero_vector,
-              rotation_input: @zero_rotation,
-              angular_velocity: @zero_rotation
+            stopped = %{
+              damaged
+              | position: position,
+                destination: nil,
+                route_waypoints: [],
+                navigation_mode: :manual,
+                throttle: 0.0,
+                cruise_speed: 0.0,
+                velocity: @zero_vector,
+                rotation_input: @zero_rotation,
+                angular_velocity: @zero_rotation
             }
 
-            {:impact, stopped, %{
-              station_id: station.id,
-              station_kind: :forward_base,
-              entity_id: before.id,
-              tick_speed_km_s: speed,
-              damage: report
-            }}
+            {:impact, stopped,
+             %{
+               station_id: station.id,
+               station_kind: :forward_base,
+               entity_id: before.id,
+               tick_speed_km_s: speed,
+               damage: report
+             }}
         end
 
-      _ -> {:ok, moved}
+      _ ->
+        {:ok, moved}
     end
   end
 
@@ -150,13 +169,16 @@ defmodule Core.World.StationSafety do
         by = before.y - center.y
         bz = before.z - center.z
         old_length = :math.sqrt(bx * bx + by * by + bz * bz)
+
         if old_length > 1.0e-9,
           do: {bx / old_length, by / old_length, bz / old_length},
           else: {1.0, 0.0, 0.0}
       end
 
-    %Position{x: center.x + nx * (radius + @separation_km),
-              y: center.y + ny * (radius + @separation_km),
-              z: center.z + nz * (radius + @separation_km)}
+    %Position{
+      x: center.x + nx * (radius + @separation_km),
+      y: center.y + ny * (radius + @separation_km),
+      z: center.z + nz * (radius + @separation_km)
+    }
   end
 end

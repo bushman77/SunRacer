@@ -91,8 +91,10 @@ defmodule Core.Universe.TrafficTest do
     assert homebound.voyage_number == 2
     assert homebound.elapsed_ms == 0
 
-    earth = Traffic.advance(returning, homebound.duration_ms)
+    earth =
+      Traffic.advance(returning, homebound.duration_ms)
       |> Map.fetch!("traffic:sol:meridian-01")
+
     assert earth.state == :docked
     assert earth.location_id == "earth"
     assert earth.voyage_number == 2
@@ -102,16 +104,26 @@ defmodule Core.Universe.TrafficTest do
     fleet = Traffic.seed()
     {:ok, earth} = Sol.game_position_km("earth")
     contacts = Traffic.contacts(fleet, earth)
-    assert [%{id: "traffic:sol:meridian-01", disposition: :neutral,
-      faction_id: "sol_merchant_league", faction_name: "Solar Merchant League"}] = contacts
+
+    assert [
+             %{
+               id: "traffic:sol:meridian-01",
+               disposition: :neutral,
+               faction_id: "sol_merchant_league",
+               faction_name: "Solar Merchant League"
+             }
+           ] = contacts
+
     refute Map.has_key?(hd(contacts), :cargo)
     refute Map.has_key?(hd(contacts), :manifest)
 
     # Move away from all outbound Earth lanes, not toward Vesper's courier route.
     remote = %{earth | x: earth.x - Traffic.sensor_radius_km() - 100_000.0}
     assert Traffic.contacts(fleet, remote) == []
+
     assert {:error, :contact_out_of_range} =
-      Traffic.hail(fleet, remote, "traffic:sol:meridian-01")
+             Traffic.hail(fleet, remote, "traffic:sol:meridian-01")
+
     assert {:error, :unknown_contact} = Traffic.hail(fleet, earth, "forged:ship")
   end
 
@@ -132,6 +144,7 @@ defmodule Core.Universe.TrafficTest do
 
   test "procedural encounter is a genuine moving shared traffic vessel" do
     base = Traffic.seed()
+
     {:ok, traffic} =
       Traffic.launch_contact(base, "earth", "venus", 1, :independent_trader, 0.5)
 
@@ -174,30 +187,38 @@ defmodule Core.Universe.TrafficTest do
     {:ok, hostile} = Traffic.launch_contact(base, "earth", "venus", 8, :raider, 0.5)
     assert hostile["traffic:sol:cruise-8"].disposition == :hostile
     assert hostile["traffic:sol:cruise-8"].ship_class == "dart"
+
     assert {:error, :invalid_route} =
-      Traffic.launch_contact(base, "earth", "earth", 9, :patrol, 0.5)
+             Traffic.launch_contact(base, "earth", "earth", 9, :patrol, 0.5)
+
     assert {:error, :invalid_archetype} =
-      Traffic.launch_contact(base, "earth", "venus", 9, :unknown, 0.5)
+             Traffic.launch_contact(base, "earth", "venus", 9, :unknown, 0.5)
+
     assert {:error, :invalid_contact} =
-      Traffic.launch_contact(base, "earth", "venus", 9, :patrol, 0.01)
+             Traffic.launch_contact(base, "earth", "venus", 9, :patrol, 0.01)
 
     full =
       Enum.reduce(1..32, base, fn serial, traffic ->
         {:ok, updated} =
-          Traffic.launch_contact(traffic, "earth", "venus", serial,
-            :independent_trader, 0.5)
+          Traffic.launch_contact(traffic, "earth", "venus", serial, :independent_trader, 0.5)
+
         updated
       end)
-    assert {:error, :traffic_capacity} =
-      Traffic.launch_contact(full, "earth", "venus", 33, :patrol, 0.5)
-  end
 
+    assert {:error, :traffic_capacity} =
+             Traffic.launch_contact(full, "earth", "venus", 33, :patrol, 0.5)
+  end
 
   test "a settled retreat preserves hull, shields, route, cargo and vessel identity" do
     fleet = Traffic.seed()
     original = fleet["traffic:sol:meridian-01"]
-    identity = %{contact_id: original.id, voyage_number: original.voyage_number,
-                 encounter_id: "flyby:traffic:sol:meridian-01:1"}
+
+    identity = %{
+      contact_id: original.id,
+      voyage_number: original.voyage_number,
+      encounter_id: "flyby:traffic:sol:meridian-01:1"
+    }
+
     report = %{original.combat | hull: 180, shields: 20}
 
     assert {:ok, settled} = Traffic.settle(fleet, identity, report, :retreat)
@@ -211,11 +232,15 @@ defmodule Core.Universe.TrafficTest do
     assert MapSet.member?(survivor.settled_encounters, identity.encounter_id)
 
     assert {:error, :already_settled} =
-      Traffic.settle(settled, identity, report, :retreat)
+             Traffic.settle(settled, identity, report, :retreat)
+
     assert {:error, :stale_voyage} =
-      Traffic.settle(settled,
-        %{identity | voyage_number: 2, encounter_id: "stale-voyage"},
-        %{report | hull: 170}, :retreat)
+             Traffic.settle(
+               settled,
+               %{identity | voyage_number: 2, encounter_id: "stale-voyage"},
+               %{report | hull: 170},
+               :retreat
+             )
 
     moved = Traffic.advance(settled, 1_000)[original.id]
     assert moved.position_km != survivor.position_km
@@ -228,15 +253,19 @@ defmodule Core.Universe.TrafficTest do
     identity = %{contact_id: vessel.id, voyage_number: 1, encounter_id: "original-encounter"}
 
     assert {:error, :invalid_combat_report} =
-      Traffic.settle(fleet, identity, %{vessel.combat | hull: 211}, :retreat)
+             Traffic.settle(fleet, identity, %{vessel.combat | hull: 211}, :retreat)
+
     assert {:error, :invalid_combat_report} =
-      Traffic.settle(fleet, identity, %{vessel.combat | shields: -1}, :retreat)
+             Traffic.settle(fleet, identity, %{vessel.combat | shields: -1}, :retreat)
+
     assert {:error, :invalid_combat_report} =
-      Traffic.settle(fleet, identity, vessel.combat, :victory)
+             Traffic.settle(fleet, identity, vessel.combat, :victory)
+
     assert {:error, :invalid_combat_report} =
-      Traffic.settle(fleet, identity, %{vessel.combat | status: :surrendered}, :escaped)
+             Traffic.settle(fleet, identity, %{vessel.combat | status: :surrendered}, :escaped)
+
     assert {:error, :unknown_contact} =
-      Traffic.settle(fleet, %{identity | contact_id: "forged"}, vessel.combat, :retreat)
+             Traffic.settle(fleet, %{identity | contact_id: "forged"}, vessel.combat, :retreat)
   end
 
   test "surrender disables a real merchant without resetting or awarding its cargo" do
@@ -251,14 +280,20 @@ defmodule Core.Universe.TrafficTest do
     assert disabled.combat == report
     assert disabled.cargo == vessel.cargo
     assert Traffic.advance(settled, 90_000)[vessel.id] == disabled
+
     assert {:error, :vessel_unavailable} =
-      Traffic.settle(settled, %{identity | encounter_id: "second"},
-        %{report | hull: 60}, :surrender)
+             Traffic.settle(
+               settled,
+               %{identity | encounter_id: "second"},
+               %{report | hull: 60},
+               :surrender
+             )
 
     # A pilot retreating after a captain has surrendered cannot magically
     # reactivate the surrendered merchant or reset its cargo manifest.
     assert {:ok, abandoned} =
-      Traffic.settle(fleet, identity, report, :retreat)
+             Traffic.settle(fleet, identity, report, :retreat)
+
     assert abandoned[vessel.id].state == :disabled
     assert abandoned[vessel.id].cargo == vessel.cargo
   end
@@ -268,16 +303,21 @@ defmodule Core.Universe.TrafficTest do
       Traffic.launch_contact(Traffic.seed(), "earth", "venus", 1, :raider, 0.5)
 
     raider = fleet["traffic:sol:cruise-1"]
+
     assert raider.combat == %{
-      status: :alive, hull: 245, shields: 120,
-      max_hull: 245, max_shields: 120
-    }
+             status: :alive,
+             hull: 245,
+             shields: 120,
+             max_hull: 245,
+             max_shields: 120
+           }
 
     identity = %{
       contact_id: raider.id,
       voyage_number: raider.voyage_number,
       encounter_id: "flyby:traffic:sol:cruise-1:1"
     }
+
     destroyed = %{raider.combat | hull: 0, shields: 0, status: :destroyed}
 
     # A kill must not be rejected merely because destroyed means zero hull.
@@ -285,16 +325,19 @@ defmodule Core.Universe.TrafficTest do
     assert settled[raider.id].state == :destroyed
     assert settled[raider.id].combat == destroyed
     assert MapSet.member?(settled[raider.id].settled_encounters, identity.encounter_id)
+
     assert {:error, :already_settled} =
-      Traffic.settle(settled, identity, destroyed, :victory)
+             Traffic.settle(settled, identity, destroyed, :victory)
 
     # Keep enforcing status/hull integrity and the original capacities.
     assert {:error, :invalid_combat_report} =
-      Traffic.settle(fleet, identity, %{destroyed | hull: 1}, :victory)
+             Traffic.settle(fleet, identity, %{destroyed | hull: 1}, :victory)
+
     assert {:error, :invalid_combat_report} =
-      Traffic.settle(fleet, identity, %{destroyed | status: :alive}, :victory)
+             Traffic.settle(fleet, identity, %{destroyed | status: :alive}, :victory)
+
     assert {:error, :invalid_combat_report} =
-      Traffic.settle(fleet, identity, %{destroyed | max_hull: 246}, :victory)
+             Traffic.settle(fleet, identity, %{destroyed | max_hull: 246}, :victory)
   end
 
   test "a destroyed vessel remains a tombstone and can never dock or reproduce its cargo" do
@@ -309,12 +352,17 @@ defmodule Core.Universe.TrafficTest do
     assert destroyed.combat.status == :destroyed
     assert destroyed.cargo == vessel.cargo
     assert Traffic.advance(settled, vessel.duration_ms * 3)[vessel.id] == destroyed
-    refute Enum.any?(Traffic.contacts(settled, vessel.position_km),
-      &(&1.id == vessel.id))
+
+    refute Enum.any?(
+             Traffic.contacts(settled, vessel.position_km),
+             &(&1.id == vessel.id)
+           )
+
     assert {:error, :unknown_contact} =
-      Traffic.hail_established(settled, vessel.id)
+             Traffic.hail_established(settled, vessel.id)
+
     assert {:error, :already_settled} =
-      Traffic.settle(settled, identity, report, :victory)
+             Traffic.settle(settled, identity, report, :victory)
   end
 
   test "destroyed Corsair tactical report settles with zero hull and shields" do
@@ -322,16 +370,22 @@ defmodule Core.Universe.TrafficTest do
       Traffic.launch_contact(Traffic.seed(), "earth", "venus", 1, :raider, 0.5)
 
     vessel = fleet["traffic:sol:cruise-1"]
+
     identity = %{
       contact_id: vessel.id,
       voyage_number: vessel.voyage_number,
       encounter_id: "flyby:traffic:sol:cruise-1:1"
     }
+
     report = %{vessel.combat | hull: 0, shields: 0, status: :destroyed}
 
     assert vessel.combat == %{
-      status: :alive, hull: 245, shields: 120, max_hull: 245, max_shields: 120
-    }
+             status: :alive,
+             hull: 245,
+             shields: 120,
+             max_hull: 245,
+             max_shields: 120
+           }
 
     assert {:ok, settled} = Traffic.settle(fleet, identity, report, :victory)
     corsair = settled[vessel.id]
@@ -340,20 +394,21 @@ defmodule Core.Universe.TrafficTest do
     assert MapSet.member?(corsair.settled_encounters, identity.encounter_id)
 
     assert {:error, :already_settled} =
-      Traffic.settle(settled, identity, report, :victory)
+             Traffic.settle(settled, identity, report, :victory)
 
     # A zero-hull ship cannot be reported alive, nor can victory be claimed
     # while the hull is still positive.
     assert {:error, :invalid_combat_report} =
-      Traffic.settle(fleet, identity, %{report | status: :alive}, :retreat)
+             Traffic.settle(fleet, identity, %{report | status: :alive}, :retreat)
+
     assert {:error, :invalid_combat_report} =
-      Traffic.settle(fleet, identity, %{report | hull: 1}, :victory)
+             Traffic.settle(fleet, identity, %{report | hull: 1}, :victory)
   end
 
   test "a leased procedural vessel cannot vanish or start a new voyage during combat" do
     {:ok, fleet} =
-      Traffic.launch_contact(Traffic.seed(), "earth", "venus", 100,
-        :independent_trader, 0.5)
+      Traffic.launch_contact(Traffic.seed(), "earth", "venus", 100, :independent_trader, 0.5)
+
     vessel = fleet["traffic:sol:cruise-100"]
     active = MapSet.new([vessel.id])
 
@@ -367,5 +422,4 @@ defmodule Core.Universe.TrafficTest do
 
     assert Traffic.advance(held, 1_000)[vessel.id] == nil
   end
-
 end

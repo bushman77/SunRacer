@@ -21,35 +21,36 @@ defmodule Core.World.Entity do
     :next_attack_tick,
     :status
   ]
-  defstruct @enforce_keys ++ [
-              :ship_instance_id,
-              :destination,
-              :target_id,
-              :engaged_target_id,
-              docked: false,
-              # Canonical identifier of the station this ship is moored at
-              # (Core.Universe.Stations), nil whenever it is in flight. The
-              # berth is never inferred from the map or the pilot's position.
-              docked_station_id: nil,
-              navigation_mode: :manual,
-              route_waypoints: [],
-              flight_mode: :cruise,
-              throttle: 0.0,
-              cruise_speed: 0.0,
-              attitude: %{yaw: 0.0, pitch: 0.0, roll: 0.0},
-              orientation: nil,
-              rotation_input: %{yaw: 0.0, pitch: 0.0, roll: 0.0},
-              angular_velocity: %{yaw: 0.0, pitch: 0.0, roll: 0.0},
-              velocity: %{x: 0.0, y: 0.0, z: 0.0},
-              # Residual world-space momentum that cruise assistance has not
-              # yet cancelled. Non-zero only just after a pilot switches from
-              # Newtonian to cruise carrying sideways drift; the controller
-              # bleeds it to zero rather than deleting it on the switch.
-              drift_velocity: %{x: 0.0, y: 0.0, z: 0.0},
-              acceleration_g: nil,
-              reverse_factor: 0.33,
-              control_tick: -1_000
-            ]
+  defstruct @enforce_keys ++
+              [
+                :ship_instance_id,
+                :destination,
+                :target_id,
+                :engaged_target_id,
+                docked: false,
+                # Canonical identifier of the station this ship is moored at
+                # (Core.Universe.Stations), nil whenever it is in flight. The
+                # berth is never inferred from the map or the pilot's position.
+                docked_station_id: nil,
+                navigation_mode: :manual,
+                route_waypoints: [],
+                flight_mode: :cruise,
+                throttle: 0.0,
+                cruise_speed: 0.0,
+                attitude: %{yaw: 0.0, pitch: 0.0, roll: 0.0},
+                orientation: nil,
+                rotation_input: %{yaw: 0.0, pitch: 0.0, roll: 0.0},
+                angular_velocity: %{yaw: 0.0, pitch: 0.0, roll: 0.0},
+                velocity: %{x: 0.0, y: 0.0, z: 0.0},
+                # Residual world-space momentum that cruise assistance has not
+                # yet cancelled. Non-zero only just after a pilot switches from
+                # Newtonian to cruise carrying sideways drift; the controller
+                # bleeds it to zero rather than deleting it on the switch.
+                drift_velocity: %{x: 0.0, y: 0.0, z: 0.0},
+                acceleration_g: nil,
+                reverse_factor: 0.33,
+                control_tick: -1_000
+              ]
 
   @type t :: %__MODULE__{
           id: term(),

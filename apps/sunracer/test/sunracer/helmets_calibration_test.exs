@@ -6,6 +6,7 @@ defmodule Sunracer.HelmetsCalibrationTest do
 
   test "new device is uncalibrated; saved values survive reconnects and are device-scoped" do
     player = verified_player_account_fixture()
+
     {:ok, %{device: device, credential: credential}} =
       Helmets.register(player.id, "Galaxy S21")
 
@@ -37,6 +38,7 @@ defmodule Sunracer.HelmetsCalibrationTest do
 
   test "forgetting a headset deletes its calibration together with the credential" do
     player = verified_player_account_fixture()
+
     {:ok, %{device: device, credential: credential}} =
       Helmets.register(player.id, "Galaxy S21")
 

@@ -6,9 +6,15 @@ defmodule Core.Universe.NavigationTest do
   setup do
     receiver = self()
     name = :"#{__MODULE__}.Test#{System.unique_integer([:positive])}"
-    start_supervised!({Navigation,
-      name: name, auto_tick: false, tick_ms: 1_000,
-      event_sink: fn map_id, event, payload -> send(receiver, {map_id, event, payload}) end})
+
+    start_supervised!(
+      {Navigation,
+       name: name,
+       auto_tick: false,
+       tick_ms: 1_000,
+       event_sink: fn map_id, event, payload -> send(receiver, {map_id, event, payload}) end}
+    )
+
     %{server: name}
   end
 
@@ -19,7 +25,12 @@ defmodule Core.Universe.NavigationTest do
 
       if navigation.pending_encounter do
         assert {:ok, %{cruise_paused: false}} =
-          Navigation.resolve_encounter(server, player_id, navigation.pending_encounter.id, :continue)
+                 Navigation.resolve_encounter(
+                   server,
+                   player_id,
+                   navigation.pending_encounter.id,
+                   :continue
+                 )
       end
     end
   end
@@ -27,13 +38,20 @@ defmodule Core.Universe.NavigationTest do
   test "a rebooted Navigation process restores the same planet and SOL voyage" do
     {:ok, store} = Agent.start_link(fn -> %{} end)
     loader = fn pilot -> Agent.get(store, &Map.get(&1, pilot)) end
+
     saver = fn pilot, checkpoint ->
       Agent.update(store, &Map.put(&1, pilot, checkpoint))
       :ok
     end
-    base = [auto_tick: false, tick_ms: 1_000,
-      procedural_contact_chance: 0.0, voyage_loader: loader,
-      voyage_saver: saver, event_sink: fn _, _, _ -> :ok end]
+
+    base = [
+      auto_tick: false,
+      tick_ms: 1_000,
+      procedural_contact_chance: 0.0,
+      voyage_loader: loader,
+      voyage_saver: saver,
+      event_sink: fn _, _, _ -> :ok end
+    ]
 
     name1 = :"#{__MODULE__}.P1#{System.unique_integer([:positive])}"
     start_supervised!(%{id: name1, start: {Navigation, :start_link, [[name: name1] ++ base]}})
@@ -53,13 +71,15 @@ defmodule Core.Universe.NavigationTest do
     for _ <- 1..(div(traveling.duration_ms, 1_000) + 2) do
       assert :ok = Navigation.tick(name1)
       {:ok, nav} = Navigation.snapshot(name1, 4901)
+
       if nav.pending_encounter do
         assert {:ok, _} =
-          Navigation.resolve_encounter(name1, 4901, nav.pending_encounter.id, :continue)
+                 Navigation.resolve_encounter(name1, 4901, nav.pending_encounter.id, :continue)
       end
     end
+
     assert {:ok, %{status: :idle, location_id: "venus", voyage_number: voyage}} =
-      Navigation.snapshot(name1, 4901)
+             Navigation.snapshot(name1, 4901)
 
     name3 = :"#{__MODULE__}.P3#{System.unique_integer([:positive])}"
     start_supervised!(%{id: name3, start: {Navigation, :start_link, [[name: name3] ++ base]}})
@@ -67,23 +87,37 @@ defmodule Core.Universe.NavigationTest do
     assert resumed.location_id == "venus"
     assert resumed.voyage_number == voyage
     assert resumed.arrival_origin_id == "earth"
+
     assert {:error, :invalid_checkpoint} =
-      Core.Universe.Navigation.Checkpoint.load(%{"version" => 1, "status" => "idle"})
+             Core.Universe.Navigation.Checkpoint.load(%{"version" => 1, "status" => "idle"})
   end
 
   test "logout holds precise mid-course progress and login resumes from it" do
     {:ok, store} = Agent.start_link(fn -> %{} end)
+
     saver = fn player, data ->
       Agent.update(store, &Map.put(&1, player, data))
       :ok
     end
+
     loader = fn player -> Agent.get(store, &Map.get(&1, player)) end
-    opts = [auto_tick: false, tick_ms: 1_000, voyage_loader: loader,
-      voyage_saver: saver, event_sink: fn _, _, _ -> :ok end]
+
+    opts = [
+      auto_tick: false,
+      tick_ms: 1_000,
+      voyage_loader: loader,
+      voyage_saver: saver,
+      event_sink: fn _, _, _ -> :ok end
+    ]
+
     original = :"#{__MODULE__}.OfflineA#{System.unique_integer([:positive])}"
     rebooted = :"#{__MODULE__}.OfflineB#{System.unique_integer([:positive])}"
-    start_supervised!(%{id: original,
-      start: {Navigation, :start_link, [[name: original] ++ opts]}})
+
+    start_supervised!(%{
+      id: original,
+      start: {Navigation, :start_link, [[name: original] ++ opts]}
+    })
+
     assert {:ok, _} = Navigation.set_course(original, 731, "mars")
     for _ <- 1..3, do: assert(:ok = Navigation.tick(original))
     assert {:ok, before} = Navigation.snapshot(original, 731)
@@ -97,8 +131,11 @@ defmodule Core.Universe.NavigationTest do
     assert held.elapsed_ms == before.elapsed_ms
     assert held.position_km == before.position_km
 
-    start_supervised!(%{id: rebooted,
-      start: {Navigation, :start_link, [[name: rebooted] ++ opts]}})
+    start_supervised!(%{
+      id: rebooted,
+      start: {Navigation, :start_link, [[name: rebooted] ++ opts]}
+    })
+
     assert {:ok, saved} = Navigation.snapshot(rebooted, 731)
     assert saved.logout_paused
     assert saved.position_km == before.position_km
@@ -120,23 +157,35 @@ defmodule Core.Universe.NavigationTest do
   test "no logout confirmation if the durable voyage checkpoint fails" do
     name = :"#{__MODULE__}.FailedSave#{System.unique_integer([:positive])}"
     saver = fn _, _ -> {:error, :db_offline} end
-    start_supervised!(%{id: name, start: {Navigation, :start_link,
-      [[name: name, auto_tick: false, voyage_saver: saver,
-        event_sink: fn _, _, _ -> :ok end]]}})
+
+    start_supervised!(%{
+      id: name,
+      start:
+        {Navigation, :start_link,
+         [[name: name, auto_tick: false, voyage_saver: saver, event_sink: fn _, _, _ -> :ok end]]}
+    })
+
     assert {:error, :db_offline} = Navigation.pause_for_logout(name, 51)
     assert {:ok, %{logout_paused: false}} = Navigation.snapshot(name, 51)
   end
 
   test "scheduled merchant traffic exists without players and waypoint clicks do not spawn ships" do
     name = :"#{__MODULE__}.Shipping#{System.unique_integer([:positive])}"
+
     start_supervised!(%{
       id: {:shipping, name},
-      start: {Navigation, :start_link, [[
-        name: name, auto_tick: false,
-        tick_ms: 1_000, scheduled_trader_interval_ms: 2_000,
-        procedural_contact_chance: 0.0,
-        event_sink: fn _map, _event, _payload -> :ok end
-      ]]}
+      start:
+        {Navigation, :start_link,
+         [
+           [
+             name: name,
+             auto_tick: false,
+             tick_ms: 1_000,
+             scheduled_trader_interval_ms: 2_000,
+             procedural_contact_chance: 0.0,
+             event_sink: fn _map, _event, _payload -> :ok end
+           ]
+         ]}
     })
 
     assert map_size(:sys.get_state(name).traffic) == 6
@@ -149,8 +198,10 @@ defmodule Core.Universe.NavigationTest do
 
     {:ok, earth} = Core.Universe.Sol.game_position_km("earth")
     empty_space = %{earth | z: 2_000_000.0}
+
     assert {:ok, %{destination_id: nil, destination_position_km: ^empty_space}} =
-      Navigation.set_course(name, 1_901, empty_space)
+             Navigation.set_course(name, 1_901, empty_space)
+
     assert {:ok, %{destination_id: "mars"}} = Navigation.set_course(name, 1_902, "mars")
     # No player-triggered trader creation, even for different destination types.
     assert map_size(:sys.get_state(name).traffic) == 7
@@ -170,8 +221,13 @@ defmodule Core.Universe.NavigationTest do
     :sys.replace_state(server, fn state ->
       voyage = state.voyages[player_id]
       distance = voyage.travel_distance_km
-      middle = Core.Universe.Sol.interpolate_game_position(
-        voyage.origin_position_km, voyage.destination_position_km, 0.5)
+
+      middle =
+        Core.Universe.Sol.interpolate_game_position(
+          voyage.origin_position_km,
+          voyage.destination_position_km,
+          0.5
+        )
 
       fleet =
         ["traffic:sol:meridian-01", "traffic:sol:vesper-02"]
@@ -179,60 +235,84 @@ defmodule Core.Universe.NavigationTest do
         |> Map.new(fn {id, index} ->
           source = state.traffic[id]
           duration = ceil(distance / source.cruise_speed_km_s * 1_000)
-          contact = %{source |
-            origin_id: "earth", destination_id: "venus",
-            distance_km: distance, duration_ms: duration,
-            elapsed_ms: div(duration, 2),
-            position_km: %{middle | x: middle.x + index * 120_000.0}}
+
+          contact = %{
+            source
+            | origin_id: "earth",
+              destination_id: "venus",
+              distance_km: distance,
+              duration_ms: duration,
+              elapsed_ms: div(duration, 2),
+              position_km: %{middle | x: middle.x + index * 120_000.0}
+          }
+
           {id, contact}
         end)
 
-      voyage = %{voyage |
-        position_km: middle, elapsed_ms: div(voyage.duration_ms, 2),
-        distance_travelled_km: distance / 2}
+      voyage = %{
+        voyage
+        | position_km: middle,
+          elapsed_ms: div(voyage.duration_ms, 2),
+          distance_travelled_km: distance / 2
+      }
+
       %{state | traffic: fleet, voyages: Map.put(state.voyages, player_id, voyage)}
     end)
 
     assert :ok = Navigation.tick(server)
     {:ok, pending} = Navigation.snapshot(server, player_id)
+
     assert %{contact_id: first_id, faction_id: first_faction} =
-      pending.pending_encounter
+             pending.pending_encounter
+
     assert pending.encounter.id == pending.pending_encounter.id
 
     assert {:ok, %{tactical_encounter: tactical}} =
-      Navigation.enter_tactical(server, player_id, pending.pending_encounter.id)
+             Navigation.enter_tactical(server, player_id, pending.pending_encounter.id)
+
     assert tactical.contact_id == first_id
 
     # A second, different-faction trader comes closer while the pilot fights.
     # The public encounter MUST remain bound to the actual leased enemy.
     :sys.replace_state(server, fn state ->
       voyage = state.voyages[player_id]
+
       other_id =
         if first_id == "traffic:sol:meridian-01",
-          do: "traffic:sol:vesper-02", else: "traffic:sol:meridian-01"
+          do: "traffic:sol:vesper-02",
+          else: "traffic:sol:meridian-01"
+
       changed =
         Map.update!(state.traffic, other_id, fn contact ->
           %{contact | position_km: voyage.position_km}
         end)
+
       %{state | traffic: changed}
     end)
+
     {:ok, during} = Navigation.snapshot(server, player_id)
     assert during.encounter.contact_id == first_id
     assert during.encounter.faction_id == first_faction
     assert during.tactical_encounter.id == tactical.id
 
     combat = :sys.get_state(server).traffic[first_id].combat
-    report = %{contact_id: first_id, encounter_id: tactical.id,
+
+    report = %{
+      contact_id: first_id,
+      encounter_id: tactical.id,
       voyage_number: tactical.voyage_number,
-      combat: %{combat | hull: combat.hull - 1}}
+      combat: %{combat | hull: combat.hull - 1}
+    }
+
     assert {:ok, %{tactical_encounter: nil, pending_encounter: nil}} =
-      Navigation.finish_tactical(server, player_id, tactical.id, :retreat, report)
+             Navigation.finish_tactical(server, player_id, tactical.id, :retreat, report)
 
     # The other contact is still present and from a different faction.
     # The settled contact is gone; a new event cannot arrive on this tick.
     :sys.replace_state(server, fn state ->
       %{state | traffic: Map.delete(state.traffic, first_id)}
     end)
+
     for _ <- 1..10 do
       assert :ok = Navigation.tick(server)
       {:ok, cruising} = Navigation.snapshot(server, player_id)
@@ -244,8 +324,10 @@ defmodule Core.Universe.NavigationTest do
     # *different* encounter, with its own contact/faction identity.
     for _ <- 1..6, do: assert(:ok = Navigation.tick(server))
     {:ok, next_contact} = Navigation.snapshot(server, player_id)
+
     assert %{contact_id: second_id, faction_id: second_faction} =
-      next_contact.pending_encounter
+             next_contact.pending_encounter
+
     assert second_id != first_id
     assert second_faction != first_faction
   end
@@ -289,8 +371,10 @@ defmodule Core.Universe.NavigationTest do
     refute restored.free_flight
     assert restored.pending_encounter == nil
     assert restored.tactical_encounter == nil
+
     assert {:ok, %{location_id: "earth", voyage_number: count}} =
-      Navigation.snapshot(server, 11)
+             Navigation.snapshot(server, 11)
+
     assert count == restored.voyage_number
   end
 
@@ -315,11 +399,14 @@ defmodule Core.Universe.NavigationTest do
 
   test "validates destination and never trusts arbitrary solar names", %{server: server} do
     assert {:error, :invalid_solar_destination} =
-      Navigation.set_course(server, 11, "sun")
+             Navigation.set_course(server, 11, "sun")
+
     assert {:error, :invalid_solar_destination} =
-      Navigation.set_course(server, 11, "sector-1-1")
+             Navigation.set_course(server, 11, "sector-1-1")
+
     assert {:error, :already_at_destination} =
-      Navigation.set_course(server, 11, "earth")
+             Navigation.set_course(server, 11, "earth")
+
     assert {:error, :no_active_course} = Navigation.cancel_course(server, 11)
   end
 
@@ -335,8 +422,10 @@ defmodule Core.Universe.NavigationTest do
     assert underway.cruise_speed_km_s > 0
     assert underway.travel_distance_km > 0
     assert underway.position_km == underway.origin_position_km
+
     assert_receive {"sol", :solar_navigation_updated,
                     %{player_id: 11, navigation: %{destination_id: "mars"}}}
+
     assert {:error, :already_traveling} = Navigation.set_course(server, 11, "pluto")
     assert :ok = Navigation.tick(server)
     assert {:ok, step} = Navigation.snapshot(server, 11)
@@ -359,11 +448,13 @@ defmodule Core.Universe.NavigationTest do
     assert waiting.location_id == starting.location_id
     assert waiting.position_km == starting.position_km
     assert waiting.status == :idle
+
     assert {:ok, %{destination_id: "pluto", voyage_number: 2}} =
-      Navigation.set_course(server, 11, "pluto")
+             Navigation.set_course(server, 11, "pluto")
   end
 
-  test "Venus approach projects an increasingly large real-radius planet without affecting flight", %{server: server} do
+  test "Venus approach projects an increasingly large real-radius planet without affecting flight",
+       %{server: server} do
     {:ok, earth} = Navigation.snapshot(server, 1_260)
     assert earth.planetary_view.body_id == "earth"
     assert earth.planetary_view.stage == :orbital_preview
@@ -379,8 +470,10 @@ defmodule Core.Universe.NavigationTest do
     midpoint = div(departure.duration_ms, 2_000)
     tick_and_resolve(server, 1_260, midpoint)
     {:ok, approaching} = Navigation.snapshot(server, 1_260)
+
     assert approaching.planetary_view.angular_diameter_deg >
-      departure.planetary_view.angular_diameter_deg
+             departure.planetary_view.angular_diameter_deg
+
     assert approaching.planetary_view.angular_diameter_deg < 65.0
     assert approaching.status == :traveling
 
@@ -394,7 +487,9 @@ defmodule Core.Universe.NavigationTest do
     assert arrived.position_km == elem(Core.Universe.Sol.game_position_km("venus"), 1)
   end
 
-  test "contact identity and traffic progression persist across disconnected pilots", %{server: server} do
+  test "contact identity and traffic progression persist across disconnected pilots", %{
+    server: server
+  } do
     assert {:ok, initial} = Navigation.snapshot(server, 11)
     assert [%{id: id, origin_id: "earth", destination_id: "mars"}] = initial.contacts
     start_distance = hd(initial.contacts).distance_km
@@ -408,7 +503,9 @@ defmodule Core.Universe.NavigationTest do
     assert hd(after_return.contacts).id == id
   end
 
-  test "an authenticated in-range pilot can hail civilian cargo without hijacking its route", %{server: server} do
+  test "an authenticated in-range pilot can hail civilian cargo without hijacking its route", %{
+    server: server
+  } do
     assert {:ok, before} = Navigation.snapshot(server, 101)
     assert [%{id: ship_id}] = before.contacts
     assert {:ok, hail} = Navigation.hail(server, 101, ship_id)
@@ -421,21 +518,32 @@ defmodule Core.Universe.NavigationTest do
     assert hd(after_tick.contacts).distance_km > hd(before.contacts).distance_km
   end
 
-  test "Earth-to-Venus cruise holds at a real courier, announces once and supports hail", %{server: server} do
+  test "Earth-to-Venus cruise holds at a real courier, announces once and supports hail", %{
+    server: server
+  } do
     assert {:ok, %{encounter: nil}} = Navigation.set_course(server, 910, "venus")
 
     for _ <- 1..109, do: assert(:ok = Navigation.tick(server))
     assert {:ok, crossing} = Navigation.snapshot(server, 910)
     assert crossing.status == :traveling
-    assert %{call_sign: "Vesper-02", contact_id: vessel_id,
-             mode: :strategic_flyby, distance_km: separation} = crossing.pending_encounter
+
+    assert %{
+             call_sign: "Vesper-02",
+             contact_id: vessel_id,
+             mode: :strategic_flyby,
+             distance_km: separation
+           } = crossing.pending_encounter
+
     assert crossing.cruise_paused
     assert crossing.elapsed_ms < 109_000
     assert separation < 650_000
 
     assert_receive {"sol", :solar_encounter_started,
-      %{player_id: 910, encounter: %{contact_id: ^vessel_id,
-                                      call_sign: "Vesper-02"}}}
+                    %{
+                      player_id: 910,
+                      encounter: %{contact_id: ^vessel_id, call_sign: "Vesper-02"}
+                    }}
+
     assert {:ok, reply} = Navigation.hail(server, 910, vessel_id)
     assert reply.call_sign == "Vesper-02"
     assert reply.cargo == %{"medical_supplies" => 48}
@@ -453,8 +561,14 @@ defmodule Core.Universe.NavigationTest do
     assert paused.elapsed_ms == crossing.elapsed_ms
     assert paused.position_km == crossing.position_km
 
-    assert {:ok, resumed} = Navigation.resolve_encounter(
-      server, 910, crossing.pending_encounter.id, :continue)
+    assert {:ok, resumed} =
+             Navigation.resolve_encounter(
+               server,
+               910,
+               crossing.pending_encounter.id,
+               :continue
+             )
+
     refute resumed.cruise_paused
     assert resumed.pending_encounter == nil
 
@@ -469,18 +583,26 @@ defmodule Core.Universe.NavigationTest do
   test "director labels an authoritative hostile close pass and holds cruise" do
     receiver = self()
     name = :"#{__MODULE__}.Hostile#{System.unique_integer([:positive])}"
+
     traffic =
       Core.Universe.Traffic.seed()
       |> Map.update!("traffic:sol:vesper-02", &%{&1 | disposition: :hostile})
 
     start_supervised!(%{
       id: name,
-      start: {Navigation, :start_link, [[
-        name: name, auto_tick: false, tick_ms: 1_000, traffic: traffic,
-        event_sink: fn map_id, event, payload ->
-          send(receiver, {map_id, event, payload})
-        end
-      ]]}
+      start:
+        {Navigation, :start_link,
+         [
+           [
+             name: name,
+             auto_tick: false,
+             tick_ms: 1_000,
+             traffic: traffic,
+             event_sink: fn map_id, event, payload ->
+               send(receiver, {map_id, event, payload})
+             end
+           ]
+         ]}
     })
 
     assert {:ok, _} = Navigation.set_course(name, 991, "venus")
@@ -488,19 +610,24 @@ defmodule Core.Universe.NavigationTest do
 
     assert {:ok, underway} = Navigation.snapshot(name, 991)
     assert underway.status == :traveling
-    assert %{contact_id: "traffic:sol:vesper-02",
-             classification: :hostile_contact, mode: :strategic_flyby} =
-      underway.pending_encounter
+
+    assert %{
+             contact_id: "traffic:sol:vesper-02",
+             classification: :hostile_contact,
+             mode: :strategic_flyby
+           } =
+             underway.pending_encounter
+
     assert underway.cruise_paused
     refute Map.has_key?(underway, :pilot_reputations)
+
     assert_receive {"sol", :solar_encounter_started,
-      %{player_id: 991, encounter: %{classification: :hostile_contact}}}
+                    %{player_id: 991, encounter: %{classification: :hostile_contact}}}
 
     assert {:ok, other} = Navigation.snapshot(name, 992)
     assert other.status == :idle
     assert other.encounter == nil
   end
-
 
   test "encounter hold is per pilot, survives a snapshot, and rejects invalid decisions",
        %{server: server} do
@@ -514,21 +641,26 @@ defmodule Core.Universe.NavigationTest do
     assert contact_id == "traffic:sol:vesper-02"
 
     assert {:error, :encounter_decision_required} =
-      Navigation.cancel_course(server, 731)
+             Navigation.cancel_course(server, 731)
+
     # Pilot 732 independently crossed another real vessel on the Mars route.
     # A different pilot's encounter ID must not resolve that contact.
     assert {:ok, other_before} = Navigation.snapshot(server, 732)
     assert %{id: other_encounter_id} = other_before.pending_encounter
     assert other_encounter_id != encounter_id
+
     assert {:error, :encounter_mismatch} =
-      Navigation.resolve_encounter(server, 732, encounter_id, :continue)
+             Navigation.resolve_encounter(server, 732, encounter_id, :continue)
+
     assert {:error, :encounter_mismatch} =
-      Navigation.resolve_encounter(server, 731, "forged:contact", :continue)
+             Navigation.resolve_encounter(server, 731, "forged:contact", :continue)
+
     assert {:error, :invalid_encounter_choice} =
-      Navigation.resolve_encounter(server, 731, encounter_id, :fight)
+             Navigation.resolve_encounter(server, 731, encounter_id, :fight)
 
     assert {:ok, %{cruise_paused: false}} =
-      Navigation.resolve_encounter(server, 732, other_encounter_id, :continue)
+             Navigation.resolve_encounter(server, 732, other_encounter_id, :continue)
+
     for _ <- 1..10, do: assert(:ok = Navigation.tick(server))
     assert {:ok, held} = Navigation.snapshot(server, 731)
     assert held.position_km == pilot.position_km
@@ -542,18 +674,23 @@ defmodule Core.Universe.NavigationTest do
     # Pilot 731 remains held even though pilot 732 resolved its own contact.
 
     assert {:ok, continued} =
-      Navigation.resolve_encounter(server, 731, encounter_id, :continue)
+             Navigation.resolve_encounter(server, 731, encounter_id, :continue)
+
     assert continued.status == :traveling
     assert continued.pending_encounter == nil
     assert continued.cruise_paused == false
+
     assert {:error, :no_pending_encounter} =
-      Navigation.resolve_encounter(server, 731, encounter_id, :continue)
+             Navigation.resolve_encounter(server, 731, encounter_id, :continue)
+
     assert :ok = Navigation.tick(server)
     assert {:ok, moving} = Navigation.snapshot(server, 731)
     assert moving.elapsed_ms == pilot.elapsed_ms + 1_000
   end
 
-  test "simultaneous pilots advance the same one-second clock with different routes", %{server: server} do
+  test "simultaneous pilots advance the same one-second clock with different routes", %{
+    server: server
+  } do
     assert {:ok, mars} = Navigation.set_course(server, 101, "mars")
     assert {:ok, pluto} = Navigation.set_course(server, 202, "pluto")
     assert mars.duration_ms != pluto.duration_ms
@@ -579,7 +716,9 @@ defmodule Core.Universe.NavigationTest do
     assert {:error, :no_active_course} = Navigation.cancel_course(server, 11)
   end
 
-  test "arbitrary-coordinate course arrives in deep space and can launch another leg", %{server: server} do
+  test "arbitrary-coordinate course arrives in deep space and can launch another leg", %{
+    server: server
+  } do
     {:ok, earth} = Core.Universe.Sol.game_position_km("earth")
     point = %{x: earth.x + 3_000_000.0, y: earth.y, z: 0.0}
     assert {:ok, trip} = Navigation.set_course(server, 221, point)
@@ -599,11 +738,14 @@ defmodule Core.Universe.NavigationTest do
 
   test "malformed, out-of-range and colliding coordinates are rejected", %{server: server} do
     {:ok, earth} = Core.Universe.Sol.game_position_km("earth")
-    for point <- [%{x: 0, y: 0, z: 0},
-                  %{x: earth.x, y: earth.y, z: 0},
-                  %{"x" => 1.0e300, "y" => 2.0, "z" => 0},
-                  %{"x" => "2000", "y" => 0, "z" => 0},
-                  %{"x" => 300_000_000.0, "y" => 0, "z" => 0}] do
+
+    for point <- [
+          %{x: 0, y: 0, z: 0},
+          %{x: earth.x, y: earth.y, z: 0},
+          %{"x" => 1.0e300, "y" => 2.0, "z" => 0},
+          %{"x" => "2000", "y" => 0, "z" => 0},
+          %{"x" => 300_000_000.0, "y" => 0, "z" => 0}
+        ] do
       assert {:error, :invalid_solar_waypoint} = Navigation.set_course(server, 44, point)
     end
   end
@@ -612,6 +754,7 @@ defmodule Core.Universe.NavigationTest do
     assert {:ok, start} = Navigation.snapshot(server, 503)
     assert {:ok, initial} = Core.Universe.Territory.classify(start.position_km)
     assert start.territory.status == initial.status
+
     assert start.territory.faction_ids ==
              Enum.map(initial.claims, & &1.faction_id)
 
@@ -623,8 +766,10 @@ defmodule Core.Universe.NavigationTest do
       assert underway.status == :traveling
       assert {:ok, expected} = Core.Universe.Territory.classify(underway.position_km)
       assert underway.territory.status == expected.status
+
       assert underway.territory.faction_ids ==
                Enum.map(expected.claims, & &1.faction_id)
+
       refute Map.has_key?(underway, :reputations)
       refute Map.has_key?(underway, :patrols)
     end
@@ -636,20 +781,24 @@ defmodule Core.Universe.NavigationTest do
 
     start_supervised!(%{
       id: name,
-      start: {Navigation, :start_link, [[
-        name: name,
-        auto_tick: false,
-        tick_ms: 1_000,
-        traffic: %{},
-        procedural_contact_chance: 1.0,
-        event_sink: fn map_id, event, payload ->
-          send(receiver, {map_id, event, payload})
-        end
-      ]]}
+      start:
+        {Navigation, :start_link,
+         [
+           [
+             name: name,
+             auto_tick: false,
+             tick_ms: 1_000,
+             traffic: %{},
+             procedural_contact_chance: 1.0,
+             event_sink: fn map_id, event, payload ->
+               send(receiver, {map_id, event, payload})
+             end
+           ]
+         ]}
     })
 
     assert {:ok, %{status: :traveling, pending_encounter: nil}} =
-      Navigation.set_course(name, 814, "venus")
+             Navigation.set_course(name, 814, "venus")
 
     # A real, newly launched vessel belongs to the shared SOL simulation.
     world_state = :sys.get_state(name)
@@ -662,26 +811,31 @@ defmodule Core.Universe.NavigationTest do
     for _ <- 1..100, do: assert(:ok = Navigation.tick(name))
     assert {:ok, holding} = Navigation.snapshot(name, 814)
     assert holding.cruise_paused
-    assert %{contact_id: "traffic:sol:cruise-1", id: encounter_id,
-             mode: :strategic_flyby} = holding.pending_encounter
+
+    assert %{contact_id: "traffic:sol:cruise-1", id: encounter_id, mode: :strategic_flyby} =
+             holding.pending_encounter
+
     assert holding.progress > 0.05
     assert holding.progress < 0.95
 
     assert_receive {"sol", :solar_encounter_started,
-      %{player_id: 814, encounter: %{id: ^encounter_id}}}
+                    %{player_id: 814, encounter: %{id: ^encounter_id}}}
+
     # While this specific decision is held, the server preserves the
     # comms channel even as the traffic contact moves out of sensor range.
     assert {:ok, hail} = Navigation.hail(name, 814, "traffic:sol:cruise-1")
     assert hail.id == "traffic:sol:cruise-1"
+
     assert {:error, :unknown_contact} =
-      Navigation.hail(name, 814, "traffic:sol:cruise-999")
+             Navigation.hail(name, 814, "traffic:sol:cruise-999")
 
     {:ok, other} = Navigation.snapshot(name, 815)
     assert other.status == :idle
     refute other.pending_encounter
 
     assert {:ok, %{cruise_paused: false}} =
-      Navigation.resolve_encounter(name, 814, encounter_id, :continue)
+             Navigation.resolve_encounter(name, 814, encounter_id, :continue)
+
     assert :ok = Navigation.tick(name)
     assert {:ok, resumed} = Navigation.snapshot(name, 814)
     assert resumed.elapsed_ms == holding.elapsed_ms + 1_000
@@ -693,16 +847,20 @@ defmodule Core.Universe.NavigationTest do
 
     start_supervised!(%{
       id: name,
-      start: {Navigation, :start_link, [[
-        name: name,
-        auto_tick: false,
-        tick_ms: 1_000,
-        traffic: %{},
-        procedural_contact_chance: 0.0,
-        event_sink: fn map_id, event, payload ->
-          send(receiver, {map_id, event, payload})
-        end
-      ]]}
+      start:
+        {Navigation, :start_link,
+         [
+           [
+             name: name,
+             auto_tick: false,
+             tick_ms: 1_000,
+             traffic: %{},
+             procedural_contact_chance: 0.0,
+             event_sink: fn map_id, event, payload ->
+               send(receiver, {map_id, event, payload})
+             end
+           ]
+         ]}
     })
 
     assert {:ok, _} = Navigation.set_course(name, 812, "venus")
@@ -712,7 +870,6 @@ defmodule Core.Universe.NavigationTest do
     assert voyage.pending_encounter == nil
     assert voyage.cruise_paused == false
   end
-
 
   test "two pilots cannot claim the same merchant; settlement carries damage into the next fight",
        %{server: server} do
@@ -729,37 +886,54 @@ defmodule Core.Universe.NavigationTest do
     assert second.pending_encounter.contact_id == contact_id
 
     assert {:ok, %{tactical_encounter: tactical}} =
-      Navigation.enter_tactical(server, 1_100, first_id)
+             Navigation.enter_tactical(server, 1_100, first_id)
+
     assert tactical.contact_id == contact_id
     assert tactical.voyage_number == 1
     assert tactical.combat == :sys.get_state(server).traffic[contact_id].combat
-    assert {:error, :vessel_engaged} =
-      Navigation.enter_tactical(server, 1_101, second_id)
-    assert {:error, :tactical_report_required} =
-      Navigation.finish_tactical(server, 1_100, first_id, :retreat)
 
-    report = %{contact_id: contact_id, encounter_id: first_id, voyage_number: 1,
-      combat: %{tactical.combat | hull: 175, shields: 18}}
+    assert {:error, :vessel_engaged} =
+             Navigation.enter_tactical(server, 1_101, second_id)
+
+    assert {:error, :tactical_report_required} =
+             Navigation.finish_tactical(server, 1_100, first_id, :retreat)
+
+    report = %{
+      contact_id: contact_id,
+      encounter_id: first_id,
+      voyage_number: 1,
+      combat: %{tactical.combat | hull: 175, shields: 18}
+    }
 
     assert {:error, :tactical_report_mismatch} =
-      Navigation.finish_tactical(server, 1_100, first_id, :retreat,
-        %{report | contact_id: "forged"})
+             Navigation.finish_tactical(server, 1_100, first_id, :retreat, %{
+               report
+               | contact_id: "forged"
+             })
 
     assert {:ok, %{cruise_paused: false}} =
-      Navigation.finish_tactical(server, 1_100, first_id, :retreat, report)
+             Navigation.finish_tactical(server, 1_100, first_id, :retreat, report)
+
     assert {:ok, %{tactical_encounter: nil}} =
-       Navigation.finish_tactical(server, 1_100, first_id, :retreat, report)
+             Navigation.finish_tactical(server, 1_100, first_id, :retreat, report)
+
     assert {:error, :tactical_settlement_conflict} =
-       Navigation.finish_tactical(server, 1_100, first_id, :retreat,
-         %{report | contact_id: "forged"})
+             Navigation.finish_tactical(server, 1_100, first_id, :retreat, %{
+               report
+               | contact_id: "forged"
+             })
+
     assert :sys.get_state(server).tactical_claims == %{}
     assert :sys.get_state(server).traffic[contact_id].combat == report.combat
 
     assert {:ok, %{tactical_encounter: next_tactical}} =
-      Navigation.enter_tactical(server, 1_101, second_id)
+             Navigation.enter_tactical(server, 1_101, second_id)
+
     assert next_tactical.combat == report.combat
+
     assert {:ok, _} =
-      Navigation.finish_tactical(server, 1_101, second_id, :rollback)
+             Navigation.finish_tactical(server, 1_101, second_id, :rollback)
+
     assert :sys.get_state(server).tactical_claims == %{}
   end
 
@@ -774,26 +948,36 @@ defmodule Core.Universe.NavigationTest do
     assert second.pending_encounter.id == id
 
     assert {:ok, %{tactical_encounter: tactical}} =
-      Navigation.enter_tactical(server, 1_120, id)
+             Navigation.enter_tactical(server, 1_120, id)
+
     report = %{
-      contact_id: tactical.contact_id, encounter_id: id,
+      contact_id: tactical.contact_id,
+      encounter_id: id,
       voyage_number: tactical.voyage_number,
       combat: %{tactical.combat | hull: 0, shields: 0, status: :destroyed}
     }
+
     assert {:ok, %{pending_encounter: nil}} =
-      Navigation.finish_tactical(server, 1_120, id, :victory, report)
+             Navigation.finish_tactical(server, 1_120, id, :victory, report)
+
     assert {:error, :vessel_unavailable} =
-      Navigation.enter_tactical(server, 1_121, id)
+             Navigation.enter_tactical(server, 1_121, id)
+
     assert {:ok, %{pending_encounter: nil}} =
-      Navigation.resolve_encounter(server, 1_121, id, :continue)
+             Navigation.resolve_encounter(server, 1_121, id, :continue)
+
     assert :sys.get_state(server).traffic[tactical.contact_id].state == :destroyed
   end
 
-  test "strategic position projection does not create voyages or disclose paused pilots", %{server: server} do
+  test "strategic position projection does not create voyages or disclose paused pilots", %{
+    server: server
+  } do
     assert Navigation.pilot_positions(server, [101, 102]) == %{}
     assert {:ok, navigation} = Navigation.snapshot(server, 101)
+
     assert %{101 => %{position_km: position, location_id: "earth"}} =
-      Navigation.pilot_positions(server, [101, 102])
+             Navigation.pilot_positions(server, [101, 102])
+
     assert position == navigation.position_km
     assert :ok = Navigation.pause_for_logout(server, 101)
     assert Navigation.pilot_positions(server, [101, 102]) == %{}

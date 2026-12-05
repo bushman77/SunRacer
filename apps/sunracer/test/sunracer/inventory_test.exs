@@ -13,13 +13,18 @@ defmodule Sunracer.InventoryTest do
     assert {:ok, _} = Inventory.add_cargo(account.id, "titanium", 3)
     assert {:ok, _} = Inventory.add_cargo(account.id, "dilithium", 1)
     assert Inventory.cargo_tonnage(account.id) == 4
+
     assert Inventory.cargo_manifest(account.id) == %{
-      "titanium" => 3, "dilithium" => 1}
+             "titanium" => 3,
+             "dilithium" => 1
+           }
 
     assert {:error, :cargo_hold_full} =
-      Inventory.add_cargo(account.id, "methane", 1)
+             Inventory.add_cargo(account.id, "methane", 1)
+
     assert {:error, :not_enough_cargo} =
-      Inventory.remove_cargo(account.id, "dilithium", 2)
+             Inventory.remove_cargo(account.id, "dilithium", 2)
+
     assert Inventory.cargo_tonnage(account.id) == 4
 
     assert {:ok, _} = Inventory.remove_cargo(account.id, "titanium", 2)
@@ -28,7 +33,8 @@ defmodule Sunracer.InventoryTest do
     assert Inventory.cargo_manifest(account.id) == %{"titanium" => 1}
 
     assert {:error, :unknown_cargo} =
-      Inventory.add_cargo(account.id, "client_defined_priceless_item", 1)
+             Inventory.add_cargo(account.id, "client_defined_priceless_item", 1)
+
     assert {:error, :invalid_amount} = Inventory.add_cargo(account.id, "titanium", 0)
     assert {:error, :invalid_amount} = Inventory.remove_cargo(account.id, "titanium", -1)
   end

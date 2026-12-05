@@ -1,7 +1,8 @@
 // Local Earth atlas: presentation only, shares the minimap relief raster.
 // Coordinates follow Core.World.EarthArrival and StationAttendants.
 import {TERRAIN_COVERAGE_HALF_M as HALF} from "./earth_terrain.mjs"
-import {globalView,globalPan,globalZoom,globalPoint,localToGeo,globalKeys,buildGlobalRelief,ARRIVAL_GEO} from "./global_surface_atlas.mjs"
+import {globalView,globalPan,globalZoom,globalPoint,localToGeo,globalKeys,buildGlobalRelief,ARRIVAL_GEO,geographicRasterRects,geographicLocalRelief,WORLD_BOUNDS,geoToLocal} from "./global_surface_atlas.mjs"
+import {atlasFacilities} from "./surface_atlas_facilities.mjs"
 
 export const SHUTTLE = Object.freeze({x:0,z:0,name:"Earth Shuttle / Return to orbit"})
 export const ATLAS_MIN_SPAN=1000
@@ -34,19 +35,20 @@ export function atlasZoom(view,factor,fx=.5,fy=.5) {
 export function atlasPan(view,dx,dy,size) {
   return atlasView(view.x-dx*view.span/size,view.z-dy*view.span/size,view.span)
 }
-const SIZE=640
+const SIZE=960, HEIGHT=480
+const localSpan=metres=>metres/(111195*Math.cos(ARRIVAL_GEO.lat*Math.PI/180))
 
 export class SurfaceAtlas {
   constructor(root,relief,{onOpen=()=>{},onClose=()=>{},getChannel=()=>null,stream=null}={}) {
     this.root=root;this.relief=relief;this.onOpen=onOpen;this.onClose=onClose
-    this.isOpen=false;this.view=atlasView(0,0,ATLAS_MAX_SPAN)
-    this.mode="local";this.worldView=globalView(ARRIVAL_GEO.lon,0)
+    this.isOpen=false;this.worldView=globalView(ARRIVAL_GEO.lon,ARRIVAL_GEO.lat,localSpan(8000))
+    this.localRaster=null;this.localBounds=null;this.facilities=[]
     this.getChannel=getChannel;this.stream=stream;this.loadGeneration=0
     this.worldRaster=null;this.worldChannel=null;this.worldError=null
     const doc=root.ownerDocument
     this.dialog=doc.createElement("dialog")
     this.dialog.setAttribute("aria-label","Earth surface atlas")
-    this.dialog.style.cssText="margin:auto;padding:14px;box-sizing:border-box;width:min(96vw,780px);max-height:94vh;overflow:auto;background:#081421;color:#d1fae5;border:1px solid #638e81;border-radius:10px;font:12px monospace"
+    this.dialog.style.cssText="margin:auto;padding:14px;box-sizing:border-box;width:min(96vw,1320px);max-height:94vh;overflow:auto;background:#081421;color:#d1fae5;border:1px solid #638e81;border-radius:10px;font:12px monospace"
     const title=doc.createElement("h2")
     title.textContent="EARTH · SURFACE ATLAS"
     title.style.cssText="font:bold 18px monospace;margin:0 0 8px;color:#a7f3d0"
@@ -59,22 +61,24 @@ export class SurfaceAtlas {
       b.addEventListener("click",fn);bar.append(b);return b
     }
     this.closeButton=button("Close [Esc]",()=>this.close())
-    button("Center on me",()=>{if(this.pose){this.showLocal(atlasView(this.pose.x,this.pose.z,4000))}})
-    button("Shuttle",()=>this.showLocal(atlasView(0,0,4000)))
-    button("Full region",()=>this.showLocal(atlasView(0,0,ATLAS_MAX_SPAN)))
-    button("World map",()=>this.showWorld())
+    button("Center on me",()=>{if(this.pose)this.centerLocal(this.pose.x,this.pose.z,4000)})
+    button("Shuttle",()=>this.centerLocal(0,0,4000))
+    button("Settlement",()=>this.centerLocal(0,0,300))
+    button("Full region",()=>this.centerLocal(0,0,ATLAS_MAX_SPAN*2))
+    button("Whole Earth",()=>{this.worldView=globalView(this.worldView.lon,0,360);this.draw();void this.loadWorld()})
+    button("Retry terrain",()=>void this.loadWorld())
     button("+",()=>this.zoom(.7))
     button("−",()=>this.zoom(1/.7))
     this.canvas=doc.createElement("canvas")
-    this.canvas.width=this.canvas.height=SIZE*2
-    this.canvas.style.cssText="display:block;width:min(100%,65vh);height:auto;aspect-ratio:1;margin:auto;background:#101827;cursor:grab;touch-action:none;border:1px solid #638e81"
+    this.canvas.width=SIZE*2;this.canvas.height=HEIGHT*2
+    this.canvas.style.cssText="display:block;width:100%;height:auto;aspect-ratio:2/1;margin:auto;background:#101827;cursor:grab;touch-action:none;border:1px solid #638e81"
     this.canvas.setAttribute("role","img")
     this.canvas.setAttribute("aria-label","Interactive north-up terrain atlas")
     this.ctx=this.canvas.getContext("2d")
     this.status=doc.createElement("p")
     this.status.style.cssText="margin:8px 0 4px;color:#f5d77a"
     const hint=doc.createElement("p")
-    hint.textContent="Drag to pan · Scroll to zoom · World map for global exploration · Center on me for local detail · Gold = shuttle · White = you. Global elevations are not walkable terrain."
+    hint.textContent="Drag anywhere on Earth · Scroll to zoom · Settlement for facility detail · Gold = shuttle · Cyan = public facility · Amber = restricted · White = you. Coarse global relief is not walking coverage."
     hint.style.cssText="margin:4px 0;color:#9caeb8"
     this.dialog.append(title,bar,this.canvas,this.status,hint);root.append(this.dialog)
     this.dialog.addEventListener("cancel",e=>{e.preventDefault();this.close()})
@@ -126,9 +130,16 @@ export class SurfaceAtlas {
   }
   open(pose) {
     if(this.isOpen||!this.ctx)return
-    this.pose=pose;this.mode="local";this.view=atlasView(pose.x,pose.z,8000)
+    this.pose=pose
+    if(!this.localRaster){
+      const canvas=this.root.ownerDocument.createElement("canvas")
+      canvas.width=canvas.height=this.relief.width
+      this.localBounds=geographicLocalRelief(this.relief.getContext("2d"),canvas.getContext("2d"),HALF,canvas.width)
+      this.localRaster=canvas
+    }
     this.dialog.showModal()
-    this.isOpen=true;this.onOpen();this.closeButton.focus();this.draw()
+    this.isOpen=true;this.onOpen();this.closeButton.focus()
+    this.centerLocal(pose.x,pose.z,8000);void this.loadWorld()
   }
   endDrag() {
     const drag=this.drag
@@ -141,24 +152,22 @@ export class SurfaceAtlas {
     this.dialog.close()
     if(focus)this.onClose()
   }
-  setView(view){this.view=view;this.draw()}
-  showLocal(view){this.cancelWorldLoad();this.mode="local";this.setView(view)}
+  centerLocal(x,z,metres){
+    const geo=localToGeo(x,z)
+    this.worldView=globalView(geo.lon,geo.lat,localSpan(metres));this.draw()
+  }
+  setFacilities(boxes){this.facilities=atlasFacilities(boxes)}
   pan(dx,dy,size){
-    if(this.mode==="world"){this.worldView=globalPan(this.worldView,dx,dy,size);this.draw()}
-    else this.setView(atlasPan(this.view,dx,dy,size))
+    this.worldView=globalPan(this.worldView,dx,dy,size);this.draw()
   }
   zoom(factor,fx=.5,fy=.5){
-    if(this.mode==="world"){
-      this.worldView=globalZoom(this.worldView,factor,fx,fy);this.draw()
-    } else if(factor>1&&this.view.span===ATLAS_MAX_SPAN){
-      this.showWorld()
-    } else this.setView(atlasZoom(this.view,factor,fx,fy))
+    this.worldView=globalZoom(this.worldView,factor,fx,fy,HEIGHT/SIZE);this.draw()
   }
   cancelWorldLoad(){
     if(this.worldLoading){this.loadGeneration++;this.stream?.cancel();this.worldLoading=false}
   }
-  async showWorld(){
-    this.mode="world";this.worldError=null
+  async loadWorld(){
+    this.worldError=null
     const channel=this.getChannel()
     if(channel!==this.worldChannel){
       this.cancelWorldLoad();this.worldRaster=null;this.worldChannel=channel
@@ -173,7 +182,7 @@ export class SurfaceAtlas {
     const tiles=[]
     try{
       await this.stream.load(channel,globalKeys(),tile=>tiles.push(tile))
-      if(generation!==this.loadGeneration||!this.isOpen||this.mode!=="world")return
+      if(generation!==this.loadGeneration||!this.isOpen)return
       const canvas=this.root.ownerDocument.createElement("canvas")
       canvas.width=720;canvas.height=360
       const ctx=canvas.getContext("2d")
@@ -181,53 +190,10 @@ export class SurfaceAtlas {
       buildGlobalRelief(ctx,tiles)
       this.worldRaster=canvas
     }catch(error){
-      if(generation===this.loadGeneration)this.worldError="Global map unavailable: "+String(error.message||error)+" · World map to retry"
+      if(generation===this.loadGeneration)this.worldError="Global map unavailable: "+String(error.message||error)+" · Retry terrain"
     }finally{
       if(generation===this.loadGeneration){this.worldLoading=false;this.draw()}
     }
-  }
-  drawWorld(){
-    const c=this.ctx,s=SIZE,v=this.worldView,scale=s/v.span
-    c.setTransform(2,0,0,2,0,0);c.clearRect(0,0,s,s)
-    c.fillStyle="#101827";c.fillRect(0,0,s,s)
-    const top=s/4,bottom=s*3/4
-    c.save();c.beginPath();c.rect(0,top,s,bottom-top);c.clip()
-    const y=s/2-(90-v.lat)*scale
-    const width=360*scale,height=180*scale
-    const base=s/2+(-180-v.lon)*scale
-    if(this.worldRaster){
-      for(let k=-1;k<=1;k++)c.drawImage(this.worldRaster,base+k*width,y,width,height)
-    }
-    c.strokeStyle="rgba(225,244,235,.24)";c.lineWidth=1
-    const step=v.span>=120?30:v.span>=20?10:1
-    for(let lon=Math.ceil((v.lon-v.span/2)/step)*step;lon<=v.lon+v.span/2;lon+=step){
-      const x=s/2+(lon-v.lon)*scale
-      c.beginPath();c.moveTo(x,top);c.lineTo(x,bottom);c.stroke()
-    }
-    for(let lat=Math.ceil((v.lat-v.span/4)/step)*step;lat<=v.lat+v.span/4;lat+=step){
-      const py=s/2-(lat-v.lat)*scale
-      c.beginPath();c.moveTo(0,py);c.lineTo(s,py);c.stroke()
-    }
-    const here=localToGeo(this.pose.x,this.pose.z)
-    for(const [geo,label,color,offset] of [[ARRIVAL_GEO,"SHUTTLE","#f5d77a",-13],[here,"YOU","#ffffff",21]]){
-      const p=globalPoint(v,geo.lon,geo.lat,s)
-      for(const x of [p.x-width,p.x,p.x+width]){
-        if(x<0||x>s||p.y<top||p.y>bottom)continue
-        c.fillStyle=color;c.beginPath();c.arc(x,p.y,label==="YOU"?4:7,0,Math.PI*2);c.fill()
-        c.font="bold 13px monospace";c.textAlign=x>s*.72?"right":"left"
-        const lx=x+(x>s*.72?-10:10),ly=clamp(p.y+offset,top+15,bottom-5)
-        c.strokeStyle="#081421";c.lineWidth=4;c.strokeText(label,lx,ly);c.fillText(label,lx,ly)
-      }
-    }
-    c.restore()
-    c.strokeStyle="#638e81";c.strokeRect(.5,top,s-1,bottom-top)
-    c.fillStyle="#d1fae5";c.font="bold 15px monospace";c.textAlign="center"
-    c.fillText("EARTH · GLOBAL ELEVATION",s/2,top-40)
-    c.font="12px monospace";c.fillText("N ↑ · ETOPO 2022 · coarse overview",s/2,top-19)
-    c.fillText("Center on me / Shuttle → detailed local map",s/2,bottom+28)
-    c.fillText("Approx. pilot: "+here.lat.toFixed(4)+"°, "+here.lon.toFixed(4)+"°",s/2,bottom+48)
-    this.status.textContent=this.worldError||(this.worldLoading?"Loading global elevation tiles…":
-      "World view "+v.span.toFixed(1)+"° across · drag around the globe · elevation colors only")
   }
   update(pose,time){
     this.pose=pose
@@ -235,46 +201,79 @@ export class SurfaceAtlas {
   }
   draw() {
     if(!this.isOpen||!this.pose)return
-    if(this.mode==="world"){this.drawWorld();return}
-    const c=this.ctx,s=SIZE,v=this.view
-    c.setTransform(2,0,0,2,0,0);c.clearRect(0,0,s,s)
-    c.fillStyle="#101827";c.fillRect(0,0,s,s)
-    const corner=atlasPoint(v,-HALF,-HALF,s),extent=HALF*2*s/v.span
-    c.drawImage(this.relief,corner.x,corner.y,extent,extent)
-    const step=v.span>=8000?2000:v.span>=3000?1000:250
-    // Do not imply mapped terrain outside the actual raster.
-    c.save();c.beginPath();c.rect(corner.x,corner.y,extent,extent);c.clip()
-    c.strokeStyle="rgba(225,244,235,.22)";c.lineWidth=1
-    for(let m=Math.ceil((v.x-v.span/2)/step)*step;m<=v.x+v.span/2;m+=step){
-      const p=atlasPoint(v,m,v.z,s)
-      c.beginPath();c.moveTo(p.x,0);c.lineTo(p.x,s);c.stroke()
+    const c=this.ctx,w=SIZE,h=HEIGHT,v=this.worldView
+    const project=(x,z)=>{
+      const geo=localToGeo(x,z)
+      return globalPoint(v,geo.lon,geo.lat,w,h)
     }
-    for(let m=Math.ceil((v.z-v.span/2)/step)*step;m<=v.z+v.span/2;m+=step){
-      const p=atlasPoint(v,v.x,m,s)
-      c.beginPath();c.moveTo(0,p.y);c.lineTo(s,p.y);c.stroke()
+    const visible=p=>p.x>=0&&p.x<=w&&p.y>=0&&p.y<=h
+    const label=(p,text,color,offset=-12)=>{
+      if(!visible(p))return
+      c.font="bold 13px monospace";c.textAlign=p.x>w*.7?"right":"left"
+      const x=p.x+(p.x>w*.7?-9:9),y=clamp(p.y+offset,17,h-8)
+      c.strokeStyle="#081421";c.lineWidth=4;c.strokeText(text,x,y);c.fillStyle=color;c.fillText(text,x,y)
+    }
+    const raster=(canvas,bounds)=>{
+      if(!canvas||!bounds)return
+      for(const r of geographicRasterRects(v,bounds,w,h,canvas.width,canvas.height))
+        c.drawImage(canvas,r.sx,r.sy,r.sw,r.sh,r.x,r.y,r.w,r.h)
+    }
+    c.setTransform(2,0,0,2,0,0);c.clearRect(0,0,w,h)
+    c.fillStyle="#101827";c.fillRect(0,0,w,h)
+    c.imageSmoothingEnabled=true
+    raster(this.worldRaster,WORLD_BOUNDS)
+    raster(this.localRaster,this.localBounds)
+    // Explicit line distinguishes fine local walking terrain from overview.
+    const footprint=(points,color,fill=null)=>{
+      if(points.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y)))return
+      if(points.some((p,i)=>Math.abs(p.x-points[(i+1)%points.length].x)>w*2))return
+      c.beginPath();points.forEach((p,i)=>i?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y));c.closePath()
+      if(fill){c.fillStyle=fill;c.fill()}
+      c.strokeStyle=color;c.lineWidth=1.4;c.stroke()
+    }
+    const rectangle=(x0,z0,x1,z1)=>[project(x0,z0),project(x1,z0),project(x1,z1),project(x0,z1)]
+    c.save();c.beginPath();c.rect(0,0,w,h);c.clip()
+    if(v.span<=5){
+      c.setLineDash([5,4]);footprint(rectangle(-HALF,-HALF,HALF,HALF),"#aed5c2");c.setLineDash([])
+    }
+    const home=project(0,0),self=project(this.pose.x,this.pose.z)
+    if(this.facilities.length){
+      if(v.span<=localSpan(1200)){
+        footprint(rectangle(-42,-42,42,42),"#b8c7cb","rgba(152,165,171,.45)")
+        for(const f of this.facilities){
+          const p=project(f.x,f.z)
+          const color=f.restricted?"#e7b65e":"#77d8c6"
+          footprint(rectangle(f.x-f.width/2,f.z-f.depth/2,f.x+f.width/2,f.z+f.depth/2),
+            color,f.restricted?"rgba(170,133,65,.6)":"rgba(58,132,126,.65)")
+          label(p,f.label,color)
+        }
+      }else if(visible(home)){
+        c.fillStyle="#77d8c6";c.beginPath();c.arc(home.x,home.y,6,0,Math.PI*2);c.fill()
+        label(home,"CONTINENTAL GATEWAY","#77d8c6",-16)
+      }
+    }
+    if(visible(home)&&v.span<=localSpan(1200)){
+      c.fillStyle="#f5d77a";c.fillRect(home.x-3,home.y-3,6,6)
+      label(home,"RETURN SHUTTLE","#f5d77a",18)
+    }else if(!this.facilities.length&&visible(home)){
+      c.fillStyle="#f5d77a";c.fillRect(home.x-4,home.y-4,8,8)
+      label(home,"EARTH ARRIVAL","#f5d77a")
+    }
+    if(visible(self)){
+      c.save();c.translate(self.x,self.y);c.rotate(this.pose.yaw)
+      c.fillStyle="#fff";c.strokeStyle="#081421";c.lineWidth=1.5
+      c.beginPath();c.moveTo(0,-9);c.lineTo(6,7);c.lineTo(0,4);c.lineTo(-6,7);c.closePath();c.fill();c.stroke();c.restore()
+      label(self,"YOU","#fff",31)
     }
     c.restore()
-    c.strokeStyle="#a9c9bc";c.lineWidth=1;c.strokeRect(corner.x,corner.y,extent,extent)
-    const home=atlasPoint(v,SHUTTLE.x,SHUTTLE.z,s),self=atlasPoint(v,this.pose.x,this.pose.z,s)
-    c.save();c.beginPath();c.rect(0,0,s,s);c.clip()
-    c.strokeStyle="#f5d77a";c.setLineDash([6,6]);c.beginPath();c.moveTo(self.x,self.y);c.lineTo(home.x,home.y);c.stroke();c.setLineDash([])
-    const label=(p,text,color)=>{
-      if(p.x<0||p.x>s||p.y<0||p.y>s)return
-      c.font="bold 13px monospace";c.textAlign=p.x>s*.65?"right":"left"
-      const x=p.x+(p.x>s*.65?-12:12),y=clamp(p.y+(text==="YOU"?22:-12),16,s-8)
-      c.lineWidth=4;c.strokeStyle="#07121c";c.strokeText(text,x,y)
-      c.fillStyle=color;c.fillText(text,x,y)
-    }
-    c.fillStyle="#f5d77a";c.beginPath();c.moveTo(home.x,home.y-8);c.lineTo(home.x+8,home.y);c.lineTo(home.x,home.y+8);c.lineTo(home.x-8,home.y);c.closePath();c.fill()
-    label(home,"SHUTTLE / RETURN","#f5d77a")
-    c.save();c.translate(self.x,self.y);c.rotate(this.pose.yaw)
-    c.fillStyle="#fff";c.strokeStyle="#081421";c.lineWidth=2
-    c.beginPath();c.moveTo(0,-12);c.lineTo(8,9);c.lineTo(0,5);c.lineTo(-8,9);c.closePath();c.fill();c.stroke();c.restore()
-    label(self,"YOU","#fff");c.restore()
-    c.fillStyle="#fff";c.font="bold 14px monospace";c.textAlign="center";c.fillText("N ↑",s/2,20)
-    const scale=v.span>=8000?2000:v.span>=3000?1000:250
-    c.fillRect(14,s-18,scale*s/v.span,3);c.textAlign="left";c.fillText(scale+" m",14,s-25)
-    const info=shuttleDirection(this.pose)
-    this.status.textContent="Shuttle: "+(info.distance/1000).toFixed(2)+" km · Bearing "+info.bearingText+" | E "+Math.round(this.pose.x)+" m · N "+Math.round(-this.pose.z)+" m | View "+(v.span/1000).toFixed(1)+" km"
+    c.strokeStyle="#638e81";c.strokeRect(.5,.5,w-1,h-1)
+    c.fillStyle="#fff";c.font="bold 13px monospace";c.textAlign="center";c.fillText("N ↑",w/2,20)
+    const centre=geoToLocal(v.lat,v.lon)
+    const local=Math.abs(centre.x)<=HALF&&Math.abs(centre.z)<=HALF
+    const km=v.span*111.195*Math.cos(v.lat*Math.PI/180)
+    const distance=km>=1?km.toFixed(km>=100?0:1)+" km":Math.round(km*1000)+" m"
+    const status="Center "+v.lat.toFixed(4)+"°, "+v.lon.toFixed(4)+"° · Horizontal scale at center "+distance+
+      " · "+(local?"Local terrain at center":"Outside verified walking region")
+    this.status.textContent=status+(this.worldError?" · "+this.worldError:this.worldLoading?" · Loading global relief…":"")
   }
 }

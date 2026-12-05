@@ -55,7 +55,6 @@ defmodule Core.Universe.Navigation do
   def pilot_positions(server, ids) when is_list(ids),
     do: GenServer.call(server, {:pilot_positions, ids})
 
-
   @spec set_course(GenServer.server(), pos_integer(), term()) :: {:ok, map()} | {:error, atom()}
   def set_course(server, player_id, body_id)
       when is_integer(player_id) and player_id > 0 do
@@ -66,7 +65,6 @@ defmodule Core.Universe.Navigation do
   def cancel_course(server, player_id) when is_integer(player_id) and player_id > 0 do
     GenServer.call(server, {:cancel_course, player_id})
   end
-
 
   @doc "Suspend interplanetary drive at its actual SOL position for conventional free flight."
   @spec enter_free_flight(GenServer.server(), pos_integer()) :: {:ok, map()} | {:error, atom()}
@@ -115,12 +113,14 @@ defmodule Core.Universe.Navigation do
     finish_tactical(server, player_id, encounter_id, outcome, report, %{})
   end
 
-  @spec finish_tactical(GenServer.server(), pos_integer(), String.t(),
-          atom(), map() | nil, map()) :: {:ok, map()} | {:error, atom()}
+  @spec finish_tactical(GenServer.server(), pos_integer(), String.t(), atom(), map() | nil, map()) ::
+          {:ok, map()} | {:error, atom()}
   def finish_tactical(server, player_id, encounter_id, outcome, report, cargo_debit)
       when is_integer(player_id) and player_id > 0 and is_map(cargo_debit) do
-    GenServer.call(server,
-      {:finish_tactical, player_id, encounter_id, outcome, report, cargo_debit})
+    GenServer.call(
+      server,
+      {:finish_tactical, player_id, encounter_id, outcome, report, cargo_debit}
+    )
   end
 
   @doc """
@@ -136,7 +136,7 @@ defmodule Core.Universe.Navigation do
   @doc "Refresh the in-memory policy cache after a durable faction event."
   def set_faction_standing(server, player_id, faction_id, standing)
       when is_integer(player_id) and player_id > 0 and is_binary(faction_id) and
-           is_integer(standing) and standing >= -100 and standing <= 100 do
+             is_integer(standing) and standing >= -100 and standing <= 100 do
     GenServer.call(server, {:set_faction_standing, player_id, faction_id, standing})
   end
 
@@ -202,6 +202,7 @@ defmodule Core.Universe.Navigation do
   @impl true
   def init(opts) do
     tick_ms = Keyword.get(opts, :tick_ms, @tick_ms)
+
     if not (is_integer(tick_ms) and tick_ms > 0) do
       raise ArgumentError, "Solar Navigation tick_ms must be positive"
     end
@@ -239,16 +240,19 @@ defmodule Core.Universe.Navigation do
       auto_tick?: Keyword.get(opts, :auto_tick, true),
       event_sink: Keyword.fetch!(opts, :event_sink)
     }
+
     {:ok, schedule(state)}
   end
 
   @impl true
   def handle_call({:logout_pause, player_id}, _from, state) do
     {voyage, state} = ensure_player(state, player_id)
+
     if voyage.tactical_encounter do
       {:reply, {:error, :tactical_cleanup_pending}, state}
     else
       updated = Map.put(voyage, :logout_paused, true)
+
       case persist_connection_change(state, player_id, updated) do
         {:ok, state} -> {:reply, :ok, state}
         {:error, error} -> {:reply, {:error, error}, state}
@@ -259,6 +263,7 @@ defmodule Core.Universe.Navigation do
   def handle_call({:login_resume, player_id}, _from, state) do
     {voyage, state} = ensure_player(state, player_id)
     updated = Map.put(voyage, :logout_paused, false)
+
     case persist_connection_change(state, player_id, updated) do
       {:ok, state} -> {:reply, :ok, state}
       {:error, error} -> {:reply, {:error, error}, state}
@@ -294,13 +299,20 @@ defmodule Core.Universe.Navigation do
 
   # Read existing strategic positions without loading or creating voyages.
   def handle_call({:pilot_positions, ids}, _from, state) do
-    positions = for id <- Enum.uniq(ids),
-      %{position_km: position} = voyage <- [Map.get(state.voyages, id)],
-      not Map.get(voyage, :logout_paused, false),
-      into: %{} do
-      {id, %{position_km: position, location_id: voyage.location_id,
-        status: voyage.status, free_flight: voyage.free_flight}}
-    end
+    positions =
+      for id <- Enum.uniq(ids),
+          %{position_km: position} = voyage <- [Map.get(state.voyages, id)],
+          not Map.get(voyage, :logout_paused, false),
+          into: %{} do
+        {id,
+         %{
+           position_km: position,
+           location_id: voyage.location_id,
+           status: voyage.status,
+           free_flight: voyage.free_flight
+         }}
+      end
+
     {:reply, positions, state}
   end
 
@@ -309,21 +321,33 @@ defmodule Core.Universe.Navigation do
 
     response =
       case voyage.tactical_encounter do
-        %{id: ^encounter_id, contact_id: contact_id,
-          voyage_number: voyage_number, classification: classification} ->
+        %{
+          id: ^encounter_id,
+          contact_id: contact_id,
+          voyage_number: voyage_number,
+          classification: classification
+        } ->
           claim = Map.get(state.tactical_claims, contact_id)
           vessel = Map.get(traffic_for(state, player_id), contact_id)
 
-          if claim == %{player_id: player_id, encounter_id: encounter_id,
-                        voyage_number: voyage_number} and is_map(vessel) and
+          if claim == %{
+               player_id: player_id,
+               encounter_id: encounter_id,
+               voyage_number: voyage_number
+             } and is_map(vessel) and
                vessel.voyage_number == voyage_number do
-            {:ok, %{
-              contact_id: contact_id, encounter_id: encounter_id,
-              voyage_number: voyage_number, faction_id: vessel.faction_id,
-              disposition: vessel.disposition, classification: classification,
-              cargo: vessel.cargo, call_sign: vessel.call_sign,
-              ship_class: vessel.ship_class
-            }}
+            {:ok,
+             %{
+               contact_id: contact_id,
+               encounter_id: encounter_id,
+               voyage_number: voyage_number,
+               faction_id: vessel.faction_id,
+               disposition: vessel.disposition,
+               classification: classification,
+               cargo: vessel.cargo,
+               call_sign: vessel.call_sign,
+               ship_class: vessel.ship_class
+             }}
           else
             {:error, :tactical_claim_mismatch}
           end
@@ -335,16 +359,13 @@ defmodule Core.Universe.Navigation do
     {:reply, response, state}
   end
 
-  def handle_call({:set_faction_standing, player_id, faction_id, standing},
-                  _from, state) do
+  def handle_call({:set_faction_standing, player_id, faction_id, standing}, _from, state) do
     {voyage, state} = ensure_player(state, player_id)
     updated = Map.put(reputations_for(state, player_id), faction_id, standing)
-    state = %{state | pilot_reputations:
-      Map.put(state.pilot_reputations, player_id, updated)}
+    state = %{state | pilot_reputations: Map.put(state.pilot_reputations, player_id, updated)}
     broadcast(state, player_id, voyage)
     {:reply, :ok, state}
   end
-
 
   def handle_call({:enter_free_flight, player_id}, _from, state) do
     {voyage, state} = ensure_player(state, player_id)
@@ -352,10 +373,13 @@ defmodule Core.Universe.Navigation do
     cond do
       voyage.status != :traveling ->
         {:reply, {:error, :no_active_course}, state}
+
       voyage.free_flight ->
         {:reply, {:error, :already_in_free_flight}, state}
+
       voyage.pending_encounter != nil or voyage.tactical_encounter != nil ->
         {:reply, {:error, :encounter_decision_required}, state}
+
       true ->
         updated = %{voyage | free_flight: true, propulsion_mode: :conventional}
         state = put_voyage(state, player_id, updated)
@@ -366,6 +390,7 @@ defmodule Core.Universe.Navigation do
 
   def handle_call({:resume_cruise, player_id}, _from, state) do
     {voyage, state} = ensure_player(state, player_id)
+
     if voyage.status == :traveling and voyage.free_flight and
          voyage.tactical_encounter == nil do
       updated = %{voyage | free_flight: false, propulsion_mode: :interplanetary_cruise}
@@ -392,22 +417,25 @@ defmodule Core.Universe.Navigation do
 
         true ->
           duration_ms = max(1, ceil(distance_km / Sol.cruise_speed_km_s())) * 1_000
-          updated = %{voyage |
-            origin_id: voyage.location_id,
-            destination_id: destination_id,
-            voyage_number: voyage.voyage_number + 1,
-            origin_position_km: voyage.position_km,
-            destination_position_km: destination_position,
-            propulsion_mode: :interplanetary_cruise,
-            cruise_speed_km_s: Sol.cruise_speed_km_s(),
-            travel_distance_km: distance_km,
-            distance_travelled_km: 0.0,
-            status: :traveling,
-            pending_encounter: nil,
-            tactical_encounter: nil,
-            elapsed_ms: 0,
-            duration_ms: duration_ms
+
+          updated = %{
+            voyage
+            | origin_id: voyage.location_id,
+              destination_id: destination_id,
+              voyage_number: voyage.voyage_number + 1,
+              origin_position_km: voyage.position_km,
+              destination_position_km: destination_position,
+              propulsion_mode: :interplanetary_cruise,
+              cruise_speed_km_s: Sol.cruise_speed_km_s(),
+              travel_distance_km: distance_km,
+              distance_travelled_km: 0.0,
+              status: :traveling,
+              pending_encounter: nil,
+              tactical_encounter: nil,
+              elapsed_ms: 0,
+              duration_ms: duration_ms
           }
+
           state = put_voyage(state, player_id, updated)
           state = maybe_launch_cruise_contact(state, updated)
           broadcast(state, player_id, updated)
@@ -436,12 +464,15 @@ defmodule Core.Universe.Navigation do
         updated =
           if voyage.position_km == voyage.origin_position_km and
                is_binary(voyage.location_id) do
-            %{idle(voyage.location_id) |
-              arrival_origin_id: voyage.arrival_origin_id,
-              voyage_number: voyage.voyage_number}
+            %{
+              idle(voyage.location_id)
+              | arrival_origin_id: voyage.arrival_origin_id,
+                voyage_number: voyage.voyage_number
+            }
           else
             idle_at(voyage.position_km, voyage)
           end
+
         state = put_voyage(state, player_id, updated) |> drop_story_contacts(player_id)
         broadcast(state, player_id, updated)
         {:reply, {:ok, public(updated, state, player_id)}, state}
@@ -468,8 +499,11 @@ defmodule Core.Universe.Navigation do
         updated =
           voyage
           |> Map.put(:pending_encounter, nil)
-          |> Map.put(:encounter_clearance_until_ms,
-            state.traffic_time_ms + @post_encounter_clearance_ms)
+          |> Map.put(
+            :encounter_clearance_until_ms,
+            state.traffic_time_ms + @post_encounter_clearance_ms
+          )
+
         state = put_voyage(state, player_id, updated)
         broadcast(state, player_id, updated)
         {:reply, {:ok, public(updated, state, player_id)}, state}
@@ -489,8 +523,11 @@ defmodule Core.Universe.Navigation do
       voyage.tactical_encounter != nil ->
         {:reply, {:error, :tactical_encounter_active}, state}
 
-      voyage.pending_encounter.classification not in
-          [:hostile_contact, :patrol_attention, :neutral_flyby] ->
+      voyage.pending_encounter.classification not in [
+        :hostile_contact,
+        :patrol_attention,
+        :neutral_flyby
+      ] ->
         {:reply, {:error, :not_a_combat_encounter}, state}
 
       not Map.has_key?(traffic_for(state, player_id), voyage.pending_encounter.contact_id) ->
@@ -499,20 +536,31 @@ defmodule Core.Universe.Navigation do
       Map.has_key?(state.tactical_claims, voyage.pending_encounter.contact_id) ->
         {:reply, {:error, :vessel_engaged}, state}
 
-      Map.get(traffic_for(state, player_id)[voyage.pending_encounter.contact_id],
-          :protected?, false) ->
+      Map.get(
+        traffic_for(state, player_id)[voyage.pending_encounter.contact_id],
+        :protected?,
+        false
+      ) ->
         {:reply, {:error, :story_contact_protected}, state}
 
-      not available_vessel?(traffic_for(state, player_id)[voyage.pending_encounter.contact_id],
-            voyage.pending_encounter) ->
+      not available_vessel?(
+        traffic_for(state, player_id)[voyage.pending_encounter.contact_id],
+        voyage.pending_encounter
+      ) ->
         {:reply, {:error, :vessel_unavailable}, state}
 
       true ->
-        contact = Map.fetch!(traffic_for(state, player_id),
-          voyage.pending_encounter.contact_id)
+        contact =
+          Map.fetch!(
+            traffic_for(state, player_id),
+            voyage.pending_encounter.contact_id
+          )
+
         # Retain pending_encounter as the authoritative suspended decision.
         # The UI shows the combat cockpit instead of the modal during combat.
-        tactical = %{id: encounter_id, contact_id: contact.id,
+        tactical = %{
+          id: encounter_id,
+          contact_id: contact.id,
           voyage_number: contact.voyage_number,
           call_sign: contact.call_sign,
           faction_id: contact.faction_id,
@@ -527,28 +575,41 @@ defmodule Core.Universe.Navigation do
             origin_id: voyage.pending_encounter.origin_id,
             destination_id: voyage.pending_encounter.destination_id
           },
-          classification: voyage.pending_encounter.classification}
+          classification: voyage.pending_encounter.classification
+        }
+
         # Story vessels: a scripted surrender threshold, and a map actor
         # replicated only to the pilot who staged it.
         tactical =
           if Map.has_key?(contact, :story_script) do
-            Map.merge(tactical, %{surrender_at: contact.surrender_at,
-              private_to: player_id})
+            Map.merge(tactical, %{surrender_at: contact.surrender_at, private_to: player_id})
           else
             tactical
           end
+
         updated = %{voyage | tactical_encounter: tactical}
         state = put_voyage(state, player_id, updated)
-        state = %{state | tactical_claims: Map.put(state.tactical_claims,
-          contact.id, %{player_id: player_id, encounter_id: encounter_id,
-            voyage_number: contact.voyage_number})}
+
+        state = %{
+          state
+          | tactical_claims:
+              Map.put(state.tactical_claims, contact.id, %{
+                player_id: player_id,
+                encounter_id: encounter_id,
+                voyage_number: contact.voyage_number
+              })
+        }
+
         broadcast(state, player_id, updated)
         {:reply, {:ok, public(updated, state, player_id)}, state}
     end
   end
 
-  def handle_call({:finish_tactical, player_id, encounter_id, outcome, report, cargo_debit},
-                  _from, state) do
+  def handle_call(
+        {:finish_tactical, player_id, encounter_id, outcome, report, cargo_debit},
+        _from,
+        state
+      ) do
     {voyage, state} = ensure_player(state, player_id)
 
     receipt = Map.get(state.settled_tactical, {player_id, encounter_id})
@@ -577,30 +638,43 @@ defmodule Core.Universe.Navigation do
 
       outcome != :rollback and
           (Map.get(report, :contact_id) != voyage.tactical_encounter.contact_id or
-           Map.get(report, :voyage_number) != voyage.tactical_encounter.voyage_number or
-           Map.get(report, :encounter_id) != encounter_id) ->
+             Map.get(report, :voyage_number) != voyage.tactical_encounter.voyage_number or
+             Map.get(report, :encounter_id) != encounter_id) ->
         {:reply, {:error, :tactical_report_mismatch}, state}
 
       true ->
         tactical = voyage.tactical_encounter
         claim = Map.get(state.tactical_claims, tactical.contact_id)
 
-        if claim != %{player_id: player_id, encounter_id: encounter_id,
-                       voyage_number: tactical.voyage_number} do
+        if claim != %{
+             player_id: player_id,
+             encounter_id: encounter_id,
+             voyage_number: tactical.voyage_number
+           } do
           {:reply, {:error, :tactical_claim_mismatch}, state}
         else
           story? = StoryTraffic.story_id?(tactical.contact_id)
-          ships = if story?, do: Map.get(state.story_contacts, player_id, %{}),
-            else: state.traffic
+
+          ships =
+            if story?,
+              do: Map.get(state.story_contacts, player_id, %{}),
+              else: state.traffic
 
           settlement =
             if outcome == :rollback do
               {:ok, ships}
             else
-              Traffic.settle(ships,
-                %{contact_id: tactical.contact_id, encounter_id: encounter_id,
-                  voyage_number: tactical.voyage_number},
-                report.combat, outcome, cargo_debit)
+              Traffic.settle(
+                ships,
+                %{
+                  contact_id: tactical.contact_id,
+                  encounter_id: encounter_id,
+                  voyage_number: tactical.voyage_number
+                },
+                report.combat,
+                outcome,
+                cargo_debit
+              )
             end
 
           case settlement do
@@ -617,32 +691,44 @@ defmodule Core.Universe.Navigation do
 
               updated =
                 case outcome do
-                  :rollback -> %{voyage | tactical_encounter: nil}
+                  :rollback ->
+                    %{voyage | tactical_encounter: nil}
 
                   :defeat ->
-                    %{idle(voyage.location_id) |
-                      arrival_origin_id: voyage.arrival_origin_id,
-                      voyage_number: voyage.voyage_number}
+                    %{
+                      idle(voyage.location_id)
+                      | arrival_origin_id: voyage.arrival_origin_id,
+                        voyage_number: voyage.voyage_number
+                    }
 
                   _ ->
                     voyage
                     |> Map.put(:tactical_encounter, nil)
                     |> Map.put(:pending_encounter, nil)
-                    |> Map.put(:encounter_clearance_until_ms,
-                      state.traffic_time_ms + @post_encounter_clearance_ms)
+                    |> Map.put(
+                      :encounter_clearance_until_ms,
+                      state.traffic_time_ms + @post_encounter_clearance_ms
+                    )
                 end
 
               receipts =
                 if outcome == :rollback do
                   state.settled_tactical
                 else
-                  Map.put(state.settled_tactical, {player_id, encounter_id},
-                    %{outcome: outcome, report: report})
+                  Map.put(state.settled_tactical, {player_id, encounter_id}, %{
+                    outcome: outcome,
+                    report: report
+                  })
                 end
 
-              state = %{state | traffic: traffic, story_contacts: story_contacts,
-                settled_tactical: receipts,
-                tactical_claims: Map.delete(state.tactical_claims, tactical.contact_id)}
+              state = %{
+                state
+                | traffic: traffic,
+                  story_contacts: story_contacts,
+                  settled_tactical: receipts,
+                  tactical_claims: Map.delete(state.tactical_claims, tactical.contact_id)
+              }
+
               state = put_voyage(state, player_id, updated)
               broadcast(state, player_id, updated)
               {:reply, {:ok, public(updated, state, player_id)}, state}
@@ -705,25 +791,34 @@ defmodule Core.Universe.Navigation do
       script == :leaked_routes_intercept and not StoryTraffic.intercept_route?(voyage) ->
         {:reply, {:error, :invalid_story_route}, state}
 
-      script == :leaked_routes_intercept and MapSet.member?(
-          Map.get(state.encountered, player_id, MapSet.new()),
-          StoryTraffic.intercept_id(player_id, voyage.voyage_number)) ->
+      script == :leaked_routes_intercept and
+          MapSet.member?(
+            Map.get(state.encountered, player_id, MapSet.new()),
+            StoryTraffic.intercept_id(player_id, voyage.voyage_number)
+          ) ->
         {:reply, {:error, :story_attempt_already_staged}, state}
 
       true ->
-        vessel = StoryTraffic.build(player_id, script, voyage.position_km,
-          max(voyage.voyage_number, 1))
+        vessel =
+          StoryTraffic.build(player_id, script, voyage.position_km, max(voyage.voyage_number, 1))
+
         story = state.story_contacts |> Map.get(player_id, %{}) |> Map.put(vessel.id, vessel)
         state = %{state | story_contacts: Map.put(state.story_contacts, player_id, story)}
         encounter = story_encounter(vessel, voyage, reputations_for(state, player_id))
         held = %{voyage | pending_encounter: encounter}
         state = put_voyage(state, player_id, held)
         seen = Map.get(state.encountered, player_id, MapSet.new())
-        state = %{state | encountered: Map.put(state.encountered, player_id,
-          MapSet.put(seen, encounter.id))}
+
+        state = %{
+          state
+          | encountered: Map.put(state.encountered, player_id, MapSet.put(seen, encounter.id))
+        }
+
         EventSink.dispatch(state.event_sink, "sol", :solar_encounter_started, %{
-          player_id: player_id, encounter: encounter
+          player_id: player_id,
+          encounter: encounter
         })
+
         broadcast(state, player_id, held)
         {:reply, {:ok, public(held, state, player_id)}, state}
     end
@@ -742,7 +837,8 @@ defmodule Core.Universe.Navigation do
       case voyage.pending_encounter do
         %{contact_id: id} when is_binary(id) ->
           if StoryTraffic.story_id?(id) and voyage.tactical_encounter == nil,
-            do: %{voyage | pending_encounter: nil}, else: voyage
+            do: %{voyage | pending_encounter: nil},
+            else: voyage
 
         _ ->
           voyage
@@ -781,8 +877,10 @@ defmodule Core.Universe.Navigation do
   defp resolve_destination(_), do: {:error, :invalid_solar_destination}
 
   defp position_distance(a, b) do
-    :math.sqrt(:math.pow(a.x - b.x, 2) + :math.pow(a.y - b.y, 2) +
-      :math.pow(a.z - b.z, 2))
+    :math.sqrt(
+      :math.pow(a.x - b.x, 2) + :math.pow(a.y - b.y, 2) +
+        :math.pow(a.z - b.z, 2)
+    )
   end
 
   defp ensure_player(state, player_id) do
@@ -802,19 +900,23 @@ defmodule Core.Universe.Navigation do
               %{}
           end
 
-        %{state | pilot_reputations: Map.put(state.pilot_reputations,
-          player_id, persisted)}
+        %{state | pilot_reputations: Map.put(state.pilot_reputations, player_id, persisted)}
       end
 
     case Map.fetch(state.voyages, player_id) do
-      {:ok, voyage} -> {voyage, state}
+      {:ok, voyage} ->
+        {voyage, state}
+
       :error ->
         case load_checkpoint(state, player_id) do
           {:ok, voyage} ->
-            {voyage, %{state |
-              voyages: Map.put(state.voyages, player_id, voyage),
-              saved_voyages: Map.put(state.saved_voyages, player_id, voyage)
-            }}
+            {voyage,
+             %{
+               state
+               | voyages: Map.put(state.voyages, player_id, voyage),
+                 saved_voyages: Map.put(state.saved_voyages, player_id, voyage)
+             }}
+
           :new ->
             voyage = idle("earth")
             {voyage, put_voyage(state, player_id, voyage)}
@@ -824,42 +926,68 @@ defmodule Core.Universe.Navigation do
 
   defp idle(location_id) do
     {:ok, position_km} = Sol.game_position_km(location_id)
-    %{system_id: @system_id, status: :idle, logout_paused: false,
+
+    %{
+      system_id: @system_id,
+      status: :idle,
+      logout_paused: false,
       location_id: location_id,
-      origin_id: location_id, destination_id: nil,
-      arrival_origin_id: nil, voyage_number: 0,
+      origin_id: location_id,
+      destination_id: nil,
+      arrival_origin_id: nil,
+      voyage_number: 0,
       propulsion_mode: :conventional,
-      origin_position_km: position_km, position_km: position_km,
+      origin_position_km: position_km,
+      position_km: position_km,
       destination_position_km: nil,
       pending_encounter: nil,
-             tactical_encounter: nil,
-       free_flight: false,
-       cruise_speed_km_s: 0.0,
-      travel_distance_km: 0.0, distance_travelled_km: 0.0,
-      elapsed_ms: 0, duration_ms: 0}
+      tactical_encounter: nil,
+      free_flight: false,
+      cruise_speed_km_s: 0.0,
+      travel_distance_km: 0.0,
+      distance_travelled_km: 0.0,
+      elapsed_ms: 0,
+      duration_ms: 0
+    }
   end
 
   # An unmarked destination is a genuine SOL position, not a planet.
   defp idle_at(position, voyage) do
-    %{idle("earth") |
-      location_id: nil, origin_id: nil, arrival_origin_id: nil,
-      origin_position_km: position, position_km: position,
-      voyage_number: voyage.voyage_number}
+    %{
+      idle("earth")
+      | location_id: nil,
+        origin_id: nil,
+        arrival_origin_id: nil,
+        origin_position_km: position,
+        position_km: position,
+        voyage_number: voyage.voyage_number
+    }
   end
 
   @checkpoint_interval_ms 10_000
   @checkpoint_changed_fields [
-    :status, :location_id, :origin_id, :destination_id, :arrival_origin_id,
-    :voyage_number, :free_flight, :logout_paused
+    :status,
+    :location_id,
+    :origin_id,
+    :destination_id,
+    :arrival_origin_id,
+    :voyage_number,
+    :free_flight,
+    :logout_paused
   ]
 
   defp load_checkpoint(%{voyage_loader: nil}, _player_id), do: :new
+
   defp load_checkpoint(%{voyage_loader: loader}, player_id) do
     case loader.(player_id) do
-      nil -> :new
+      nil ->
+        :new
+
       data ->
         case Checkpoint.load(data) do
-          {:ok, voyage} -> {:ok, voyage}
+          {:ok, voyage} ->
+            {:ok, voyage}
+
           {:error, reason} ->
             # Fail closed: a damaged checkpoint must not teleport an
             # established pilot to Earth on reconnect.
@@ -876,7 +1004,9 @@ defmodule Core.Universe.Navigation do
     else
       result =
         case state.voyage_saver do
-          nil -> :ok
+          nil ->
+            :ok
+
           saver when is_function(saver, 2) ->
             try do
               saver.(player_id, Checkpoint.dump(updated))
@@ -887,11 +1017,15 @@ defmodule Core.Universe.Navigation do
 
       case result do
         :ok ->
-          {:ok, %{state |
-            voyages: Map.put(state.voyages, player_id, updated),
-            saved_voyages: Map.put(state.saved_voyages, player_id, updated)
-          }}
-        {:error, reason} -> {:error, reason}
+          {:ok,
+           %{
+             state
+             | voyages: Map.put(state.voyages, player_id, updated),
+               saved_voyages: Map.put(state.saved_voyages, player_id, updated)
+           }}
+
+        {:error, reason} ->
+          {:error, reason}
       end
     end
   end
@@ -899,12 +1033,15 @@ defmodule Core.Universe.Navigation do
   defp put_voyage(state, player_id, voyage) do
     state = %{state | voyages: Map.put(state.voyages, player_id, voyage)}
     saved = Map.get(state.saved_voyages, player_id)
+
     if is_function(state.voyage_saver, 2) and checkpoint_due?(saved, voyage) do
       # No SQL I/O in the 100 ms tactical physics tick. SOL travel writes
       # at a maximum of once per ten seconds, plus explicit state changes.
       try do
         case state.voyage_saver.(player_id, Checkpoint.dump(voyage)) do
-          :ok -> %{state | saved_voyages: Map.put(state.saved_voyages, player_id, voyage)}
+          :ok ->
+            %{state | saved_voyages: Map.put(state.saved_voyages, player_id, voyage)}
+
           {:error, reason} ->
             Logger.warning("SOL location checkpoint failed: #{inspect(reason)}")
             state
@@ -920,12 +1057,13 @@ defmodule Core.Universe.Navigation do
   end
 
   defp checkpoint_due?(nil, _voyage), do: true
+
   defp checkpoint_due?(saved, voyage) do
     Enum.any?(@checkpoint_changed_fields, fn key ->
       Map.get(saved, key) != Map.get(voyage, key)
     end) or
       (voyage.status == :traveling and
-        abs(voyage.elapsed_ms - saved.elapsed_ms) >= @checkpoint_interval_ms)
+         abs(voyage.elapsed_ms - saved.elapsed_ms) >= @checkpoint_interval_ms)
   end
 
   defp advance(state) do
@@ -933,8 +1071,10 @@ defmodule Core.Universe.Navigation do
     old_bases = state.bases
     # Strategic traffic advances even if no pilot has ever joined.
     held = state.tactical_claims |> Map.keys() |> MapSet.new()
+
     {traffic, bases} =
       Traffic.advance_with_bases(state.traffic, state.tick_ms, state.bases, held)
+
     state = %{state | traffic: traffic, bases: bases}
     state = advance_scheduled_traders(state)
 
@@ -948,30 +1088,45 @@ defmodule Core.Universe.Navigation do
             voyage
           else
             elapsed = min(voyage.duration_ms, voyage.elapsed_ms + state.tick_ms)
-            distance_covered = min(voyage.travel_distance_km,
-              voyage.cruise_speed_km_s * elapsed / 1_000.0)
+
+            distance_covered =
+              min(
+                voyage.travel_distance_km,
+                voyage.cruise_speed_km_s * elapsed / 1_000.0
+              )
 
             if distance_covered >= voyage.travel_distance_km do
               if is_binary(voyage.destination_id) do
-                %{idle(voyage.destination_id) |
-                  arrival_origin_id: voyage.origin_id,
-                  voyage_number: voyage.voyage_number}
+                %{
+                  idle(voyage.destination_id)
+                  | arrival_origin_id: voyage.origin_id,
+                    voyage_number: voyage.voyage_number
+                }
               else
                 idle_at(voyage.destination_position_km, voyage)
               end
             else
               fraction = distance_covered / voyage.travel_distance_km
-              %{voyage | elapsed_ms: elapsed,
-                distance_travelled_km: distance_covered,
-                position_km: Sol.interpolate_game_position(
-                  voyage.origin_position_km, voyage.destination_position_km, fraction)}
+
+              %{
+                voyage
+                | elapsed_ms: elapsed,
+                  distance_travelled_km: distance_covered,
+                  position_km:
+                    Sol.interpolate_game_position(
+                      voyage.origin_position_km,
+                      voyage.destination_position_km,
+                      fraction
+                    )
+              }
             end
           end
 
         current = put_voyage(current, player_id, updated)
         # Story vessels are props for one voyage's hold; arrival retires them.
-        current = if updated.status == :idle,
-          do: drop_story_contacts(current, player_id), else: current
+        current =
+          if updated.status == :idle, do: drop_story_contacts(current, player_id), else: current
+
         current = announce_encounter(current, player_id, updated)
         # announce_encounter may have added a hold to the stored voyage.
         # Broadcast THAT authoritative value, never the stale pre-hold map.
@@ -985,23 +1140,29 @@ defmodule Core.Universe.Navigation do
         after_contacts = Traffic.contacts(current.traffic, voyage.position_km)
         before_base = Map.get(old_bases, voyage.location_id)
         after_base = Map.get(current.bases, voyage.location_id)
-        docking_changed? = before_base && after_base &&
-          (before_base.berths != after_base.berths or
-             before_base.docking_events != after_base.docking_events)
+
+        docking_changed? =
+          before_base && after_base &&
+            (before_base.berths != after_base.berths or
+               before_base.docking_events != after_base.docking_events)
+
         # Idle pilots get changes to their *local* dock even without passing
         # SOL traffic. Refinery stock production alone does not spam sockets.
         if before != [] or after_contacts != [] or docking_changed? do
           broadcast(current, player_id, voyage)
         end
+
         current
     end)
   end
 
   defp public(voyage, state, player_id) do
     traffic = state.traffic
+
     {progress, remaining_ms} =
       if voyage.status == :traveling and voyage.travel_distance_km > 0 do
         remaining_km = max(0.0, voyage.travel_distance_km - voyage.distance_travelled_km)
+
         {voyage.distance_travelled_km / voyage.travel_distance_km,
          ceil(remaining_km / voyage.cruise_speed_km_s) * 1_000}
       else
@@ -1027,27 +1188,37 @@ defmodule Core.Universe.Navigation do
       space_environment: SpaceEnvironment.at(voyage.position_km),
       # Only the local base is included, avoiding nine facility records on
       # every tick and keeping remote refinery inventories server-private.
-      space_base: if(voyage.status == :idle and is_binary(voyage.location_id),
-        do: SpaceBases.public(state.bases, voyage.location_id), else: nil),
+      space_base:
+        if(voyage.status == :idle and is_binary(voyage.location_id),
+          do: SpaceBases.public(state.bases, voyage.location_id),
+          else: nil
+        ),
       traffic_pressure: TradeLanes.pressure(voyage.position_km),
       traffic_band: TradeLanes.band(voyage.position_km),
       # While a decision or fight is active, the *held* physical contact is
       # the only encounter. A newer nearest contact must not overwrite its
       # displayed identity or faction during combat.
-      encounter: cond do
-        is_map(voyage.pending_encounter) -> voyage.pending_encounter
-        is_map(voyage.tactical_encounter) -> nil
-        state.traffic_time_ms < Map.get(voyage, :encounter_clearance_until_ms, 0) -> nil
-        true -> EncounterDirector.evaluate(traffic, voyage, reputations_for(state, player_id))
-      end,
-      cruise_paused: voyage.pending_encounter != nil or voyage.free_flight or
-        Map.get(voyage, :logout_paused, false),
+      encounter:
+        cond do
+          is_map(voyage.pending_encounter) -> voyage.pending_encounter
+          is_map(voyage.tactical_encounter) -> nil
+          state.traffic_time_ms < Map.get(voyage, :encounter_clearance_until_ms, 0) -> nil
+          true -> EncounterDirector.evaluate(traffic, voyage, reputations_for(state, player_id))
+        end,
+      cruise_paused:
+        voyage.pending_encounter != nil or voyage.free_flight or
+          Map.get(voyage, :logout_paused, false),
       # Tactical combat currently takes place in the pilot's existing
       # orbital map. Show that map's ACTUAL planet and collision geometry,
       # not the approaching destination (which would be misleading).
-      planetary_view: if(voyage.free_flight, do: nil,
-        else: PlanetaryView.describe(
-          if(voyage.tactical_encounter, do: %{voyage | status: :idle}, else: voyage))),
+      planetary_view:
+        if(voyage.free_flight,
+          do: nil,
+          else:
+            PlanetaryView.describe(
+              if(voyage.tactical_encounter, do: %{voyage | status: :idle}, else: voyage)
+            )
+        ),
       territory: %{
         status: jurisdiction.status,
         faction_ids: Enum.map(jurisdiction.claims, & &1.faction_id)
@@ -1070,13 +1241,21 @@ defmodule Core.Universe.Navigation do
       {from_id, to_id} = Enum.at(routes, index)
       serial = state.next_contact_serial
 
-      result = Traffic.launch_scheduled_trader(
-        state.traffic, from_id, to_id, serial)
+      result =
+        Traffic.launch_scheduled_trader(
+          state.traffic,
+          from_id,
+          to_id,
+          serial
+        )
 
       # Advance the timetable even when fleet capacity is full. Skipped
       # departures are not recreated when a particular player arrives.
-      state = %{state | next_contact_serial: serial + 1,
-        scheduled_trader_route_index: state.scheduled_trader_route_index + 1}
+      state = %{
+        state
+        | next_contact_serial: serial + 1,
+          scheduled_trader_route_index: state.scheduled_trader_route_index + 1
+      }
 
       case result do
         {:ok, updated} ->
@@ -1084,7 +1263,8 @@ defmodule Core.Universe.Navigation do
           {bases, loaded} = SpaceBases.dispatch(state.bases, vessel)
           %{state | traffic: Map.put(updated, loaded.id, loaded), bases: bases}
 
-        {:error, _} -> state
+        {:error, _} ->
+          state
       end
     else
       state
@@ -1105,13 +1285,24 @@ defmodule Core.Universe.Navigation do
       kind = Enum.at([:independent_trader, :patrol, :raider], :rand.uniform(3) - 1)
       phase = 0.43 + :rand.uniform() * 0.14
 
-      case Traffic.launch_contact(state.traffic, voyage.origin_id,
-             voyage.destination_id, serial, kind, phase) do
+      case Traffic.launch_contact(
+             state.traffic,
+             voyage.origin_id,
+             voyage.destination_id,
+             serial,
+             kind,
+             phase
+           ) do
         {:ok, traffic} ->
           vessel = Map.fetch!(traffic, "traffic:sol:cruise-" <> Integer.to_string(serial))
           {bases, loaded} = SpaceBases.dispatch(state.bases, vessel)
-          %{state | traffic: Map.put(traffic, loaded.id, loaded), bases: bases,
-            next_contact_serial: serial + 1}
+
+          %{
+            state
+            | traffic: Map.put(traffic, loaded.id, loaded),
+              bases: bases,
+              next_contact_serial: serial + 1
+          }
 
         {:error, _reason} ->
           state
@@ -1136,13 +1327,15 @@ defmodule Core.Universe.Navigation do
         state
 
       story ->
-        kept = Map.filter(story, fn {id, _vessel} ->
-          Map.has_key?(state.tactical_claims, id)
-        end)
+        kept =
+          Map.filter(story, fn {id, _vessel} ->
+            Map.has_key?(state.tactical_claims, id)
+          end)
 
-        contacts = if map_size(kept) == 0,
-          do: Map.delete(state.story_contacts, player_id),
-          else: Map.put(state.story_contacts, player_id, kept)
+        contacts =
+          if map_size(kept) == 0,
+            do: Map.delete(state.story_contacts, player_id),
+            else: Map.put(state.story_contacts, player_id, kept)
 
         %{state | story_contacts: contacts}
     end
@@ -1155,8 +1348,11 @@ defmodule Core.Universe.Navigation do
       z: vessel.position_km.z - voyage.position_km.z
     }
 
-    distance = :math.sqrt(relative.x * relative.x + relative.y * relative.y +
-      relative.z * relative.z)
+    distance =
+      :math.sqrt(
+        relative.x * relative.x + relative.y * relative.y +
+          relative.z * relative.z
+      )
 
     encounter = %{
       id: "flyby:" <> vessel.id <> ":" <> Integer.to_string(vessel.voyage_number),
@@ -1178,8 +1374,12 @@ defmodule Core.Universe.Navigation do
     }
 
     {:ok, jurisdiction} = Territory.classify(voyage.position_km)
-    Map.put(encounter, :classification,
-      EncounterDirector.classify(encounter, jurisdiction, reputations))
+
+    Map.put(
+      encounter,
+      :classification,
+      EncounterDirector.classify(encounter, jurisdiction, reputations)
+    )
   end
 
   defp available_vessel?(contact, encounter) when is_map(contact) do
@@ -1212,8 +1412,9 @@ defmodule Core.Universe.Navigation do
   defp announce_encounter(state, _player_id, %{logout_paused: true}), do: state
   defp announce_encounter(state, _player_id, %{free_flight: true}), do: state
 
-  defp announce_encounter(state, _player_id,
-         %{tactical_encounter: tactical}) when not is_nil(tactical), do: state
+  defp announce_encounter(state, _player_id, %{tactical_encounter: tactical})
+       when not is_nil(tactical),
+       do: state
 
   defp announce_encounter(state, player_id, voyage)
        when is_map(voyage) do
@@ -1226,22 +1427,32 @@ defmodule Core.Universe.Navigation do
   end
 
   defp announce_encounter_ready(state, _player_id, %{pending_encounter: pending})
-       when not is_nil(pending), do: state
+       when not is_nil(pending),
+       do: state
 
   defp announce_encounter_ready(state, player_id, voyage) do
     case EncounterDirector.evaluate(state.traffic, voyage, reputations_for(state, player_id)) do
-      nil -> state
+      nil ->
+        state
+
       encounter ->
         seen = Map.get(state.encountered, player_id, MapSet.new())
+
         if MapSet.member?(seen, encounter.id) do
           state
         else
           state = put_voyage(state, player_id, %{voyage | pending_encounter: encounter})
-          state = %{state | encountered: Map.put(state.encountered, player_id,
-            MapSet.put(seen, encounter.id))}
+
+          state = %{
+            state
+            | encountered: Map.put(state.encountered, player_id, MapSet.put(seen, encounter.id))
+          }
+
           EventSink.dispatch(state.event_sink, "sol", :solar_encounter_started, %{
-            player_id: player_id, encounter: encounter
+            player_id: player_id,
+            encounter: encounter
           })
+
           state
         end
     end
@@ -1258,5 +1469,6 @@ defmodule Core.Universe.Navigation do
     Process.send_after(self(), :tick, tick_ms)
     state
   end
+
   defp schedule(state), do: state
 end

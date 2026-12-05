@@ -12,16 +12,35 @@ defmodule SunracerWeb.WorldStreamPolicy do
   @near_radius_squared @near_radius * @near_radius
 
   @motion_fields [
-    :position, :position_3d, :velocity, :angular_velocity,
-    :attitude, :orientation, :angle, :throttle, :forward_speed
+    :position,
+    :position_3d,
+    :velocity,
+    :angular_velocity,
+    :attitude,
+    :orientation,
+    :angle,
+    :throttle,
+    :forward_speed
   ]
 
   # Changes requiring immediate replication, regardless of distance.
   @urgent_fields [
-    :hull, :shields, :max_hull, :max_shields, :status, :state,
-    :target_id, :engaged_target_id, :next_attack_tick, :navigation_mode,
-    :flight_mode, :destination, :destination_3d, :route_waypoints,
-    :route_waypoints_3d, :ship_instance_id
+    :hull,
+    :shields,
+    :max_hull,
+    :max_shields,
+    :status,
+    :state,
+    :target_id,
+    :engaged_target_id,
+    :next_attack_tick,
+    :navigation_mode,
+    :flight_mode,
+    :destination,
+    :destination_3d,
+    :route_waypoints,
+    :route_waypoints_3d,
+    :ship_instance_id
   ]
 
   @doc """
@@ -45,8 +64,11 @@ defmodule SunracerWeb.WorldStreamPolicy do
   def strip_private(map, _player_id), do: map
 
   @spec project(map(), map(), term()) :: map()
-  def project(%{entities: entities, tick: tick, tick_ms: tick_ms} = current,
-              %{entities: old_entities}, player_id)
+  def project(
+        %{entities: entities, tick: tick, tick_ms: tick_ms} = current,
+        %{entities: old_entities},
+        player_id
+      )
       when is_list(entities) and is_list(old_entities) and is_integer(tick) do
     interval = max(1, ceil_ticks(500, tick_ms))
 
@@ -60,6 +82,7 @@ defmodule SunracerWeb.WorldStreamPolicy do
         projected =
           Enum.map(entities, fn entity ->
             previous_actor = Map.get(previous, entity.id)
+
             cond do
               entity.id == own.id or is_nil(previous_actor) ->
                 entity
@@ -97,8 +120,10 @@ defmodule SunracerWeb.WorldStreamPolicy do
   # No-op tick suppression: at least one tick heartbeat per second
   # to update the client's world clock and detect stalled feeds.
   @spec transmit?(map(), pos_integer()) :: boolean()
-  def transmit?(%{entities: changed, removed: removed, changes: metadata,
-                  base_tick: base, tick: tick}, tick_ms)
+  def transmit?(
+        %{entities: changed, removed: removed, changes: metadata, base_tick: base, tick: tick},
+        tick_ms
+      )
       when tick_ms > 0 do
     changed != [] or removed != [] or metadata != %{} or
       tick - base >= max(1, ceil_ticks(1_000, tick_ms))

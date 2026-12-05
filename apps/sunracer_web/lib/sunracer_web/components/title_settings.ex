@@ -15,7 +15,12 @@ defmodule SunracerWeb.TitleSettings do
       >
         <.icon name="hero-bars-3" class="size-6" />
       </button>
-      <section id="nova-settings-panel" class="nova-settings-panel" popover="auto" aria-label="Settings">
+      <section
+        id="nova-settings-panel"
+        class="nova-settings-panel"
+        popover="auto"
+        aria-label="Settings"
+      >
         <details id="nova-network-settings" class="nova-settings-section">
           <summary>
             <.icon name="hero-signal" class="size-5" />
@@ -29,7 +34,9 @@ defmodule SunracerWeb.TitleSettings do
               <dt>Connection mode</dt>
               <dd>Browser-managed</dd>
             </dl>
-            <button id="nova-network-test" class="nova-network-test" type="button">Test connection</button>
+            <button id="nova-network-test" class="nova-network-test" type="button">
+              Test connection
+            </button>
             <p id="nova-network-status" class="nova-network-status" role="status"></p>
             <p class="nova-network-note">
               Configure proxy settings in your browser or operating system.

@@ -42,6 +42,7 @@ defmodule Sunracer.StoryTest do
 
     assert %{step: 1, complete: false, skipped: false, prompt: %{speaker: speaker}} =
              Story.snapshot(pilot.id)
+
     refute Map.has_key?(Story.snapshot(pilot.id), :scene)
 
     assert speaker == "Dispatcher Halden Ross"
@@ -58,16 +59,24 @@ defmodule Sunracer.StoryTest do
     assert {:ok, %{story: %{step: 2}}} =
              record!(id, {:flight_controls, %{throttle: false, rotation: true}})
 
-    assert_receive {:story_updated, %{player_id: ^id,
-      story: %{step: 2, scene: %{id: "first_run:systems_green"}}}}
+    assert_receive {:story_updated,
+                    %{player_id: ^id, story: %{step: 2, scene: %{id: "first_run:systems_green"}}}}
 
     assert {:ok, %{story: %{step: 3}}} = record!(id, :accept_consignment)
-    assert_receive {:story_updated, %{player_id: ^id,
-      story: %{step: 3, scene: %{id: "first_run:consignment_loaded"}}}}
+
+    assert_receive {:story_updated,
+                    %{
+                      player_id: ^id,
+                      story: %{step: 3, scene: %{id: "first_run:consignment_loaded"}}
+                    }}
+
     assert crates(id) == Prologue.crates()
     assert :ignored = record!(id, :accept_consignment)
-    refute_receive {:story_updated, %{player_id: ^id,
-      story: %{scene: %{id: "first_run:consignment_loaded"}}}}, 20
+
+    refute_receive {:story_updated,
+                    %{player_id: ^id, story: %{scene: %{id: "first_run:consignment_loaded"}}}},
+                   20
+
     assert crates(id) == Prologue.crates()
 
     assert {:ok, %{story: %{step: 4}}} = record!(id, {:navigation, nav(%{})})
@@ -116,12 +125,19 @@ defmodule Sunracer.StoryTest do
     assert Repo.get!(PlayerAccount, id).credits == before + 500
 
     # Chapter 1 eligibility is read-only until Juno's validated acceptance.
-    assert Enum.any?(Story.topics(id, "missions"), &(&1.id == "leaked_routes.offer_station_records"))
-    assert {:ok, _, choices} = Story.leaked_routes_talk(id, "missions", "leaked_routes.offer_station_records")
+    assert Enum.any?(
+             Story.topics(id, "missions"),
+             &(&1.id == "leaked_routes.offer_station_records")
+           )
+
+    assert {:ok, _, choices} =
+             Story.leaked_routes_talk(id, "missions", "leaked_routes.offer_station_records")
+
     assert Enum.any?(choices, &(&1.id == "leaked_routes.accept_station_records"))
     assert %{chapter: "prologue", complete: true} = Story.snapshot(id)
+
     assert {:error, :invalid_station_topic} =
-      Story.leaked_routes_talk(id, "comms", "leaked_routes.station_distribution")
+             Story.leaked_routes_talk(id, "comms", "leaked_routes.station_distribution")
 
     assert {:ok, _} = Story.accept_leaked_routes(id)
     assert %{chapter: "sol.leaked_routes", step: 2, complete: false} = Story.snapshot(id)
@@ -129,37 +145,61 @@ defmodule Sunracer.StoryTest do
     assert {:error, :mission_unavailable} = Story.accept_leaked_routes(id)
     assert :ignored = record!(id, :accept_consignment)
     assert :ignored = record!(id, {:navigation, mars})
-    assert {:error, :invalid_station_topic} =
-      Story.leaked_routes_talk(id, "missions", "leaked_routes.report_distribution")
-    assert {:error, :invalid_station_topic} =
-      Story.leaked_routes_talk(id, "repair", "leaked_routes.exchange_reference")
 
-    assert {:ok, _, nil} = Story.leaked_routes_talk(id, "trade", "leaked_routes.exchange_reference")
     assert {:error, :invalid_station_topic} =
-      Story.leaked_routes_talk(id, "trade", "leaked_routes.exchange_reference")
+             Story.leaked_routes_talk(id, "missions", "leaked_routes.report_distribution")
+
+    assert {:error, :invalid_station_topic} =
+             Story.leaked_routes_talk(id, "repair", "leaked_routes.exchange_reference")
+
+    assert {:ok, _, nil} =
+             Story.leaked_routes_talk(id, "trade", "leaked_routes.exchange_reference")
+
+    assert {:error, :invalid_station_topic} =
+             Story.leaked_routes_talk(id, "trade", "leaked_routes.exchange_reference")
+
     assert {:ok, %{story: %{skipped: true}}} = record!(id, :skip)
+
     assert {:error, :invalid_station_topic} =
-      Story.leaked_routes_talk(id, "comms", "leaked_routes.station_distribution")
+             Story.leaked_routes_talk(id, "comms", "leaked_routes.station_distribution")
+
     assert {:ok, _} = record!(id, :resume)
-    assert {:ok, _, nil} = Story.leaked_routes_talk(id, "comms", "leaked_routes.station_distribution")
+
+    assert {:ok, _, nil} =
+             Story.leaked_routes_talk(id, "comms", "leaked_routes.station_distribution")
+
     assert %{chapter: "sol.leaked_routes", step: 3} = Story.snapshot(id)
-    assert {:ok, _, nil} = Story.leaked_routes_talk(id, "missions", "leaked_routes.report_distribution")
+
+    assert {:ok, _, nil} =
+             Story.leaked_routes_talk(id, "missions", "leaked_routes.report_distribution")
+
     assert %{chapter: "sol.leaked_routes", step: 4, complete: false} = Story.snapshot(id)
     assert %{credits: 200} = Story.reward_receipt(id, "sol.leaked_routes.station_records")
     assert %{credits: 500} = Story.reward_receipt(id)
     assert Repo.get!(PlayerAccount, id).credits == before + 700
+
     assert {:error, :invalid_station_topic} =
-      Story.leaked_routes_talk(id, "missions", "leaked_routes.report_distribution")
+             Story.leaked_routes_talk(id, "missions", "leaked_routes.report_distribution")
+
     assert Repo.get!(PlayerAccount, id).credits == before + 700
-    assert {:ok, _, choices} = Story.leaked_routes_talk(id, "missions", "leaked_routes.offer_follow_copy")
+
+    assert {:ok, _, choices} =
+             Story.leaked_routes_talk(id, "missions", "leaked_routes.offer_follow_copy")
+
     assert Enum.any?(choices, &(&1.id == "leaked_routes.accept_follow_copy"))
     assert %{step: 4} = Story.snapshot(id)
     assert {:ok, _} = Story.accept_leaked_routes(id, :accept_follow_copy)
     assert %{step: 5} = Story.snapshot(id)
     assert :ignored = record!(id, {:leaked_routes, :clearing_audit})
-    assert {:ok, _, nil} = Story.leaked_routes_talk(id, "helios_dispatch", "leaked_routes.dispatch_original")
+
+    assert {:ok, _, nil} =
+             Story.leaked_routes_talk(id, "helios_dispatch", "leaked_routes.dispatch_original")
+
     assert %{step: 6} = Story.snapshot(id)
-    assert {:ok, _, nil} = Story.leaked_routes_talk(id, "venus_auditor", "leaked_routes.clearing_audit")
+
+    assert {:ok, _, nil} =
+             Story.leaked_routes_talk(id, "venus_auditor", "leaked_routes.clearing_audit")
+
     assert %{step: 7, complete: false} = Story.snapshot(id)
     assert %{credits: 400} = Story.reward_receipt(id, "sol.leaked_routes.follow_the_copy")
     assert :ignored = record!(id, {:leaked_routes, :clearing_audit})
@@ -171,7 +211,10 @@ defmodule Sunracer.StoryTest do
     assert {:ok, _} = record!(id, {:leaked_routes, {:arm_intercept, encounter, 3}})
     assert {:ok, _} = record!(id, {:leaked_routes, {:intercept_staged, encounter, 3}})
     assert :ignored = record!(id, {:leaked_routes, {:intercept_finished, encounter, 2, :victory}})
-    assert {:ok, _} = record!(id, {:leaked_routes, {:intercept_finished, encounter, 3, :surrender}})
+
+    assert {:ok, _} =
+             record!(id, {:leaked_routes, {:intercept_finished, encounter, 3, :surrender}})
+
     assert %{step: 9} = Story.snapshot(id)
     assert {:ok, _, nil} = Story.leaked_routes_talk(id, "missions", "leaked_routes.deliver_case")
     assert %{complete: true} = Story.snapshot(id)

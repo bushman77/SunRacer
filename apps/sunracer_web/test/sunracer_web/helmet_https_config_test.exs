@@ -16,7 +16,7 @@ defmodule SunracerWeb.HelmetHttpsConfigTest do
   test "native client local HTTP and HMD HTTPS are independently configured" do
     source = File.read!(@dev_config)
     assert source =~ ~s(port: 4000)
-    assert source =~ ~s(http: [ip:)
+    assert source =~ ~r/http:\s*\[\s*ip:/
     assert source =~ ~s(certfile: certfile)
     assert source =~ ~s(keyfile: keyfile)
     assert source =~ ~s|:inet.getifaddrs()|

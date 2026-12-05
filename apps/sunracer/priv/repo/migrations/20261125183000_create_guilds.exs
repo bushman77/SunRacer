@@ -8,6 +8,7 @@ defmodule Sunracer.Repo.Migrations.CreateGuilds do
       add :leader_id, references(:player_accounts, on_delete: :delete_all), null: false
       timestamps()
     end
+
     create unique_index(:guilds, [:name_key])
     create unique_index(:guilds, [:leader_id])
 
@@ -17,9 +18,13 @@ defmodule Sunracer.Repo.Migrations.CreateGuilds do
       add :rank, :string, null: false, default: "member"
       timestamps()
     end
+
     create unique_index(:guild_memberships, [:pilot_id])
     create index(:guild_memberships, [:guild_id])
-    create constraint(:guild_memberships, :guild_rank_valid, check: "rank IN ('officer', 'member')")
+
+    create constraint(:guild_memberships, :guild_rank_valid,
+             check: "rank IN ('officer', 'member')"
+           )
 
     create table(:guild_invitations) do
       add :guild_id, references(:guilds, on_delete: :delete_all), null: false
@@ -28,6 +33,7 @@ defmodule Sunracer.Repo.Migrations.CreateGuilds do
       add :expires_at, :utc_datetime, null: false
       timestamps()
     end
+
     create unique_index(:guild_invitations, [:pilot_id])
     create index(:guild_invitations, [:guild_id])
   end

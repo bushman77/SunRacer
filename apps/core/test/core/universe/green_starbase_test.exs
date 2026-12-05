@@ -10,9 +10,16 @@ defmodule Core.Universe.GreenStarbaseTest do
     assert point.y == (earth.y + mars.y) / 2
     assert {:ok, ^point} = Sol.waypoint(point)
     refute Sol.destination?(GreenStarbase.id())
-    assert [%{id: "sol:starbase:green", model: :green_pyramid_starbase_v1,
-              status: :approach_only, position_km: ^point}] =
-      GreenStarbase.catalog()
+
+    assert [
+             %{
+               id: "sol:starbase:green",
+               model: :green_pyramid_starbase_v1,
+               status: :approach_only,
+               position_km: ^point
+             }
+           ] =
+             GreenStarbase.catalog()
   end
 
   test "visible only when the pilot is stopped near the correct deep-space waypoint" do
@@ -20,7 +27,11 @@ defmodule Core.Universe.GreenStarbaseTest do
     assert GreenStarbase.nearby?(%{status: :idle, location_id: nil, position_km: point})
     refute GreenStarbase.nearby?(%{status: :traveling, location_id: nil, position_km: point})
     refute GreenStarbase.nearby?(%{status: :idle, location_id: "earth", position_km: point})
-    refute GreenStarbase.nearby?(%{status: :idle, location_id: nil,
-      position_km: %{point | z: 40_000.0}})
+
+    refute GreenStarbase.nearby?(%{
+             status: :idle,
+             location_id: nil,
+             position_km: %{point | z: 40_000.0}
+           })
   end
 end

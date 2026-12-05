@@ -46,6 +46,7 @@ defmodule Core.Universe.TerritoryTest do
     assert adjusted.radius_km != default_earth.radius_km
 
     assert_raise ArgumentError, fn -> Territory.zones(radius_fraction: -0.1) end
+
     assert_raise ArgumentError, fn ->
       Territory.zones(radii_km: %{"earth" => -1})
     end
@@ -89,6 +90,7 @@ defmodule Core.Universe.TerritoryTest do
     spheres = [zone("earth", 0, 5), zone("mars", 8, 5)]
 
     assert {:ok, events} = Territory.crossings({-10, 0, 0}, {18, 0, 0}, spheres)
+
     assert Enum.map(events, &{&1.faction_id, &1.kind}) == [
              {"earth", :entered},
              {"mars", :entered},

@@ -57,7 +57,7 @@ test("vegetation is deterministic, bounded and clear of the arrival pad", () => 
   for(const tile of surfaceTiles(0,0)){
     const trees=terrainTrees(tile)
     assert.deepEqual(trees,terrainTrees(tile))
-    assert.ok(trees.length<=100)
+    assert.ok(trees.length<=400)
     for(const tree of trees){
       assert.ok(Math.max(Math.abs(tree.x),Math.abs(tree.z))>=120)
       assert.ok(Math.abs(tree.x-tile.x)<TILE_M/2 && Math.abs(tree.z-tile.z)<TILE_M/2)

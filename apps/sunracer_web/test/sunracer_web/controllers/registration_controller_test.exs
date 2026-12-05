@@ -16,7 +16,9 @@ defmodule SunracerWeb.RegistrationControllerTest do
     assert html =~ "Create your pilot account."
   end
 
-  test "signup creates an unverified account with starter ship and sends confirmation", %{conn: conn} do
+  test "signup creates an unverified account with starter ship and sends confirmation", %{
+    conn: conn
+  } do
     attrs = unique_account_attributes()
     conn = post(conn, ~p"/register", %{"registration" => attrs})
 
@@ -33,9 +35,7 @@ defmodule SunracerWeb.RegistrationControllerTest do
       assert email.text_body =~ "token="
 
       [token] =
-        Regex.run(~r/token=([a-zA-Z0-9_-]+)/, email.text_body,
-          capture: :all_but_first
-        )
+        Regex.run(~r/token=([a-zA-Z0-9_-]+)/, email.text_body, capture: :all_but_first)
 
       refute account.verification["hash"] == token
 
@@ -62,6 +62,7 @@ defmodule SunracerWeb.RegistrationControllerTest do
       post(build_conn(), ~p"/login", %{
         "session" => %{"username" => attrs.username, "password" => attrs.password}
       })
+
     assert redirected_to(login) == ~p"/"
   end
 
@@ -98,8 +99,10 @@ defmodule SunracerWeb.RegistrationControllerTest do
   test "public signup ignores client-controlled ship and progression fields", %{conn: conn} do
     attrs =
       unique_account_attributes(%{
-        ship_id: 999, credits: 100_000,
-        faction_id: 3, verification: %{"verified" => true}
+        ship_id: 999,
+        credits: 100_000,
+        faction_id: 3,
+        verification: %{"verified" => true}
       })
 
     assert redirected_to(post(conn, ~p"/register", %{"registration" => attrs})) ==
@@ -124,7 +127,9 @@ defmodule SunracerWeb.RegistrationControllerTest do
     assert html_response(malformed, 200) =~ ~s(id="pilot-confirm-button")
   end
 
-  test "GET verification links do not activate an account, and invalid POSTs are rejected", %{conn: conn} do
+  test "GET verification links do not activate an account, and invalid POSTs are rejected", %{
+    conn: conn
+  } do
     account = player_account_fixture()
     token = account.verification_token
 
@@ -143,7 +148,9 @@ defmodule SunracerWeb.RegistrationControllerTest do
     assert Accounts.get_by_username(account.username).verification["verified"] == false
   end
 
-  test "resend offers a neutral public response, rotates the token, and throttles retries", %{conn: conn} do
+  test "resend offers a neutral public response, rotates the token, and throttles retries", %{
+    conn: conn
+  } do
     account = player_account_fixture()
 
     page = get(conn, ~p"/register/resend")
@@ -155,6 +162,7 @@ defmodule SunracerWeb.RegistrationControllerTest do
       })
 
     assert redirected_to(requested) == ~p"/register/success"
+
     assert_email_sent(fn email ->
       assert email.to != []
       assert email.text_body =~ "/verify-account?"
@@ -213,6 +221,7 @@ defmodule SunracerWeb.RegistrationControllerTest do
       })
 
     assert redirected_to(retry) == ~p"/register/success"
+
     assert_email_sent(fn email ->
       assert email.text_body =~ "/verify-account?"
     end)
@@ -230,6 +239,7 @@ defmodule SunracerWeb.RegistrationControllerTest do
              Accounts.verify_account(account.id, "legacy-plaintext")
 
     assert {:ok, resent} = Accounts.request_verification_email(account.email)
+
     assert {:ok, _verified} =
              Accounts.verify_account(account.id, resent.verification_token)
   end

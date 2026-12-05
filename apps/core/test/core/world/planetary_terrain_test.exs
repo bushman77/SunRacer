@@ -22,6 +22,7 @@ defmodule Core.World.PlanetaryTerrainTest do
 
   test "tile addressing uses the existing quadtree keys and normalized fractions" do
     point = address(8192, 4096, 0.5, 0.25)
+
     assert {:ok, %{key: {"earth", "px", 14, 8192, 4096}, u: 0.5, v: 0.25}} =
              Surface.tile_position(point, 14)
 
@@ -30,6 +31,7 @@ defmodule Core.World.PlanetaryTerrainTest do
 
     assert_in_delta u, 0.5 / 8192, 1.0e-12
     assert_in_delta v, 4096.25 / 8192, 1.0e-12
+
     assert {:ok, %{key: {"earth", "px", 14, 16383, 16383}, u: 1.0, v: 1.0}} =
              Surface.tile_position(address(16383, 16383, 1.0, 1.0), 14)
 
@@ -85,6 +87,7 @@ defmodule Core.World.PlanetaryTerrainTest do
 
     for {lat, lon} <- [{0, 44.999}, {0, 45.001}, {89.99, 0}, {0, 179.99}, {0, -179.99}] do
       assert {:ok, point} = Surface.from_lat_lon("earth", lat, lon)
+
       assert {:ok, %{key: key, elevation_m: -25.0}} =
                Terrain.sample(point, 14, @revision, @datum, lookup)
 

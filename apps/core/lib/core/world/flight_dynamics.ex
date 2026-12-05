@@ -73,6 +73,7 @@ defmodule Core.World.FlightDynamics do
       # turn rate. Only an actual mouse-capture exit hard-stops neutral axes.
       # Ordinary mouse neutrals use bounded braking in step/4.
       previous_mouse? = Map.get(entity.rotation_input, :mouse_steering, false)
+
       angular_velocity =
         if previous_mouse? and not mouse_steering? do
           entity.angular_velocity
@@ -89,8 +90,12 @@ defmodule Core.World.FlightDynamics do
            throttle: throttle * 1.0,
            cruise_speed: cruise_speed,
            drift_velocity: drift_velocity,
-           rotation_input: %{yaw: yaw * 1.0, pitch: pitch * 1.0, roll: roll * 1.0,
-                             mouse_steering: mouse_steering?},
+           rotation_input: %{
+             yaw: yaw * 1.0,
+             pitch: pitch * 1.0,
+             roll: roll * 1.0,
+             mouse_steering: mouse_steering?
+           },
            flight_mode: mode,
            control_tick: tick,
            destination: nil,
@@ -110,8 +115,12 @@ defmodule Core.World.FlightDynamics do
     input =
       if tick - entity.control_tick <= @input_expiry_ticks,
         do: entity.rotation_input,
-        else: %{yaw: 0.0, pitch: 0.0, roll: 0.0,
-                mouse_steering: Map.get(entity.rotation_input, :mouse_steering, false)}
+        else: %{
+          yaw: 0.0,
+          pitch: 0.0,
+          roll: 0.0,
+          mouse_steering: Map.get(entity.rotation_input, :mouse_steering, false)
+        }
 
     # Integrate angular velocity as state: held keys ramp up to a safe
     # maximum, released keys brake to zero, and the reverse key brakes
@@ -129,21 +138,31 @@ defmodule Core.World.FlightDynamics do
           if mouse_axis?,
             do: Map.fetch!(@mouse_turn_limits, axis),
             else: Map.fetch!(@turn_limits, axis)
+
         next_rate = advance_angular_rate(old_rate, axis_input, limits, dt)
-        angle = wrap_angle(Map.fetch!(entity.attitude, axis) +
-                           (old_rate + next_rate) * 0.5 * dt)
+
+        angle =
+          wrap_angle(
+            Map.fetch!(entity.attitude, axis) +
+              (old_rate + next_rate) * 0.5 * dt
+          )
 
         {Map.put(angles, axis, angle), Map.put(rates, axis, next_rate)}
       end)
 
     # Angles are retained as legacy telemetry. Physical rotation uses
     # quaternion increments in the CURRENT ship axes, not world axes.
-    delta = Map.new([:yaw, :pitch, :roll], fn axis ->
-      {axis, wrap_angle(Map.fetch!(attitude, axis) - Map.fetch!(entity.attitude, axis))}
-    end)
-    orientation = Orientation.rotate_local(
-      entity.orientation || Orientation.from_angles(entity.attitude), delta
-    )
+    delta =
+      Map.new([:yaw, :pitch, :roll], fn axis ->
+        {axis, wrap_angle(Map.fetch!(attitude, axis) - Map.fetch!(entity.attitude, axis))}
+      end)
+
+    orientation =
+      Orientation.rotate_local(
+        entity.orientation || Orientation.from_angles(entity.attitude),
+        delta
+      )
+
     heading = Orientation.forward(orientation)
     # Cruise is an assisted target-speed controller: the throttle selects a
     # signed desired speed and the server integrates acceleration/braking over
@@ -156,6 +175,7 @@ defmodule Core.World.FlightDynamics do
     speed = entity.speed * 1.0
     thrust_acceleration = drive_acceleration(entity) * dt
     reverse_cap = speed * reverse_factor(entity)
+
     {velocity, cruise_speed, drift} =
       case entity.flight_mode do
         :cruise ->
@@ -225,9 +245,16 @@ defmodule Core.World.FlightDynamics do
     # The map owner resolves *swept* planetary impacts for BOTH manual
     # flight and plotted autopilot paths. Do not silently stop or project the
     # ship away from the surface in flight physics.
-    %{entity | position: position, velocity: velocity, cruise_speed: cruise_speed,
-               drift_velocity: drift, attitude: attitude, orientation: orientation,
-               angular_velocity: angular_velocity}
+    %{
+      entity
+      | position: position,
+        velocity: velocity,
+        cruise_speed: cruise_speed,
+        drift_velocity: drift,
+        attitude: attitude,
+        orientation: orientation,
+        angular_velocity: angular_velocity
+    }
   end
 
   @doc """

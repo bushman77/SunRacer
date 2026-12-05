@@ -139,13 +139,14 @@ defmodule Sunracer.Inventory do
     with {:ok, item} <- CargoCatalog.fetch(cargo_id) do
       Repo.transaction(fn ->
         account =
-          from(account in PlayerAccount,
-            where: account.id == ^user_id, lock: "FOR UPDATE")
+          from(account in PlayerAccount, where: account.id == ^user_id, lock: "FOR UPDATE")
           |> Repo.one()
 
         equipment =
           from(equipment in PlayerEquipment,
-            where: equipment.user_id == ^user_id, lock: "FOR UPDATE")
+            where: equipment.user_id == ^user_id,
+            lock: "FOR UPDATE"
+          )
           |> Repo.one()
 
         with %PlayerAccount{} <- account,
@@ -180,7 +181,9 @@ defmodule Sunracer.Inventory do
       Repo.transaction(fn ->
         equipment =
           from(equipment in PlayerEquipment,
-            where: equipment.user_id == ^user_id, lock: "FOR UPDATE")
+            where: equipment.user_id == ^user_id,
+            lock: "FOR UPDATE"
+          )
           |> Repo.one()
 
         case equipment do
@@ -192,9 +195,12 @@ defmodule Sunracer.Inventory do
               Repo.rollback(:not_enough_cargo)
             else
               left = count - amount
-              updated = if left == 0,
-                do: Map.delete(manifest, cargo_id),
-                else: Map.put(manifest, cargo_id, left)
+
+              updated =
+                if left == 0,
+                  do: Map.delete(manifest, cargo_id),
+                  else: Map.put(manifest, cargo_id, left)
+
               save_cargo!(row, updated)
             end
 
@@ -217,6 +223,7 @@ defmodule Sunracer.Inventory do
       case CargoCatalog.fetch(id) do
         {:ok, item} when is_integer(amount) and amount >= 0 ->
           total + amount * item.mass_tonnes
+
         _ ->
           total
       end
@@ -225,6 +232,7 @@ defmodule Sunracer.Inventory do
 
   defp save_cargo!(row, cargo) do
     updated_items = Map.put(row.items || %{}, "cargo", cargo)
+
     case row |> PlayerEquipment.items_changeset(updated_items) |> Repo.update() do
       {:ok, saved} -> saved
       {:error, reason} -> Repo.rollback(reason)

@@ -15,9 +15,12 @@ defmodule Sunracer.Repo.Migrations.CreateSolarPiracyLedgers do
     end
 
     create unique_index(:solar_cargo_claims, [:contact_id, :voyage_number],
-             name: :solar_cargo_claims_vessel_voyage_unique)
+             name: :solar_cargo_claims_vessel_voyage_unique
+           )
+
     create unique_index(:solar_cargo_claims, [:user_id, :encounter_id],
-             name: :solar_cargo_claims_pilot_encounter_unique)
+             name: :solar_cargo_claims_pilot_encounter_unique
+           )
 
     create table(:solar_faction_standings) do
       add :user_id, references(:player_accounts, on_delete: :delete_all), null: false
@@ -27,8 +30,10 @@ defmodule Sunracer.Repo.Migrations.CreateSolarPiracyLedgers do
     end
 
     create unique_index(:solar_faction_standings, [:user_id, :faction_id])
+
     create constraint(:solar_faction_standings, :solar_faction_standings_range,
-             check: "standing >= -100 AND standing <= 100")
+             check: "standing >= -100 AND standing <= 100"
+           )
 
     create table(:solar_faction_events) do
       add :user_id, references(:player_accounts, on_delete: :delete_all), null: false

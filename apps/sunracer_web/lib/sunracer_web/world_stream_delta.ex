@@ -5,8 +5,10 @@ defmodule SunracerWeb.WorldStreamDelta do
   """
 
   @spec between(map(), map()) :: map()
-  def between(%{entities: before, tick: base_tick} = old,
-              %{entities: after_entities, tick: tick} = current)
+  def between(
+        %{entities: before, tick: base_tick} = old,
+        %{entities: after_entities, tick: tick} = current
+      )
       when is_list(before) and is_list(after_entities) do
     previous = Map.new(before, &{&1.id, &1})
     active = MapSet.new(after_entities, & &1.id)
@@ -14,7 +16,9 @@ defmodule SunracerWeb.WorldStreamDelta do
     updated =
       Enum.flat_map(after_entities, fn entity ->
         case Map.fetch(previous, entity.id) do
-          :error -> [entity]
+          :error ->
+            [entity]
+
           {:ok, prior} ->
             changes = changed_fields(prior, entity)
             if changes == %{}, do: [], else: [Map.put(changes, :id, entity.id)]
@@ -28,10 +32,11 @@ defmodule SunracerWeb.WorldStreamDelta do
       tick: tick,
       entities: updated,
       removed: removed,
-      changes: changed_fields(
-        Map.drop(old, [:entities, :tick]),
-        Map.drop(current, [:entities, :tick])
-      )
+      changes:
+        changed_fields(
+          Map.drop(old, [:entities, :tick]),
+          Map.drop(current, [:entities, :tick])
+        )
     }
   end
 

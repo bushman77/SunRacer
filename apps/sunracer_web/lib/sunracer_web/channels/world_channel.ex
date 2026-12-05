@@ -9,8 +9,7 @@ defmodule SunracerWeb.WorldChannel do
   alias SunracerWeb.{WorldStreamDelta, WorldStreamPolicy}
 
   @impl true
-  def join("world:" <> map_id, payload,
-           %{assigns: %{socket_role: :pilot}} = socket) do
+  def join("world:" <> map_id, payload, %{assigns: %{socket_role: :pilot}} = socket) do
     player_id = socket.assigns.current_player_id
     configuration = World.active_configuration(player_id)
 
@@ -138,8 +137,11 @@ defmodule SunracerWeb.WorldChannel do
     end
   end
 
-  def handle_in("solar_resolve_encounter",
-        %{"encounter_id" => id, "choice" => "continue"}, socket)
+  def handle_in(
+        "solar_resolve_encounter",
+        %{"encounter_id" => id, "choice" => "continue"},
+        socket
+      )
       when is_binary(id) do
     case World.solar_resolve_encounter(socket.assigns.world_session_id, id, :continue) do
       {:ok, navigation} -> {:reply, {:ok, %{navigation: navigation}}, socket}
@@ -187,12 +189,16 @@ defmodule SunracerWeb.WorldChannel do
   # the player never supplies an item, quantity, faction, or target ship.
   def handle_in("solar_seize_cargo", %{"encounter_id" => id}, socket)
       when is_binary(id) do
-    case World.solar_finish_tactical(socket.assigns.world_session_id, id,
-           :surrender, claim_cargo: true) do
+    case World.solar_finish_tactical(socket.assigns.world_session_id, id, :surrender,
+           claim_cargo: true
+         ) do
       {:ok, navigation} ->
         receipt = World.cargo_claim_receipt(socket.assigns.current_player_id, id)
+
         case receipt do
-          {:ok, cargo} -> {:reply, {:ok, %{navigation: navigation, claim: cargo}}, socket}
+          {:ok, cargo} ->
+            {:reply, {:ok, %{navigation: navigation, claim: cargo}}, socket}
+
           {:error, reason} ->
             {:reply, {:error, %{reason: error_reason(reason)}}, socket}
         end
@@ -219,6 +225,7 @@ defmodule SunracerWeb.WorldChannel do
   # Pilot session identity, docking position, and berth are always server-owned.
   def handle_in("station_dock", _payload, socket) do
     socket = clear_station_offer(socket)
+
     case World.dock(socket.assigns.world_session_id) do
       {:ok, status} -> {:reply, {:ok, status}, socket}
       {:error, reason} -> {:reply, {:error, %{reason: error_reason(reason)}}, socket}
@@ -230,14 +237,20 @@ defmodule SunracerWeb.WorldChannel do
   def handle_in("station_pilots", _payload, socket) do
     now = System.monotonic_time(:millisecond)
     last = socket.assigns[:station_pilots_at]
+
     if is_integer(last) and now - last < 350 do
       {:reply, {:error, %{reason: "rate_limited"}}, socket}
     else
       socket = assign(socket, :station_pilots_at, now)
-      case SunracerWeb.StationPilots.snapshot(socket.assigns.current_player_id,
-             socket.assigns.world_session_id, socket.assigns[:station_pilot_names] || %{}) do
+
+      case SunracerWeb.StationPilots.snapshot(
+             socket.assigns.current_player_id,
+             socket.assigns.world_session_id,
+             socket.assigns[:station_pilot_names] || %{}
+           ) do
         {:ok, avatars, names} ->
           {:reply, {:ok, %{avatars: avatars}}, assign(socket, :station_pilot_names, names)}
+
         {:error, reason} ->
           {:reply, {:error, %{reason: reason}}, assign(socket, :station_pilot_names, %{})}
       end
@@ -245,9 +258,13 @@ defmodule SunracerWeb.WorldChannel do
   end
 
   def handle_in("station_walk", input, socket) when is_map(input) do
-    socket = if Enum.any?(["forward", "strafe", "turn"], fn key ->
-      is_number(input[key]) and input[key] != 0
-    end), do: clear_station_offer(socket), else: socket
+    socket =
+      if Enum.any?(["forward", "strafe", "turn"], fn key ->
+           is_number(input[key]) and input[key] != 0
+         end),
+         do: clear_station_offer(socket),
+         else: socket
+
     case World.station_walk(socket.assigns.world_session_id, input) do
       {:ok, accepted} -> {:reply, {:ok, accepted}, socket}
       {:error, reason} -> {:reply, {:error, %{reason: error_reason(reason)}}, socket}
@@ -303,11 +320,12 @@ defmodule SunracerWeb.WorldChannel do
     end
   end
 
-  def handle_in("station_outfitting_preview",
-                %{"config" => config, "kind" => kind, "slot" => slot,
-                  "item_id" => item_id}, socket) do
-    case World.outfitting_preview(socket.assigns.world_session_id,
-           config, kind, slot, item_id) do
+  def handle_in(
+        "station_outfitting_preview",
+        %{"config" => config, "kind" => kind, "slot" => slot, "item_id" => item_id},
+        socket
+      ) do
+    case World.outfitting_preview(socket.assigns.world_session_id, config, kind, slot, item_id) do
       {:ok, preview} -> {:reply, {:ok, %{preview: preview}}, socket}
       {:error, reason} -> {:reply, {:error, %{reason: error_reason(reason)}}, socket}
     end
@@ -316,19 +334,23 @@ defmodule SunracerWeb.WorldChannel do
   def handle_in("station_outfitting_preview", _payload, socket),
     do: {:reply, {:error, %{reason: "invalid_outfitting_command"}}, socket}
 
-  def handle_in("station_outfitting_fit",
-                %{"config" => config, "kind" => kind, "slot" => slot,
-                  "item_id" => item_id}, socket) do
-    case World.outfitting_fit(socket.assigns.world_session_id,
-           config, kind, slot, item_id) do
+  def handle_in(
+        "station_outfitting_fit",
+        %{"config" => config, "kind" => kind, "slot" => slot, "item_id" => item_id},
+        socket
+      ) do
+    case World.outfitting_fit(socket.assigns.world_session_id, config, kind, slot, item_id) do
       {:ok, result} ->
         player_id = socket.assigns.current_player_id
+
         case World.player_status(player_id, World.active_configuration(player_id)) do
           {:ok, player} ->
             {:reply, {:ok, Map.put(result, :player, player)}, socket}
+
           {:error, reason} ->
             {:reply, {:error, %{reason: error_reason(reason)}}, socket}
         end
+
       {:error, reason} ->
         {:reply, {:error, %{reason: error_reason(reason)}}, socket}
     end
@@ -380,6 +402,7 @@ defmodule SunracerWeb.WorldChannel do
 
   def handle_in("station_launch", _payload, socket) do
     socket = clear_station_offer(socket)
+
     case World.launch(socket.assigns.world_session_id) do
       {:ok, status} -> {:reply, {:ok, status}, socket}
       {:error, reason} -> {:reply, {:error, %{reason: error_reason(reason)}}, socket}
@@ -393,16 +416,17 @@ defmodule SunracerWeb.WorldChannel do
     case World.dispatcher_offer(socket.assigns.world_session_id) do
       {:ok, offer} ->
         {:reply, {:ok, %{offer: offer}}, assign(socket, :dispatch_offer, true)}
+
       {:error, reason} ->
         {:reply, {:error, %{reason: error_reason(reason)}}, socket}
     end
   end
 
-  def handle_in("story_dispatch_accept", _payload,
-                %{assigns: %{dispatch_offer: true}} = socket) do
+  def handle_in("story_dispatch_accept", _payload, %{assigns: %{dispatch_offer: true}} = socket) do
     case World.dispatcher_accept(socket.assigns.world_session_id) do
       {:ok, story} ->
         {:reply, {:ok, %{story: story}}, assign(socket, :dispatch_offer, false)}
+
       {:error, reason} ->
         {:reply, {:error, %{reason: error_reason(reason)}}, socket}
     end
@@ -418,9 +442,11 @@ defmodule SunracerWeb.WorldChannel do
   # Channel-owned token binds the local contact to session, voyage and topic.
   def handle_in("story_contact_open", _payload, socket) do
     socket = assign(socket, :local_story_contact, nil)
+
     case World.local_story_contact(socket.assigns.world_session_id) do
       {:ok, contact, token} ->
         {:reply, {:ok, %{contact: contact}}, assign(socket, :local_story_contact, token)}
+
       {:error, reason} ->
         {:reply, {:error, %{reason: error_reason(reason)}}, socket}
     end
@@ -429,6 +455,7 @@ defmodule SunracerWeb.WorldChannel do
   def handle_in("story_contact_talk", %{"topic" => topic}, socket) when is_binary(topic) do
     token = socket.assigns[:local_story_contact]
     socket = assign(socket, :local_story_contact, nil)
+
     if is_nil(token) do
       {:reply, {:error, %{reason: "local_story_contact_required"}}, socket}
     else
@@ -440,7 +467,9 @@ defmodule SunracerWeb.WorldChannel do
   end
 
   def handle_in("story_contact_talk", _payload, socket),
-    do: {:reply, {:error, %{reason: "local_story_contact_required"}}, assign(socket, :local_story_contact, nil)}
+    do:
+      {:reply, {:error, %{reason: "local_story_contact_required"}},
+       assign(socket, :local_story_contact, nil)}
 
   def handle_in("story_contact_close", _payload, socket),
     do: {:reply, {:ok, %{}}, assign(socket, :local_story_contact, nil)}
@@ -468,10 +497,15 @@ defmodule SunracerWeb.WorldChannel do
     # movement_delta event and the next authoritative tick convey its state.
     case World.flight_controls(socket.assigns.world_session_id, input) do
       {:ok, entity} ->
-        payload = if socket.assigns[:world_stream] == :delta_v1,
-          do: %{accepted: true}, else: %{entity: entity}
+        payload =
+          if socket.assigns[:world_stream] == :delta_v1,
+            do: %{accepted: true},
+            else: %{entity: entity}
+
         {:reply, {:ok, payload}, story_flight_controls(socket, entity, input)}
-      {:error, reason} -> {:reply, {:error, %{reason: error_reason(reason)}}, socket}
+
+      {:error, reason} ->
+        {:reply, {:error, %{reason: error_reason(reason)}}, socket}
     end
   end
 
@@ -550,31 +584,44 @@ defmodule SunracerWeb.WorldChannel do
   def handle_in("atlas_pilots", _payload, socket) do
     now = System.monotonic_time(:millisecond)
     last = socket.assigns[:atlas_pilots_at]
+
     if is_integer(last) and now - last < 1_500 do
       {:reply, {:error, %{reason: "rate_limited"}}, socket}
     else
       socket = assign(socket, :atlas_pilots_at, now)
-      case SunracerWeb.AtlasPilots.snapshot(socket.assigns.current_player_id, socket.assigns.world_session_id) do
+
+      case SunracerWeb.AtlasPilots.snapshot(
+             socket.assigns.current_player_id,
+             socket.assigns.world_session_id
+           ) do
         {:ok, pilots} -> {:reply, {:ok, %{pilots: pilots}}, socket}
         {:error, reason} -> {:reply, {:error, %{reason: reason}}, socket}
       end
     end
   end
 
-  def handle_in("world_resync", _payload,
-                %{assigns: %{world_stream: :delta_v1, map_id: map_id}} = socket) do
+  def handle_in(
+        "world_resync",
+        _payload,
+        %{assigns: %{world_stream: :delta_v1, map_id: map_id}} = socket
+      ) do
     case World.snapshot(map_id) do
       {:ok, map} ->
         map = WorldStreamPolicy.strip_private(map, socket.assigns.current_player_id)
+
         {:reply, {:ok, %{map: map}},
          socket |> assign(:world_baseline, map) |> assign(:movement_previews, %{})}
-      {:error, reason} -> {:reply, {:error, %{reason: error_reason(reason)}}, socket}
+
+      {:error, reason} ->
+        {:reply, {:error, %{reason: error_reason(reason)}}, socket}
     end
   end
 
   @impl true
-  def handle_info({:world_state, %{tick: tick} = map},
-                  %{assigns: %{world_stream: :delta_v1, world_baseline: %{tick: base} = old}} = socket) do
+  def handle_info(
+        {:world_state, %{tick: tick} = map},
+        %{assigns: %{world_stream: :delta_v1, world_baseline: %{tick: base} = old}} = socket
+      ) do
     if tick > base do
       # Apply per-pilot spatial relevance ONLY to visual motion. The owned ship,
       # nearby ships, damage and tactical state always replicate immediately.
@@ -597,37 +644,52 @@ defmodule SunracerWeb.WorldChannel do
 
   # The next world_delta is broadcast in the same ordered MapServer tick.
   # Forwarding a complete NPC entity here would duplicate that payload.
-  def handle_info({:npc_movement_started, _entity},
-                  %{assigns: %{world_stream: :delta_v1}} = socket) do
+  def handle_info(
+        {:npc_movement_started, _entity},
+        %{assigns: %{world_stream: :delta_v1}} = socket
+      ) do
     {:noreply, socket}
   end
 
   # Flight-control input is acknowledged immediately. Send only changed
   # presentation fields, suppressing repeated mouse-control heartbeats and
   # distant ship previews; authoritative position remains tick-driven.
-  def handle_info({:movement_started, entity},
-                  %{assigns: %{world_stream: :delta_v1}} = socket) do
-    own = Enum.find(socket.assigns.world_baseline.entities, fn candidate ->
-      Map.get(candidate, :player_id) == socket.assigns.current_player_id
-    end)
+  def handle_info(
+        {:movement_started, entity},
+        %{assigns: %{world_stream: :delta_v1}} = socket
+      ) do
+    own =
+      Enum.find(socket.assigns.world_baseline.entities, fn candidate ->
+        Map.get(candidate, :player_id) == socket.assigns.current_player_id
+      end)
 
     if own && Map.get(entity, :id) != own.id &&
          not WorldStreamPolicy.near?(own, entity) do
       {:noreply, socket}
     else
-      patch = Map.take(entity, [
-        :id, :position_3d, :destination_3d, :route_waypoints_3d,
-        :navigation_mode, :flight_mode, :throttle, :forward_speed,
-        :attitude, :orientation, :angular_velocity, :velocity
-      ])
+      patch =
+        Map.take(entity, [
+          :id,
+          :position_3d,
+          :destination_3d,
+          :route_waypoints_3d,
+          :navigation_mode,
+          :flight_mode,
+          :throttle,
+          :forward_speed,
+          :attitude,
+          :orientation,
+          :angular_velocity,
+          :velocity
+        ])
+
       previews = socket.assigns[:movement_previews] || %{}
 
       if Map.get(previews, entity.id) === patch do
         {:noreply, socket}
       else
         push(socket, "movement_delta", patch)
-        {:noreply, assign(socket, :movement_previews,
-          Map.put(previews, entity.id, patch))}
+        {:noreply, assign(socket, :movement_previews, Map.put(previews, entity.id, patch))}
       end
     end
   end
@@ -641,8 +703,10 @@ defmodule SunracerWeb.WorldChannel do
 
   # Contact lists are computed from each pilot's authenticated SOL position.
   # Do not relay another player's navigation/contact snapshot to this client.
-  def handle_info({:solar_navigation_updated, %{player_id: player_id} = payload},
-                  %{assigns: %{current_player_id: current_player_id}} = socket)
+  def handle_info(
+        {:solar_navigation_updated, %{player_id: player_id} = payload},
+        %{assigns: %{current_player_id: current_player_id}} = socket
+      )
       when player_id == current_player_id do
     :ok = push(socket, "solar_navigation_updated", payload)
     socket = story_navigation(socket, payload.navigation)
@@ -667,8 +731,10 @@ defmodule SunracerWeb.WorldChannel do
 
   # A close pass is private to the pilot whose SOL path intersects a
   # persistent vessel. Never broadcast another pilot's encounter details.
-  def handle_info({:solar_encounter_started, %{player_id: player_id} = payload},
-                  %{assigns: %{current_player_id: current_player_id}} = socket)
+  def handle_info(
+        {:solar_encounter_started, %{player_id: player_id} = payload},
+        %{assigns: %{current_player_id: current_player_id}} = socket
+      )
       when player_id == current_player_id do
     :ok = push(socket, "solar_encounter_started", payload)
     {:noreply, socket}
@@ -683,16 +749,24 @@ defmodule SunracerWeb.WorldChannel do
   # A player destroyed during interception loses that SOL course rather
   # than remaining indefinitely trapped in a tactical hold. This server-only
   # failure path is authorized by the map's real destroyed ship state.
-  def handle_info({:entity_destroyed,
-                   %{entity: %{kind: :player, player_id: player_id}} = payload},
-                  %{assigns: %{current_player_id: current_player_id}} = socket)
+  def handle_info(
+        {:entity_destroyed, %{entity: %{kind: :player, player_id: player_id}} = payload},
+        %{assigns: %{current_player_id: current_player_id}} = socket
+      )
       when player_id == current_player_id do
     case World.solar_snapshot(socket.assigns.world_session_id) do
       {:ok, %{tactical_encounter: %{id: encounter_id}}} ->
-        _ = World.solar_finish_tactical(
-          socket.assigns.world_session_id, encounter_id, :defeat)
-      _ -> :ok
+        _ =
+          World.solar_finish_tactical(
+            socket.assigns.world_session_id,
+            encounter_id,
+            :defeat
+          )
+
+      _ ->
+        :ok
     end
+
     :ok = push(socket, "entity_destroyed", payload)
     {:noreply, socket}
   end
@@ -703,9 +777,15 @@ defmodule SunracerWeb.WorldChannel do
   def handle_info({:entity_destroyed, %{entity: %{kind: :npc}} = payload}, socket) do
     case World.solar_snapshot(socket.assigns.world_session_id) do
       {:ok, %{tactical_encounter: %{id: encounter_id}}} ->
-        _ = World.solar_finish_tactical(
-          socket.assigns.world_session_id, encounter_id, :victory)
-      _ -> :ok
+        _ =
+          World.solar_finish_tactical(
+            socket.assigns.world_session_id,
+            encounter_id,
+            :victory
+          )
+
+      _ ->
+        :ok
     end
 
     :ok = push(socket, "entity_destroyed", payload)
@@ -714,8 +794,10 @@ defmodule SunracerWeb.WorldChannel do
 
   # This is a server-generated MapServer damage event, never a socket command.
   # Only the attacking pilot's own channel can record the faction consequence.
-  def handle_info({:laser_fired, %{attacker_id: attacker_id} = payload},
-                  %{assigns: %{current_player_id: current_player_id}} = socket)
+  def handle_info(
+        {:laser_fired, %{attacker_id: attacker_id} = payload},
+        %{assigns: %{current_player_id: current_player_id}} = socket
+      )
       when attacker_id == current_player_id do
     case World.record_tactical_hit(socket.assigns.world_session_id, payload) do
       {:ok, %{applied?: true} = effect} ->
@@ -742,12 +824,15 @@ defmodule SunracerWeb.WorldChannel do
   # The campaign's docking objectives are Green Starbase objectives, so only
   # a Green Starbase berth advances them. Docking at a forward base is a
   # flight event and nothing more.
-  def handle_info({:station_docked, %{entity_id: player_id} = payload},
-                  %{assigns: %{current_player_id: player_id}} = socket) do
+  def handle_info(
+        {:station_docked, %{entity_id: player_id} = payload},
+        %{assigns: %{current_player_id: player_id}} = socket
+      ) do
     case World.checkpoint_location(socket.assigns.world_session_id) do
       :ok -> :ok
       {:error, reason} -> Logger.warning("Station dock checkpoint: #{inspect(reason)}")
     end
+
     push(socket, "station_docked", payload)
 
     socket =
@@ -804,7 +889,7 @@ defmodule SunracerWeb.WorldChannel do
     # story combat before applying ordinary navigation/docking checks.
     socket =
       if Story.prologue_active?(socket.assigns[:story_progress]) and
-         match?(%{step: 6, skipped: false}, socket.assigns[:story_progress]) do
+           match?(%{step: 6, skipped: false}, socket.assigns[:story_progress]) do
         case World.recover_story_encounter(socket.assigns.world_session_id) do
           {:ok, %{progress: progress}} -> assign(socket, :story_progress, progress)
           _ -> socket
@@ -841,7 +926,8 @@ defmodule SunracerWeb.WorldChannel do
           {:ok, %{docked: true, station_id: ^green}} ->
             story_event(socket, :docked_starbase)
 
-          _ -> socket
+          _ ->
+            socket
         end
       else
         socket
@@ -851,16 +937,22 @@ defmodule SunracerWeb.WorldChannel do
   end
 
   # Story progress is private to its pilot; forward only our own.
-  def handle_info({:story_updated, %{player_id: player_id, story: story, progress: progress}},
-                  %{assigns: %{current_player_id: player_id}} = socket) do
+  def handle_info(
+        {:story_updated, %{player_id: player_id, story: story, progress: progress}},
+        %{assigns: %{current_player_id: player_id}} = socket
+      ) do
     # A legacy completion notification must not replace a newer scripted HUD.
     story =
       if story.chapter == "sol.leaked_routes" and story.complete do
         case Sunracer.Quest.Station.story_snapshot(player_id) do
-          nil -> story
+          nil ->
+            story
+
           scripted ->
             # Preserve the existing one-shot legacy radio scene if present.
-            if scene = Map.get(story, :scene), do: Map.put(scripted, :scene, scene), else: scripted
+            if scene = Map.get(story, :scene),
+              do: Map.put(scripted, :scene, scene),
+              else: scripted
         end
       else
         story
@@ -881,8 +973,10 @@ defmodule SunracerWeb.WorldChannel do
         :ok -> :ok
         {:error, reason} -> Logger.warning("Pilot pose checkpoint: #{inspect(reason)}")
       end
+
       Process.send_after(self(), :pilot_location_checkpoint, 10_000)
     end
+
     {:noreply, socket}
   end
 
@@ -899,48 +993,49 @@ defmodule SunracerWeb.WorldChannel do
   defp finish_join(socket, map_id, session, status, payload) do
     with {:ok, snapshot} <- World.snapshot(map_id),
          {:ok, solar_navigation} <- World.solar_snapshot(session.id) do
-        snapshot = WorldStreamPolicy.strip_private(snapshot, socket.assigns.current_player_id)
-        {story, story_progress} = join_story(socket.assigns.current_player_id)
-        player_ids =
-          snapshot.entities
-          |> Enum.filter(&(&1.kind == :player))
-          |> Enum.map(& &1.player_id)
+      snapshot = WorldStreamPolicy.strip_private(snapshot, socket.assigns.current_player_id)
+      {story, story_progress} = join_story(socket.assigns.current_player_id)
 
-        response = %{
-          map: snapshot,
-          solar_navigation: solar_navigation,
-          galaxy_catalog: Core.Universe.StarSystems.all(),
-          player: status,
-          hotbar: World.action_hotbar(),
-          pilots: World.player_summaries(player_ids),
-          story: story
-        }
+      player_ids =
+        snapshot.entities
+        |> Enum.filter(&(&1.kind == :player))
+        |> Enum.map(& &1.player_id)
 
-        # The parked ship is intentionally absent from the world entity stream.
-        # Send its own condition privately, including when reconnecting while docked.
-        response =
-          case World.ship_condition(session.id) do
-            {:ok, combat} -> Map.put(response, :ship_condition, combat)
-            _ -> response
-          end
+      response = %{
+        map: snapshot,
+        solar_navigation: solar_navigation,
+        galaxy_catalog: Core.Universe.StarSystems.all(),
+        player: status,
+        hotbar: World.action_hotbar(),
+        pilots: World.player_summaries(player_ids),
+        story: story
+      }
 
-        delta? = Map.get(payload, "stream") == "delta_v1"
-        response = if delta?, do: Map.put(response, :stream, "delta_v1"), else: response
+      # The parked ship is intentionally absent from the world entity stream.
+      # Send its own condition privately, including when reconnecting while docked.
+      response =
+        case World.ship_condition(session.id) do
+          {:ok, combat} -> Map.put(response, :ship_condition, combat)
+          _ -> response
+        end
 
-        Process.send_after(self(), :pilot_location_checkpoint, 10_000)
-        # After the join reply: re-offer the current navigation and berth to
-        # the story engine, so an arrival or dock missed while offline counts.
-        send(self(), {:story_join_check, solar_navigation})
+      delta? = Map.get(payload, "stream") == "delta_v1"
+      response = if delta?, do: Map.put(response, :stream, "delta_v1"), else: response
 
-        {:ok, response,
-         socket
-         |> assign(:map_id, map_id)
-         |> assign(:world_session_id, session.id)
-         |> assign(:world_stream, if(delta?, do: :delta_v1, else: :full))
-         |> assign(:world_baseline, snapshot)
-         |> assign(:movement_previews, %{})
-         |> assign(:story_progress, story_progress)
-         |> assign(:story_nav_key, nil)}
+      Process.send_after(self(), :pilot_location_checkpoint, 10_000)
+      # After the join reply: re-offer the current navigation and berth to
+      # the story engine, so an arrival or dock missed while offline counts.
+      send(self(), {:story_join_check, solar_navigation})
+
+      {:ok, response,
+       socket
+       |> assign(:map_id, map_id)
+       |> assign(:world_session_id, session.id)
+       |> assign(:world_stream, if(delta?, do: :delta_v1, else: :full))
+       |> assign(:world_baseline, snapshot)
+       |> assign(:movement_previews, %{})
+       |> assign(:story_progress, story_progress)
+       |> assign(:story_nav_key, nil)}
     else
       {:error, reason} ->
         _result = World.disconnect(session.id)
@@ -986,9 +1081,10 @@ defmodule SunracerWeb.WorldChannel do
 
     cond do
       match?(%{chapter: "sol.leaked_routes", step: 8, skipped: false}, progress) and
-          Core.Universe.StoryTraffic.intercept_route?(navigation) and
+        Core.Universe.StoryTraffic.intercept_route?(navigation) and
           (progress.flags["intercept_voyage"] != navigation.voyage_number or
-            (progress.flags["intercept_staged"] != true and is_nil(progress.flags["intercept_failed"]))) ->
+             (progress.flags["intercept_staged"] != true and
+                is_nil(progress.flags["intercept_failed"]))) ->
         case World.advance_intercept(socket.assigns.world_session_id) do
           {:ok, %{progress: next}} -> assign(socket, :story_progress, next)
           _ -> socket
@@ -998,7 +1094,8 @@ defmodule SunracerWeb.WorldChannel do
           (arrived? or Story.preview(progress, {:navigation, navigation}) != :ignore) ->
         story_event(socket, {:navigation, navigation})
 
-      true -> socket
+      true ->
+        socket
     end
   end
 
@@ -1022,17 +1119,24 @@ defmodule SunracerWeb.WorldChannel do
 
   defp error_reason(reason) when is_atom(reason), do: Atom.to_string(reason)
   defp error_reason(reason), do: inspect(reason)
+
   defp clear_station_offer(socket) do
     socket
     |> assign(:station_story_offer, false)
     |> assign(:scripted_quest_context, nil)
   end
+
   defp scripted_station_talk(id, topic, socket) do
     previous = socket.assigns[:scripted_quest_context]
     socket = clear_station_offer(socket)
 
-    case Sunracer.Quest.Station.talk(socket.assigns.world_session_id,
-           socket.assigns.current_player_id, id, topic, previous) do
+    case Sunracer.Quest.Station.talk(
+           socket.assigns.world_session_id,
+           socket.assigns.current_player_id,
+           id,
+           topic,
+           previous
+         ) do
       {:ok, response, context} ->
         # Publish only after the station adapter's transaction has returned.
         # Legacy story_progress stays separate from the scripted HUD.
@@ -1049,29 +1153,46 @@ defmodule SunracerWeb.WorldChannel do
   defp legacy_station_talk(id, topic, socket) do
     offered = socket.assigns[:station_story_offer]
     socket = clear_station_offer(socket)
+
     result =
       case topic do
         transfer when transfer in ["board_surface", "return_orbit"] ->
           World.surface_transfer(socket.assigns.world_session_id, id, transfer)
+
         "leaked_routes.accept_station_records"
-            when offered == "leaked_routes.offer_station_records" and id == "missions" ->
+        when offered == "leaked_routes.offer_station_records" and id == "missions" ->
           World.accept_station_story(socket.assigns.world_session_id, id)
+
         "leaked_routes.accept_follow_copy"
-            when offered == "leaked_routes.offer_follow_copy" and id == "missions" ->
+        when offered == "leaked_routes.offer_follow_copy" and id == "missions" ->
           World.accept_station_story(socket.assigns.world_session_id, id, :accept_follow_copy)
-        accept when accept in ["leaked_routes.accept_station_records", "leaked_routes.accept_follow_copy"] ->
+
+        accept
+        when accept in [
+               "leaked_routes.accept_station_records",
+               "leaked_routes.accept_follow_copy"
+             ] ->
           {:error, :station_contact_required}
-        _ -> World.station_talk(socket.assigns.world_session_id, id, topic)
+
+        _ ->
+          World.station_talk(socket.assigns.world_session_id, id, topic)
       end
 
     case result do
       {:ok, response} ->
-        offered = if id == "missions" and topic in [
-          "leaked_routes.offer_station_records", "leaked_routes.offer_follow_copy"
-        ], do: topic, else: false
+        offered =
+          if id == "missions" and
+               topic in [
+                 "leaked_routes.offer_station_records",
+                 "leaked_routes.offer_follow_copy"
+               ],
+             do: topic,
+             else: false
+
         {:reply, {:ok, response}, assign(socket, :station_story_offer, offered)}
-      {:error, reason} -> {:reply, {:error, %{reason: error_reason(reason)}}, socket}
+
+      {:error, reason} ->
+        {:reply, {:error, %{reason: error_reason(reason)}}, socket}
     end
   end
-
 end

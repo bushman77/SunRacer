@@ -123,7 +123,13 @@ export class SurfaceNavigationHud {
     this.pose=pose
     const visible=Boolean(pose&&this.compassCtx&&this.mapCtx&&this.reliefCtx)
     if(!visible)this.atlas.close(false)
-    if(visible&&this.atlas.isOpen)this.atlas.update(pose,time)
+    if(visible){
+      if(client.surfaceStructureBoxes!==this.lastFacilityBoxes){
+        this.lastFacilityBoxes=client.surfaceStructureBoxes
+        this.atlas.setFacilities(this.lastFacilityBoxes)
+      }
+      if(this.atlas.isOpen)this.atlas.update(pose,time)
+    }
     this.setVisible(visible)
     if(!visible||time-this.lastDraw<100)return
     this.lastDraw=time

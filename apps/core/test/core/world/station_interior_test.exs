@@ -3,9 +3,18 @@ defmodule Core.World.StationInteriorTest do
   alias Core.World.StationInterior, as: Room
 
   defp walk(pose, axes, ticks) do
-    {:ok, input} = Room.controls(Map.merge(%{
-      "forward" => 0, "strafe" => 0, "turn" => 0
-    }, axes))
+    {:ok, input} =
+      Room.controls(
+        Map.merge(
+          %{
+            "forward" => 0,
+            "strafe" => 0,
+            "turn" => 0
+          },
+          axes
+        )
+      )
+
     Enum.reduce(1..ticks, pose, fn _, current -> Room.step(current, input, 0.1) end)
   end
 
@@ -50,11 +59,11 @@ defmodule Core.World.StationInteriorTest do
     # Construct safe verified positions on the concourse; all movement still
     # passes through the server collision/portal logic.
     for {name, x, z, strafe} <- [
-      {"repair_bay", -31.0, -129.0, -1},
-      {"trade_exchange", 31.0, -129.0, 1},
-      {"outfitting", -31.0, -170.0, -1},
-      {"resupply", 31.0, -170.0, 1}
-    ] do
+          {"repair_bay", -31.0, -129.0, -1},
+          {"trade_exchange", 31.0, -129.0, 1},
+          {"outfitting", -31.0, -170.0, -1},
+          {"resupply", 31.0, -170.0, 1}
+        ] do
       origin = %{room_id: "concourse", x: x, z: z, yaw: 0.0}
       assert Room.valid_pose?(origin)
       reached = walk(origin, %{"strafe" => strafe}, 6)
@@ -69,32 +78,51 @@ defmodule Core.World.StationInteriorTest do
     end
 
     # A concourse wall outside a doorway cannot be crossed.
-    blocked = walk(%{room_id: "concourse", x: -31.0, z: -143.0, yaw: 0.0},
-      %{"strafe" => -1}, 100)
+    blocked = walk(%{room_id: "concourse", x: -31.0, z: -143.0, yaw: 0.0}, %{"strafe" => -1}, 100)
     assert blocked.room_id == "concourse"
     assert_in_delta blocked.x, -33.0, 0.36
   end
 
   test "invalid commands and forged saved locations do not teleport" do
     assert {:error, :invalid_station_controls} =
-      Room.controls(%{"forward" => 50, "strafe" => 0, "turn" => 0})
+             Room.controls(%{"forward" => 50, "strafe" => 0, "turn" => 0})
+
     assert {:error, :invalid_station_look} = Room.look(%{"delta_yaw" => 500})
-    assert :error == Room.from_saved(%{
-      "room_id" => "locked_reactor", "x" => 0, "z" => -180, "yaw" => 0
-    })
-    assert :error == Room.from_saved(%{
-      "room_id" => "trade_exchange", "x" => 0, "z" => -129, "yaw" => 0
-    })
-    assert :error == Room.from_saved(%{
-      "room_id" => "main_hangar", "x" => 1_000, "z" => 0, "yaw" => 0
-    })
-    for pose <- [Room.initial(),
-        %{room_id: "concourse", x: 4.0, z: -140.0, yaw: 0.8},
-        %{room_id: "mission_office", x: -16.0, z: -200.0, yaw: 1.1}] do
+
+    assert :error ==
+             Room.from_saved(%{
+               "room_id" => "locked_reactor",
+               "x" => 0,
+               "z" => -180,
+               "yaw" => 0
+             })
+
+    assert :error ==
+             Room.from_saved(%{
+               "room_id" => "trade_exchange",
+               "x" => 0,
+               "z" => -129,
+               "yaw" => 0
+             })
+
+    assert :error ==
+             Room.from_saved(%{
+               "room_id" => "main_hangar",
+               "x" => 1_000,
+               "z" => 0,
+               "yaw" => 0
+             })
+
+    for pose <- [
+          Room.initial(),
+          %{room_id: "concourse", x: 4.0, z: -140.0, yaw: 0.8},
+          %{room_id: "mission_office", x: -16.0, z: -200.0, yaw: 1.1}
+        ] do
       assert Room.valid_pose?(pose)
       assert {:ok, ^pose} = pose |> Room.dump() |> Room.from_saved()
     end
   end
+
   test "Earth's industrial corridor connects rooms through actual openings" do
     station = "sol:base:earth"
     assert Room.valid_pose?(Room.initial(), station)
@@ -109,26 +137,41 @@ defmodule Core.World.StationInteriorTest do
 
     origin = %{room_id: "industrial_spine", x: 0.0, z: -52.0, yaw: 0.0}
     input = %{forward: 0.0, strafe: -1.0, turn: 0.0}
-    reached = Enum.reduce(1..20, origin, fn _, pose ->
-      Room.step(pose, input, 0.1, station)
-    end)
+
+    reached =
+      Enum.reduce(1..20, origin, fn _, pose ->
+        Room.step(pose, input, 0.1, station)
+      end)
+
     assert reached.room_id == "operations_control"
-    blocked = Enum.reduce(1..20, %{origin | z: -61.0}, fn _, pose ->
-      Room.step(pose, input, 0.1, station)
-    end)
+
+    blocked =
+      Enum.reduce(1..20, %{origin | z: -61.0}, fn _, pose ->
+        Room.step(pose, input, 0.1, station)
+      end)
+
     assert blocked.room_id == "industrial_spine"
     assert_in_delta blocked.x, -8.0, 0.36
     saved = Room.dump(reached, station)
     assert {:ok, ^reached} = Room.from_saved(saved, station)
     assert :error = Room.from_saved(saved)
-    assert :error = Room.from_saved(%{"room_id" => "concourse", "x" => 0,
-      "z" => -145, "yaw" => 0}, station)
+
+    assert :error =
+             Room.from_saved(
+               %{"room_id" => "concourse", "x" => 0, "z" => -145, "yaw" => 0},
+               station
+             )
   end
+
   test "vertical look is bounded, persisted and independent of walking direction" do
     assert {:ok, look} = Room.look(%{"delta_yaw" => 0, "delta_pitch" => 0.3})
+
     for location <- ["sol:starbase:green", "sol:base:earth", "sol:surface:earth:arrival_site"] do
-      origin = if location == "sol:surface:earth:arrival_site",
-        do: Core.World.EarthArrival.arrival(), else: Room.initial()
+      origin =
+        if location == "sol:surface:earth:arrival_site",
+          do: Core.World.EarthArrival.arrival(),
+          else: Room.initial()
+
       up = Enum.reduce(1..10, origin, fn _, pose -> Room.rotate(pose, look) end)
       assert_in_delta up.pitch, 89 * :math.pi() / 180, 0.000001
       assert up.yaw == origin.yaw
@@ -139,12 +182,16 @@ defmodule Core.World.StationInteriorTest do
       level = Room.step(origin, input, 0.1, location)
       assert Map.take(walked, [:x, :z]) == Map.take(level, [:x, :z])
       assert walked.pitch == up.pitch
-      down = Enum.reduce(1..20, up, fn _, pose ->
-        Room.rotate(pose, %{yaw: 0.0, pitch: -0.35})
-      end)
+
+      down =
+        Enum.reduce(1..20, up, fn _, pose ->
+          Room.rotate(pose, %{yaw: 0.0, pitch: -0.35})
+        end)
+
       assert_in_delta down.pitch, -89 * :math.pi() / 180, 0.000001
       refute Room.valid_pose?(Map.put(origin, :pitch, 2.0), location)
     end
+
     assert {:error, :invalid_station_look} = Room.look(%{"delta_yaw" => 0, "delta_pitch" => 1})
     assert {:error, :invalid_station_look} = Room.look(%{"delta_yaw" => 0, "delta_pitch" => "up"})
     assert {:ok, %{yaw: 0.1, pitch: 0.0}} = Room.look(%{"delta_yaw" => 0.1})

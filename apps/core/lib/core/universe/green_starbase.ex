@@ -33,26 +33,36 @@ defmodule Core.Universe.GreenStarbase do
   def position_km do
     {:ok, earth} = Sol.game_position_km("earth")
     {:ok, mars} = Sol.game_position_km("mars")
-    %{x: (earth.x + mars.x) / 2,
-      y: (earth.y + mars.y) / 2,
-      z: 0.0}
+    %{x: (earth.x + mars.x) / 2, y: (earth.y + mars.y) / 2, z: 0.0}
   end
 
   @doc "Public navigation landmark; no shared logistics or cargo inventories."
   def catalog do
-    [%{id: @id, name: @name, kind: :starbase,
-       position_km: position_km(), model: :green_pyramid_starbase_v1,
-       site_3d: @local_site, bay_mouth_3d: @bay_mouth,
-       status: :approach_only}]
+    [
+      %{
+        id: @id,
+        name: @name,
+        kind: :starbase,
+        position_km: position_km(),
+        model: :green_pyramid_starbase_v1,
+        site_3d: @local_site,
+        bay_mouth_3d: @bay_mouth,
+        status: :approach_only
+      }
+    ]
   end
 
   @doc "Visual proximity only. This does not grant docking authorization."
   def nearby?(%{status: :idle, location_id: nil, position_km: position})
       when is_map(position) do
     center = position_km()
-    :math.sqrt(:math.pow(position.x - center.x, 2) +
-      :math.pow(position.y - center.y, 2) +
-      :math.pow(position.z - center.z, 2)) <= @visual_radius_km
+
+    :math.sqrt(
+      :math.pow(position.x - center.x, 2) +
+        :math.pow(position.y - center.y, 2) +
+        :math.pow(position.z - center.z, 2)
+    ) <= @visual_radius_km
   end
+
   def nearby?(_), do: false
 end

@@ -51,7 +51,9 @@ defmodule Sunracer.Accounts.Verification do
     window_start = verification["resend_window_started_at"]
     count = verification["resend_count"]
 
-    cooldown_passed? = not is_integer(last_request) or now - last_request >= @resend_cooldown_seconds
+    cooldown_passed? =
+      not is_integer(last_request) or now - last_request >= @resend_cooldown_seconds
+
     within_window? = is_integer(window_start) and now - window_start < @resend_window_seconds
     within_limit? = not within_window? or not is_integer(count) or count < @max_resends_per_window
 
@@ -66,7 +68,10 @@ defmodule Sunracer.Accounts.Verification do
     verification
     |> Map.put("resend_requested_at", now)
     |> Map.put("resend_window_started_at", if(within_window?, do: window_start, else: now))
-    |> Map.put("resend_count", if(within_window?, do: (verification["resend_count"] || 0) + 1, else: 1))
+    |> Map.put(
+      "resend_count",
+      if(within_window?, do: (verification["resend_count"] || 0) + 1, else: 1)
+    )
   end
 
   defp digest(token), do: :crypto.hash(:sha256, token) |> Base.encode16(case: :lower)

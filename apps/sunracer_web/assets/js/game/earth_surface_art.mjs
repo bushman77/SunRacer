@@ -1,8 +1,14 @@
 // Procedural Earth development terrain. Bounded local tile pool, with
 // vertices and ground sampling matching the authoritative Core height field.
-import {GRID_STEP, terrainVertex, terrainHeight, TERRAIN_COVERAGE_HALF_M} from "./earth_terrain.mjs"
-import {DEM_SHA256} from "./earth_dem_data.mjs"
+import {GRID_STEP, terrainVertex, TERRAIN_COVERAGE_HALF_M} from "./earth_terrain.mjs"
+import {geographicTrees} from "./earth_vegetation.mjs"
+import {createEarthTreeRenderer} from "./earth_tree_renderer.mjs"
 import {surfaceViewSpec} from "./surface_view_distance.mjs"
+import {surfaceStructureBoxes} from "./surface_structure_boxes.mjs"
+import {facadePlan,facadeStyle} from "./surface_facade.mjs"
+import {surfaceSitePlan} from "./surface_site_art.mjs"
+import {surfaceOfficeArt} from "./surface_office_art.mjs"
+import {installEarthMaterials} from "./earth_materials.mjs"
 export const SURFACE_ID = "sol:surface:earth:arrival_site"
 export const SURFACE_HALF_M = TERRAIN_COVERAGE_HALF_M
 export const TILE_M = 500
@@ -59,23 +65,7 @@ export function terrainTileData(tile) {
 
 // Sparse, repeatable vegetation. These are decorative meshes only, not
 // harvestable entities or collision obstacles. Do not plant on the pad.
-export function terrainTrees(tile) {
-  const trees=[]
-  for(let j=0;j<10;j++) for(let i=0;i<10;i++){
-    const a=tile.i*10+i,b=tile.j*10+j
-    const hash=(a*73856093+b*19349663)>>>0
-    const x=tile.x-250+i*50+10+(hash%31)
-    const z=tile.z-250+j*50+10+((hash>>>8)%31)
-    if(Math.max(Math.abs(x),Math.abs(z))<120)continue
-    // Clusters of forest alternate with open grassland.
-    const forest=.5+.5*Math.sin(x/270)*Math.cos(z/330)
-    if((hash%100)/100>forest*.65)continue
-    const h=terrainHeight(x,z)
-    if(h>230 && !DEM_SHA256)continue
-    trees.push({x,z,h,size:11+(hash%13),yaw:(hash%628)/100})
-  }
-  return trees
-}
+export function terrainTrees(tile) { return geographicTrees(tile) }
 
 export function buildEarthSurface(interior) {
   const T = interior.THREE
@@ -92,6 +82,7 @@ export function buildEarthSurface(interior) {
   }
   const terrainMaterial = new T.MeshStandardMaterial({vertexColors:true,roughness:1})
   interior.materials.push(terrainMaterial)
+  const surfaceMaterials=installEarthMaterials(T,terrainMaterial,{lowPower:interior.lowPower})
   const concrete = material(0x707b7d)
   const yellow = material(0xffd45b, true)
   const white = material(0xe8f1f2, true)
@@ -108,24 +99,11 @@ export function buildEarthSurface(interior) {
     pool.push(slot)
     return slot
   }
-  const trunkMaterial = material(0x69533c)
-  const pineMaterial = material(0x315c31)
-  const trunkGeometry = new T.CylinderGeometry(.13,.22,1,5)
-  const pineGeometry = new T.ConeGeometry(1,1,7)
-  interior.geometries.push(trunkGeometry,pineGeometry)
-  const treeCapacity = 49*100
-  const trunks = new T.InstancedMesh(trunkGeometry,trunkMaterial,treeCapacity)
-  const crowns = new T.InstancedMesh(pineGeometry,pineMaterial,treeCapacity)
-  for(const mesh of [trunks,crowns]){
-    mesh.count=0
-    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
-    mesh.frustumCulled=false
-    group.add(mesh)
-  }
-  const transform = new T.Object3D()
+  const vegetation=createEarthTreeRenderer(T,group,{lowPower:interior.lowPower,ground,parseGltf:interior.parseGltf})
   // Instance buffers need explicit disposal in addition to geometry/materials.
   interior.disposeSurface = () => {
-    trunks.dispose();crowns.dispose()
+    surfaceMaterials.dispose()
+    vegetation.dispose()
     for (const slot of pool) slot.mesh.geometry.dispose()
     pool.length = 0
   }
@@ -134,6 +112,95 @@ export function buildEarthSurface(interior) {
     const mesh = new T.Mesh(g,m)
     interior.geometries.push(g); mesh.position.set(x,y,z); group.add(mesh)
     return mesh
+  }
+  // The server sends the exact surveyed collision wall rectangles as boxes.
+  // The ground offset is the same one used by terrain tiles; no local layout
+  // or dimensions are invented. Roofs are overhead, not horizontal colliders.
+  const structureWall = material(0x72848f)
+  const structureRoof = material(0x354a58)
+  const facadeMaterials = new Map()
+  const facadeMaterial = (color,basic=false) => {
+    const key = color+":"+basic
+    if (!facadeMaterials.has(key)) facadeMaterials.set(key,material(color,basic))
+    return facadeMaterials.get(key)
+  }
+  const structureGroup = new T.Group()
+  group.add(structureGroup)
+  let lastStructureInput = null, structureKey = ""
+  const clearStructures = () => {
+    for (const mesh of [...structureGroup.children]) {
+      structureGroup.remove(mesh)
+      mesh.geometry.dispose()
+      if (mesh.userData.facadeSign) {
+        mesh.material.map?.dispose()
+        mesh.material.dispose()
+      }
+    }
+  }
+  const disposeTerrain = interior.disposeSurface
+  interior.disposeSurface = () => { clearStructures(); disposeTerrain() }
+  interior.setSurfaceStructures = input => {
+    if (input === lastStructureInput) return
+    lastStructureInput = input
+    const boxes = surfaceStructureBoxes(input)
+    const key = JSON.stringify(boxes)
+    if (key === structureKey) return
+    structureKey = key
+    clearStructures()
+    for (const b of boxes) {
+      const geometry = new T.BoxGeometry(b.width_m,b.height_m,b.depth_m)
+      const style = facadeStyle(b.facility_id)
+      const surface = b.kind === "roof" ? structureRoof :
+        b.kind === "counter" || b.kind === "workstation" ? facadeMaterial(0x344e54) :
+        style ? facadeMaterial(style.shell) : structureWall
+      const mesh = new T.Mesh(geometry,surface)
+      mesh.position.set(b.x,ground+b.base_m+b.height_m/2,b.z)
+      structureGroup.add(mesh)
+    }
+    for (const p of surfaceSitePlan(boxes)) {
+      const geometry = new T.BoxGeometry(p.width_m,p.height_m,p.depth_m)
+      const mesh = new T.Mesh(geometry,facadeMaterial(p.color,
+        p.role === "edge" || p.role === "guide" || p.role === "hazard"))
+      mesh.position.set(p.x,ground+p.base_m+p.height_m/2,p.z)
+      structureGroup.add(mesh)
+    }
+    for (const p of surfaceOfficeArt(boxes)) {
+      const geometry = new T.BoxGeometry(p.width_m,p.height_m,p.depth_m)
+      const mesh = new T.Mesh(geometry,facadeMaterial(p.color,p.basic))
+      mesh.position.set(p.x,ground+p.base_m+p.height_m/2,p.z)
+      structureGroup.add(mesh)
+    }
+    const {parts,signs} = facadePlan(boxes)
+    for (const p of parts) {
+      const style = facadeStyle(p.facility_id)
+      const color = p.color ?? (p.role === "glazing" ? 0x315968 :
+        p.role === "industrial" ? 0x59615e : style.trim)
+      const geometry = new T.BoxGeometry(p.width_m,p.height_m,p.depth_m)
+      const mesh = new T.Mesh(geometry,facadeMaterial(color,p.basic ?? false))
+      mesh.position.set(p.x,ground+p.base_m+p.height_m/2,p.z)
+      structureGroup.add(mesh)
+    }
+    if (typeof document !== "undefined" && T.CanvasTexture && T.PlaneGeometry) {
+      for (const s of signs) {
+        const canvas = document.createElement("canvas")
+        canvas.width=1024; canvas.height=192
+        const ctx=canvas.getContext("2d")
+        if (!ctx) continue
+        ctx.fillStyle="#15272e";ctx.fillRect(0,0,1024,192)
+        ctx.fillStyle="#"+s.color.toString(16).padStart(6,"0")
+        ctx.fillRect(0,0,1024,10);ctx.fillRect(0,182,1024,10)
+        ctx.font="bold 54px sans-serif";ctx.textAlign="center"
+        ctx.fillText(s.text,512,120,980)
+        const texture=new T.CanvasTexture(canvas)
+        texture.colorSpace=T.SRGBColorSpace
+        const m=new T.MeshBasicMaterial({map:texture,side:T.DoubleSide})
+        const mesh=new T.Mesh(new T.PlaneGeometry(s.width,s.height),m)
+        mesh.userData.facadeSign=true
+        mesh.position.set(s.x,ground+s.y,s.z)
+        mesh.rotation.y=s.yaw
+        structureGroup.add(mesh)
+      }
+    }
   }
   box(84,.12,84,concrete,0,ground+.06,0)
   for (const x of [-38,38]) box(1,.04,76,yellow,x,ground+.14,0)
@@ -178,6 +245,7 @@ export function buildEarthSurface(interior) {
     const x = pose?.x ?? 0, z = pose?.z ?? 0
     const tiles = surfaceTiles(x,z,ring)
     const key = ring+":"+tiles.map(t=>t.i+":"+t.j).join(",")
+    vegetation.update(x,z,tiles,ring*TILE_M)
     if (key === previous) return
     previous = key
     const wanted = new Set(tiles.map(t=>t.i+":"+t.j))
@@ -211,24 +279,6 @@ export function buildEarthSurface(interior) {
       slot.mesh.geometry.dispose()
       pool.splice(i,1)
     }
-    let count=0
-    // Preserve the existing nearby vegetation budget, independent of terrain range.
-    for(const tile of surfaceTiles(x,z))for(const tree of terrainTrees(tile)){
-      if(interior.lowPower && count>=1000)break
-      const {x,z,h,size,yaw}=tree
-      transform.rotation.set(0,yaw,0)
-      transform.position.set(x,ground+h+size*.23,z)
-      transform.scale.set(size*.28,size*.46,size*.28)
-      transform.updateMatrix()
-      trunks.setMatrixAt(count,transform.matrix)
-      transform.position.set(x,ground+h+size*.63,z)
-      transform.scale.set(size*.23,size*.76,size*.23)
-      transform.updateMatrix()
-      crowns.setMatrixAt(count,transform.matrix)
-      count++
-    }
-    trunks.count=count;crowns.count=count
-    trunks.instanceMatrix.needsUpdate=true;crowns.instanceMatrix.needsUpdate=true
   }
   interior.updateSurface({x:0,z:0})
 }

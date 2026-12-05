@@ -12,9 +12,13 @@ defmodule Core.World.Orientation do
 
   @spec from_angles(map()) :: t()
   def from_angles(%{yaw: yaw, pitch: pitch, roll: roll}) do
-    multiply(multiply(axis_angle(0.0, -1.0, 0.0, yaw),
-                      axis_angle(1.0, 0.0, 0.0, pitch)),
-             axis_angle(0.0, 0.0, 1.0, roll))
+    multiply(
+      multiply(
+        axis_angle(0.0, -1.0, 0.0, yaw),
+        axis_angle(1.0, 0.0, 0.0, pitch)
+      ),
+      axis_angle(0.0, 0.0, 1.0, roll)
+    )
     |> normalize()
   end
 
@@ -34,6 +38,7 @@ defmodule Core.World.Orientation do
     tx = 2.0 * (q.y * v.z - q.z * v.y)
     ty = 2.0 * (q.z * v.x - q.x * v.z)
     tz = 2.0 * (q.x * v.y - q.y * v.x)
+
     %{
       x: v.x + q.w * tx + (q.y * tz - q.z * ty),
       y: v.y + q.w * ty + (q.z * tx - q.x * tz),
@@ -58,7 +63,9 @@ defmodule Core.World.Orientation do
 
   defp normalize(q) do
     n = :math.sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w)
-    if n <= 0.0, do: identity(),
+
+    if n <= 0.0,
+      do: identity(),
       else: %{x: q.x / n, y: q.y / n, z: q.z / n, w: q.w / n}
   end
 end

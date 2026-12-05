@@ -85,8 +85,12 @@ defmodule Core.World.MapServer do
   @doc "Authorize and persist a passenger transfer before exposing the new location."
   def surface_transfer(registry, map_id, session_id, entity_id, attendant_id, topic, callback)
       when is_function(callback, 1),
-      do: call_map(registry, map_id,
-        {:surface_transfer, session_id, entity_id, attendant_id, topic, callback})
+      do:
+        call_map(
+          registry,
+          map_id,
+          {:surface_transfer, session_id, entity_id, attendant_id, topic, callback}
+        )
 
   @doc "Serialize a durable pose checkpoint with movement and passenger transfers."
   def checkpoint_pose(registry, map_id, session_id, entity_id, callback)
@@ -100,8 +104,7 @@ defmodule Core.World.MapServer do
     do: call_map(registry, map_id, {:station_look, session_id, entity_id, input})
 
   def station_talk(registry, map_id, session_id, entity_id, attendant_id, topic),
-    do: call_map(registry, map_id,
-      {:station_talk, session_id, entity_id, attendant_id, topic})
+    do: call_map(registry, map_id, {:station_talk, session_id, entity_id, attendant_id, topic})
 
   @doc """
   Serialize a trusted station equipment transaction with docking and launch.
@@ -119,11 +122,21 @@ defmodule Core.World.MapServer do
   valid. `attendant_id` names the kiosk the pilot must be standing at:
   "outfitting" (Ilya Quill, default) or "trade" (Tarek Sol).
   """
-  def station_purchase(registry, map_id, session_id, entity_id, callback,
-                       attendant_id \\ "outfitting")
+  def station_purchase(
+        registry,
+        map_id,
+        session_id,
+        entity_id,
+        callback,
+        attendant_id \\ "outfitting"
+      )
       when is_function(callback, 1) and is_binary(attendant_id),
-      do: call_map(registry, map_id,
-        {:station_purchase, session_id, entity_id, attendant_id, callback})
+      do:
+        call_map(
+          registry,
+          map_id,
+          {:station_purchase, session_id, entity_id, attendant_id, callback}
+        )
 
   @doc """
   Restore a parked ship's hull and shields (the prologue's scripted patch at
@@ -138,8 +151,7 @@ defmodule Core.World.MapServer do
 
   @doc "Server-only restore from the previously validated durable dock record."
   def restore_station_position(registry, map_id, session_id, entity_id, pose),
-    do: call_map(registry, map_id,
-      {:restore_station_position, session_id, entity_id, pose})
+    do: call_map(registry, map_id, {:restore_station_position, session_id, entity_id, pose})
 
   @doc "Read the server-owned condition of an authenticated player ship."
   def ship_condition(registry, map_id, session_id, entity_id) do
@@ -256,28 +268,52 @@ defmodule Core.World.MapServer do
     do: call_map(registry, map_id, {:start_encounter, npc_type_id})
 
   @doc "Spawn an encounter NPC for the authenticated pilot in their current map."
-  @spec start_solar_tactical(atom(), String.t(), pos_integer(), term(), String.t(), String.t(), String.t(), boolean(), map()) ::
+  @spec start_solar_tactical(
+          atom(),
+          String.t(),
+          pos_integer(),
+          term(),
+          String.t(),
+          String.t(),
+          String.t(),
+          boolean(),
+          map()
+        ) ::
           {:ok, map()} | {:error, term()}
-  def start_solar_tactical(registry, map_id, session_id, player_id, encounter_id,
-          call_sign, ship_class, aggressive?, course)
+  def start_solar_tactical(
+        registry,
+        map_id,
+        session_id,
+        player_id,
+        encounter_id,
+        call_sign,
+        ship_class,
+        aggressive?,
+        course
+      )
       when is_integer(player_id) and is_binary(encounter_id) and is_binary(call_sign) and
-           is_binary(ship_class) and is_boolean(aggressive?) and is_map(course) do
-    call_map(registry, map_id,
-      {:start_solar_tactical, session_id, player_id, encounter_id,
-       call_sign, ship_class, aggressive?, course})
+             is_binary(ship_class) and is_boolean(aggressive?) and is_map(course) do
+    call_map(
+      registry,
+      map_id,
+      {:start_solar_tactical, session_id, player_id, encounter_id, call_sign, ship_class,
+       aggressive?, course}
+    )
   end
 
   @doc "Freeze a verified tactical outcome before any cross-process settlement."
   def prepare_solar_tactical(registry, map_id, session_id, player_id, encounter_id, outcome)
       when outcome in [:victory, :retreat, :defeat, :surrender, :escaped] do
-    call_map(registry, map_id,
-      {:prepare_solar_tactical, session_id, player_id, encounter_id, outcome})
+    call_map(
+      registry,
+      map_id,
+      {:prepare_solar_tactical, session_id, player_id, encounter_id, outcome}
+    )
   end
 
   @doc "Retire a prepared tactical actor only after strategic settlement succeeds."
   def complete_solar_tactical(registry, map_id, session_id, player_id, encounter_id) do
-    call_map(registry, map_id,
-      {:complete_solar_tactical, session_id, player_id, encounter_id})
+    call_map(registry, map_id, {:complete_solar_tactical, session_id, player_id, encounter_id})
   end
 
   @doc """
@@ -286,14 +322,12 @@ defmodule Core.World.MapServer do
   map retains the strategic lease until settlement.
   """
   def tactical_target_identity(registry, map_id, session_id, player_id, target_id) do
-    call_map(registry, map_id,
-      {:tactical_target_identity, session_id, player_id, target_id})
+    call_map(registry, map_id, {:tactical_target_identity, session_id, player_id, target_id})
   end
 
   @doc "Determine a disconnect outcome from map-owned combat state only."
   def tactical_outcome(registry, map_id, session_id, player_id, encounter_id) do
-    call_map(registry, map_id,
-      {:tactical_outcome, session_id, player_id, encounter_id})
+    call_map(registry, map_id, {:tactical_outcome, session_id, player_id, encounter_id})
   end
 
   @spec available?(atom(), String.t()) :: boolean()
@@ -334,8 +368,11 @@ defmodule Core.World.MapServer do
       station_avatars: %{},
       station_inputs: %{},
       # An Atlas session begins peacefully. Definitions remain dormant.
-      npcs: if(Keyword.get(opts, :initial_npcs?, false),
-        do: spawn_npcs(npc_definitions, tick_ms), else: %{}),
+      npcs:
+        if(Keyword.get(opts, :initial_npcs?, false),
+          do: spawn_npcs(npc_definitions, tick_ms),
+          else: %{}
+        ),
       npc_definitions: npc_definitions,
       respawns: %{},
       solar_tactical: %{},
@@ -378,12 +415,18 @@ defmodule Core.World.MapServer do
         {:reply, {:error, :invalid_ship_condition}, state}
 
       true ->
-        {:ok, condition} = if is_nil(condition), do: Condition.initial(stats),
-          else: {:ok, condition}
+        {:ok, condition} =
+          if is_nil(condition),
+            do: Condition.initial(stats),
+            else: {:ok, condition}
+
         weapon = Combat.player_weapon(stats, state.tick_ms)
         position = if entry, do: entry.position, else: state.definition.spawn
-        attitude = if entry, do: entry.attitude,
-          else: %{yaw: 0.0, pitch: 0.0, roll: 0.0}
+
+        attitude =
+          if entry,
+            do: entry.attitude,
+            else: %{yaw: 0.0, pitch: 0.0, roll: 0.0}
 
         entity = %Entity{
           id: session.entity_id,
@@ -437,11 +480,15 @@ defmodule Core.World.MapServer do
         false -> {:error, :session_mismatch}
         error -> error
       end
+
     {:reply, result, state}
   end
 
-  def handle_call({:surface_transfer, session_id, entity_id, attendant_id, topic, callback},
-                  _from, state) do
+  def handle_call(
+        {:surface_transfer, session_id, entity_id, attendant_id, topic, callback},
+        _from,
+        state
+      ) do
     with {:ok, %{status: :alive} = ship} <- parked_station_ship(state, session_id, entity_id),
          %{room_id: _} = pose <- Map.get(state.station_avatars, entity_id),
          {:ok, _route} <- Core.Universe.SurfaceTransit.boarding_route(ship.docked_station_id),
@@ -449,13 +496,21 @@ defmodule Core.World.MapServer do
          true <- StationInterior.valid_pose?(pose, location),
          {:ok, _} <- StationAttendants.talk(location, pose, ship, attendant_id, "greeting"),
          {:ok, destination} <- Core.World.EarthArrival.destination(location, attendant_id, topic) do
-      updated = %{state |
-        station_avatars: Map.put(state.station_avatars, entity_id, destination),
-        station_inputs: Map.delete(state.station_inputs, entity_id)}
+      updated = %{
+        state
+        | station_avatars: Map.put(state.station_avatars, entity_id, destination),
+          station_inputs: Map.delete(state.station_inputs, entity_id)
+      }
+
       case persist_passenger_report(callback, player_ship_report(ship, updated)) do
         :ok ->
-          {:reply, {:ok, %{station_id: Core.World.EarthArrival.location(ship.docked_station_id, destination),
-            passenger_transferred: true}}, updated}
+          {:reply,
+           {:ok,
+            %{
+              station_id: Core.World.EarthArrival.location(ship.docked_station_id, destination),
+              passenger_transferred: true
+            }}, updated}
+
         {:error, _} = error ->
           {:reply, error, state}
       end
@@ -469,19 +524,24 @@ defmodule Core.World.MapServer do
   def handle_call({:docking_status, session_id, entity_id}, _from, state) do
     result =
       with {:ok, ship} <- find_session_entity(state, session_id, entity_id) do
-        {:ok, %{docked: ship.docked == true,
-          station_id: if(ship.docked, do: ship.docked_station_id, else: nil)}}
+        {:ok,
+         %{
+           docked: ship.docked == true,
+           station_id: if(ship.docked, do: ship.docked_station_id, else: nil)
+         }}
       end
+
     {:reply, result, state}
   end
 
-  def handle_call({:dock, session_id, entity_id}, _from,
-                  %{docked_ships: docked_ships} = state)
+  def handle_call({:dock, session_id, entity_id}, _from, %{docked_ships: docked_ships} = state)
       when is_map_key(docked_ships, entity_id) do
     case Map.fetch!(docked_ships, entity_id) do
       %Entity{session_id: ^session_id} ->
         {:reply, {:error, :already_docked}, state}
-      _ -> {:reply, {:error, :session_mismatch}, state}
+
+      _ ->
+        {:reply, {:error, :session_mismatch}, state}
     end
   end
 
@@ -505,13 +565,15 @@ defmodule Core.World.MapServer do
            %{room_id: _, x: _, z: _, yaw: _} = pose <- Map.get(state.station_avatars, entity_id),
            location <- Core.World.EarthArrival.location(ship.docked_station_id, pose),
            true <- StationInterior.valid_pose?(pose, location) do
-        {:ok, pose
-              |> Map.take([:room_id, :x, :z, :yaw, :pitch])
-              |> with_ground_elevation()
-              |> Map.put(:station_id, location)}
+        {:ok,
+         pose
+         |> Map.take([:room_id, :x, :z, :yaw, :pitch])
+         |> with_ground_elevation()
+         |> Map.put(:station_id, location)}
       else
         _ -> {:error, :not_docked}
       end
+
     {:reply, result, state}
   end
 
@@ -529,8 +591,13 @@ defmodule Core.World.MapServer do
     with {:ok, _ship} <- parked_station_ship(state, session_id, entity_id),
          {:ok, delta} <- StationInterior.look(input) do
       pose = Map.get(state.station_avatars, entity_id, StationInterior.initial())
-      updated = %{state | station_avatars: Map.put(state.station_avatars,
-        entity_id, StationInterior.rotate(pose, delta))}
+
+      updated = %{
+        state
+        | station_avatars:
+            Map.put(state.station_avatars, entity_id, StationInterior.rotate(pose, delta))
+      }
+
       {:reply, {:ok, %{accepted: true}}, updated}
     else
       error -> {:reply, error, state}
@@ -539,34 +606,44 @@ defmodule Core.World.MapServer do
 
   # Never trust client room/coordinates for an NPC conversation. MapServer
   # reads the current position of the authenticated docked pilot instead.
-  def handle_call({:station_talk, session_id, entity_id, attendant_id, topic},
-                  _from, state) do
+  def handle_call({:station_talk, session_id, entity_id, attendant_id, topic}, _from, state) do
     result =
       with {:ok, ship} <- parked_station_ship(state, session_id, entity_id) do
         pose = Map.get(state.station_avatars, entity_id, StationInterior.initial())
-        StationAttendants.talk(Core.World.EarthArrival.location(ship.docked_station_id, pose), pose, ship, attendant_id, topic)
+
+        StationAttendants.talk(
+          Core.World.EarthArrival.location(ship.docked_station_id, pose),
+          pose,
+          ship,
+          attendant_id,
+          topic
+        )
       end
+
     {:reply, result, state}
   end
 
   def handle_call({:station_purchase, session_id, entity_id, callback}, from, state),
-    do: handle_call({:station_purchase, session_id, entity_id, "outfitting", callback},
-      from, state)
+    do:
+      handle_call({:station_purchase, session_id, entity_id, "outfitting", callback}, from, state)
 
-  def handle_call({:station_purchase, session_id, entity_id, attendant_id, callback},
-                  _from, state) do
+  def handle_call(
+        {:station_purchase, session_id, entity_id, attendant_id, callback},
+        _from,
+        state
+      ) do
     result =
       with {:ok, ship} <- parked_service_ship(state, session_id, entity_id),
            pose <- Map.get(state.station_avatars, entity_id, StationInterior.initial()),
            {:ok, _} <-
-             StationAttendants.talk(ship.docked_station_id, pose, ship, attendant_id,
-               "greeting"),
+             StationAttendants.talk(ship.docked_station_id, pose, ship, attendant_id, "greeting"),
            %{status: :alive} <- ship do
         callback.(player_ship_report(ship, state))
       else
         %{status: :destroyed} -> {:error, :ship_not_alive}
         error -> error
       end
+
     {:reply, result, state}
   end
 
@@ -575,8 +652,7 @@ defmodule Core.World.MapServer do
       with {:ok, ship} <- parked_service_ship(state, session_id, entity_id),
            pose <- Map.get(state.station_avatars, entity_id, StationInterior.initial()),
            {:ok, _} <-
-             StationAttendants.talk(ship.docked_station_id, pose, ship, "outfitting",
-               "greeting"),
+             StationAttendants.talk(ship.docked_station_id, pose, ship, "outfitting", "greeting"),
            %{status: :alive} <- ship,
            {:ok, %{stats: stats, condition: condition, outfitting: view}} <-
              callback.(player_ship_report(ship, state)),
@@ -584,14 +660,22 @@ defmodule Core.World.MapServer do
            {:ok, expected} <- Condition.rebase(player_combat_condition(ship), stats),
            true <- condition == expected do
         weapon = Combat.player_weapon(stats, state.tick_ms)
-        refitted = %{ship |
-          hull: condition.hull, max_hull: condition.max_hull,
-          shields: condition.shields, max_shields: condition.max_shields,
-          speed: stats.speed, acceleration_g: stats.acceleration_g,
-          reverse_factor: stats.reverse_factor,
-          shield_absorption: stats.shield_absorption,
-          damage: weapon.damage, attack_range: weapon.attack_range,
-          attack_cooldown_ticks: weapon.attack_cooldown_ticks}
+
+        refitted = %{
+          ship
+          | hull: condition.hull,
+            max_hull: condition.max_hull,
+            shields: condition.shields,
+            max_shields: condition.max_shields,
+            speed: stats.speed,
+            acceleration_g: stats.acceleration_g,
+            reverse_factor: stats.reverse_factor,
+            shield_absorption: stats.shield_absorption,
+            damage: weapon.damage,
+            attack_range: weapon.attack_range,
+            attack_cooldown_ticks: weapon.attack_cooldown_ticks
+        }
+
         {:ok, refitted, view}
       else
         %{status: :destroyed} -> {:error, :ship_not_alive}
@@ -604,6 +688,7 @@ defmodule Core.World.MapServer do
       {:ok, refitted, view} ->
         updated = %{state | docked_ships: Map.put(state.docked_ships, entity_id, refitted)}
         {:reply, {:ok, %{outfitting: view, combat: player_combat_condition(refitted)}}, updated}
+
       error ->
         {:reply, error, state}
     end
@@ -621,10 +706,14 @@ defmodule Core.World.MapServer do
     end
   end
 
-  def handle_call({:restore_station_position, session_id, entity_id, pose},
-                  _from, state) do
+  def handle_call({:restore_station_position, session_id, entity_id, pose}, _from, state) do
     with {:ok, ship} <- parked_station_ship(state, session_id, entity_id),
-         true <- StationInterior.valid_pose?(pose, Core.World.EarthArrival.location(ship.docked_station_id, pose)) do
+         true <-
+           StationInterior.valid_pose?(
+             pose,
+             Core.World.EarthArrival.location(ship.docked_station_id, pose)
+           ) do
+      pose = Core.World.SurfaceStructureLayout.recover(pose)
       updated = %{state | station_avatars: Map.put(state.station_avatars, entity_id, pose)}
       {:reply, :ok, updated}
     else
@@ -643,12 +732,15 @@ defmodule Core.World.MapServer do
          :ok <- authorize_station(state, station_id, ship.player_id),
          true <- berth_restorable?(station_id, ship) do
       parked = parked_ship(station_id, ship)
-      updated = %{state |
-        entities: Map.delete(state.entities, ship.id),
-        docked_ships: Map.put(state.docked_ships, ship.id, parked),
-        docking_holds: Map.delete(state.docking_holds, ship.id),
-        station_avatars: Map.put(state.station_avatars, ship.id,
-          StationInterior.initial())}
+
+      updated = %{
+        state
+        | entities: Map.delete(state.entities, ship.id),
+          docked_ships: Map.put(state.docked_ships, ship.id, parked),
+          docking_holds: Map.delete(state.docking_holds, ship.id),
+          station_avatars: Map.put(state.station_avatars, ship.id, StationInterior.initial())
+      }
+
       broadcast(updated, :entity_left, public_entity(ship))
       {:reply, :ok, updated}
     else
@@ -660,28 +752,50 @@ defmodule Core.World.MapServer do
   def handle_call({:launch, session_id, entity_id}, _from, state) do
     case Map.get(state.docked_ships, entity_id) do
       %Entity{session_id: ^session_id, docked: true} = parked ->
-        if Core.World.EarthArrival.surface?(parked.docked_station_id, Map.get(state.station_avatars, entity_id)) do
+        if Core.World.EarthArrival.surface?(
+             parked.docked_station_id,
+             Map.get(state.station_avatars, entity_id)
+           ) do
           {:reply, {:error, :passenger_on_surface}, state}
         else
           station_id = parked.docked_station_id || GreenStarbase.id()
           %{position: position, attitude: attitude} = station_launch_pose(station_id)
-          ship = %{parked |
-            docked: false, docked_station_id: nil, position: position,
-            attitude: attitude, orientation: Orientation.from_angles(attitude)}
-          updated = %{state |
-            docked_ships: Map.delete(state.docked_ships, entity_id),
-            docking_holds: Map.delete(state.docking_holds, entity_id),
-            station_avatars: Map.delete(state.station_avatars, entity_id),
-            station_inputs: Map.delete(state.station_inputs, entity_id),
-            entities: Map.put(state.entities, entity_id, ship)}
+
+          ship = %{
+            parked
+            | docked: false,
+              docked_station_id: nil,
+              position: position,
+              attitude: attitude,
+              orientation: Orientation.from_angles(attitude)
+          }
+
+          updated = %{
+            state
+            | docked_ships: Map.delete(state.docked_ships, entity_id),
+              docking_holds: Map.delete(state.docking_holds, entity_id),
+              station_avatars: Map.delete(state.station_avatars, entity_id),
+              station_inputs: Map.delete(state.station_inputs, entity_id),
+              entities: Map.put(state.entities, entity_id, ship)
+          }
+
           broadcast(updated, :entity_joined, public_entity(ship))
-          broadcast(updated, :station_launched, %{entity_id: ship.id,
-            station_id: station_id, docked: false})
-          {:reply, {:ok, %{station_id: station_id,
-            docked: false, entity: public_entity(ship)}}, updated}
+
+          broadcast(updated, :station_launched, %{
+            entity_id: ship.id,
+            station_id: station_id,
+            docked: false
+          })
+
+          {:reply, {:ok, %{station_id: station_id, docked: false, entity: public_entity(ship)}},
+           updated}
         end
-      %Entity{} -> {:reply, {:error, :session_mismatch}, state}
-      nil -> {:reply, {:error, :not_docked}, state}
+
+      %Entity{} ->
+        {:reply, {:error, :session_mismatch}, state}
+
+      nil ->
+        {:reply, {:error, :not_docked}, state}
     end
   end
 
@@ -722,12 +836,14 @@ defmodule Core.World.MapServer do
       :error ->
         case find_session_entity(state, session_id, entity_id) do
           {:ok, ship} ->
-            updated = %{state |
-              entities: Map.delete(state.entities, ship.id),
-              docked_ships: Map.delete(state.docked_ships, ship.id),
-              departures: Map.put(state.departures, session_id, ship),
-              station_inputs: Map.delete(state.station_inputs, ship.id)
+            updated = %{
+              state
+              | entities: Map.delete(state.entities, ship.id),
+                docked_ships: Map.delete(state.docked_ships, ship.id),
+                departures: Map.put(state.departures, session_id, ship),
+                station_inputs: Map.delete(state.station_inputs, ship.id)
             }
+
             {:reply, {:ok, player_ship_report(ship, state)}, updated}
 
           error ->
@@ -740,16 +856,19 @@ defmodule Core.World.MapServer do
     entities =
       Map.new(state.entities, fn {id, entity} ->
         if Map.has_key?(state.npcs, entity.target_id) or
-           Map.has_key?(state.npcs, entity.engaged_target_id) do
+             Map.has_key?(state.npcs, entity.engaged_target_id) do
           {id, %{entity | target_id: nil, engaged_target_id: nil}}
         else
           {id, entity}
         end
       end)
+
     cleared = %{state | npcs: %{}, respawns: %{}, solar_tactical: %{}, entities: entities}
+
     Enum.each(state.npcs, fn {_id, npc} ->
       broadcast(cleared, :entity_left, public_entity(npc))
     end)
+
     {:reply, :ok, cleared}
   end
 
@@ -757,6 +876,7 @@ defmodule Core.World.MapServer do
     with {:ok, definition} <- NPCCatalog.fetch(npc_type_id, state.npc_definitions),
          [_position | _] <- definition.spawn.positions do
       npc = NPCEntity.spawn(definition, 0, state.tick_ms)
+
       if Map.has_key?(state.npcs, npc.id) or Map.has_key?(state.respawns, npc.id) do
         {:reply, {:error, :encounter_active}, state}
       else
@@ -771,9 +891,10 @@ defmodule Core.World.MapServer do
   end
 
   def handle_call(
-        {:start_solar_tactical, session_id, player_id, encounter_id,
-         call_sign, ship_class, aggressive?, route},
-        _from, state
+        {:start_solar_tactical, session_id, player_id, encounter_id, call_sign, ship_class,
+         aggressive?, route},
+        _from,
+        state
       ) do
     with :ok <- validate_tactical_ship_class(ship_class),
          {:ok, ship} <- authorized_entity(state, session_id, player_id),
@@ -784,23 +905,43 @@ defmodule Core.World.MapServer do
          {:ok, spawn} <- solar_tactical_position(state.definition, ship, base),
          {:ok, cruise_course} <- tactical_course(ship_class, route, spawn, state.definition) do
       type_id = "solar-" <> ship_class <> "-" <> Integer.to_string(player_id)
-      definition = %{base |
-        id: type_id,
-        display_name: call_sign,
-        spawn: %{base.spawn | map_id: state.definition.id, positions: [spawn],
-          patrol_radius: 180.0}}
+
+      definition = %{
+        base
+        | id: type_id,
+          display_name: call_sign,
+          spawn: %{
+            base.spawn
+            | map_id: state.definition.id,
+              positions: [spawn],
+              patrol_radius: 180.0
+          }
+      }
+
       npc = NPCEntity.spawn(definition, 0, state.tick_ms)
       # Use the physical vessel's carried-forward damage; do not mint a
       # fresh 210-hull Scow on every interception of the same traffic ID.
-      npc = %{npc | hull: route.combat.hull, shields: route.combat.shields,
-        strategic_vessel_id: route.contact_id,
-        surrender_at: story_surrender_at(route),
-        private_to: Map.get(route, :private_to)}
+      npc = %{
+        npc
+        | hull: route.combat.hull,
+          shields: route.combat.shields,
+          strategic_vessel_id: route.contact_id,
+          surrender_at: story_surrender_at(route),
+          private_to: Map.get(route, :private_to)
+      }
+
       npc =
         if cruise_course do
-          %{npc | state: :cruise, destination: cruise_course.destination,
-            course: Map.take(cruise_course,
-              [:origin_id, :destination_id, :heading, :deflected?])}
+          %{
+            npc
+            | state: :cruise,
+              destination: cruise_course.destination,
+              course:
+                Map.take(
+                  cruise_course,
+                  [:origin_id, :destination_id, :heading, :deflected?]
+                )
+          }
         else
           npc
         end
@@ -810,16 +951,27 @@ defmodule Core.World.MapServer do
       else
         # No stale target/automatic fire crosses into a different encounter.
         ship = %{ship | target_id: nil, engaged_target_id: nil}
-        updated = %{state |
-          entities: Map.put(state.entities, ship.id, ship),
-          npcs: Map.put(state.npcs, npc.id, npc),
-          npc_definitions: Map.put(state.npc_definitions, type_id, definition),
-          solar_tactical: Map.put(state.solar_tactical, player_id,
-            %{encounter_id: encounter_id, npc_id: npc.id, type_id: type_id,
-              contact_id: route.contact_id, voyage_number: route.voyage_number,
-              last_combat: nil, prepared: nil, escape_pending: nil,
-              navigation_player_id: ship.player_id, provoked?: aggressive?})
+
+        updated = %{
+          state
+          | entities: Map.put(state.entities, ship.id, ship),
+            npcs: Map.put(state.npcs, npc.id, npc),
+            npc_definitions: Map.put(state.npc_definitions, type_id, definition),
+            solar_tactical:
+              Map.put(state.solar_tactical, player_id, %{
+                encounter_id: encounter_id,
+                npc_id: npc.id,
+                type_id: type_id,
+                contact_id: route.contact_id,
+                voyage_number: route.voyage_number,
+                last_combat: nil,
+                prepared: nil,
+                escape_pending: nil,
+                navigation_player_id: ship.player_id,
+                provoked?: aggressive?
+              })
         }
+
         broadcast(updated, :npc_spawned, public_entity(npc))
         {:reply, {:ok, public_entity(npc)}, updated}
       end
@@ -831,15 +983,20 @@ defmodule Core.World.MapServer do
 
   def handle_call(
         {:tactical_target_identity, session_id, player_id, target_id},
-        _from, state
+        _from,
+        state
       ) do
     result =
       with {:ok, _ship} <- find_session_entity(state, session_id, player_id),
            {:ok, held} <- Map.fetch(state.solar_tactical, player_id),
            true <- held.npc_id == target_id,
            true <- is_nil(held.prepared) do
-        {:ok, %{contact_id: held.contact_id,
-          voyage_number: held.voyage_number, encounter_id: held.encounter_id}}
+        {:ok,
+         %{
+           contact_id: held.contact_id,
+           voyage_number: held.voyage_number,
+           encounter_id: held.encounter_id
+         }}
       else
         :error -> {:error, :no_tactical_encounter}
         false -> {:error, :target_outside_encounter}
@@ -850,7 +1007,9 @@ defmodule Core.World.MapServer do
   end
 
   def handle_call(
-        {:tactical_outcome, session_id, player_id, encounter_id}, _from, state
+        {:tactical_outcome, session_id, player_id, encounter_id},
+        _from,
+        state
       ) do
     result =
       with {:ok, player} <- find_session_entity(state, session_id, player_id),
@@ -860,13 +1019,24 @@ defmodule Core.World.MapServer do
 
         outcome =
           cond do
-            held.prepared != nil -> held.prepared.outcome
-            player.status == :destroyed -> :defeat
-            held.escape_pending != nil -> :escaped
+            held.prepared != nil ->
+              held.prepared.outcome
+
+            player.status == :destroyed ->
+              :defeat
+
+            held.escape_pending != nil ->
+              :escaped
+
             npc == nil and is_map(held.last_combat) and
-                held.last_combat.status == :destroyed -> :victory
-            npc != nil and npc.state == :surrendered -> :surrender
-            true -> :retreat
+                held.last_combat.status == :destroyed ->
+              :victory
+
+            npc != nil and npc.state == :surrendered ->
+              :surrender
+
+            true ->
+              :retreat
           end
 
         {:ok, outcome}
@@ -881,7 +1051,8 @@ defmodule Core.World.MapServer do
 
   def handle_call(
         {:prepare_solar_tactical, session_id, player_id, encounter_id, outcome},
-        _from, state
+        _from,
+        state
       ) do
     with {:ok, ship} <- find_session_entity(state, session_id, player_id),
          {:ok, ongoing} <- Map.fetch(state.solar_tactical, player_id),
@@ -920,8 +1091,12 @@ defmodule Core.World.MapServer do
 
         true ->
           retiring_npc = present || ongoing.escape_pending
-          final_condition = if retiring_npc, do: tactical_combat_report(retiring_npc),
-            else: ongoing.last_combat
+
+          final_condition =
+            if retiring_npc,
+              do: tactical_combat_report(retiring_npc),
+              else: ongoing.last_combat
+
           report = %{
             npc: tactical_report(ongoing, final_condition),
             player: %{
@@ -930,17 +1105,21 @@ defmodule Core.World.MapServer do
               combat: player_combat_condition(ship)
             }
           }
+
           # This removes the transient actor from the simulation (no attacks
           # can change its damage), but retains both the evidence and its
           # exclusive strategic claim until the owner commits settlement.
           prepared = %{outcome: outcome, report: report, retiring_npc: retiring_npc}
-          updated = %{state |
-            entities: Map.delete(state.entities, ship.id),
-            tactical_frozen: Map.put(state.tactical_frozen, session_id, ship),
-            npcs: Map.delete(state.npcs, ongoing.npc_id),
-            solar_tactical: Map.put(state.solar_tactical, player_id,
-              %{ongoing | prepared: prepared})
+
+          updated = %{
+            state
+            | entities: Map.delete(state.entities, ship.id),
+              tactical_frozen: Map.put(state.tactical_frozen, session_id, ship),
+              npcs: Map.delete(state.npcs, ongoing.npc_id),
+              solar_tactical:
+                Map.put(state.solar_tactical, player_id, %{ongoing | prepared: prepared})
           }
+
           {:reply, {:ok, report}, updated}
       end
     else
@@ -952,18 +1131,20 @@ defmodule Core.World.MapServer do
 
   def handle_call(
         {:complete_solar_tactical, session_id, player_id, encounter_id},
-        _from, state
+        _from,
+        state
       ) do
     with {:ok, ship} <- find_session_entity(state, session_id, player_id),
          {:ok, held} <- Map.fetch(state.solar_tactical, player_id),
          true <- held.encounter_id == encounter_id,
          true <- is_map(held.prepared) do
-      restored = %{state |
-        entities: Map.put(state.entities, ship.id, ship),
-        tactical_frozen: Map.delete(state.tactical_frozen, session_id)
+      restored = %{
+        state
+        | entities: Map.put(state.entities, ship.id, ship),
+          tactical_frozen: Map.delete(state.tactical_frozen, session_id)
       }
-      updated = retire_tactical_actor(restored, player_id, held,
-        held.prepared.retiring_npc)
+
+      updated = retire_tactical_actor(restored, player_id, held, held.prepared.retiring_npc)
       {:reply, :ok, updated}
     else
       :error -> {:reply, {:error, :no_tactical_encounter}, state}
@@ -980,15 +1161,18 @@ defmodule Core.World.MapServer do
 
       {{:ok, entity}, false} ->
         {npcs, cleared_npc_ids} = clear_npc_targets(state.npcs, entity.id)
-        new_state = %{state |
-          entities: Map.delete(state.entities, entity.id),
-          docked_ships: Map.delete(state.docked_ships, entity.id),
-          docking_holds: Map.delete(state.docking_holds, entity.id),
-          station_avatars: Map.delete(state.station_avatars, entity.id),
-          station_inputs: Map.delete(state.station_inputs, entity.id),
-          departures: Map.delete(state.departures, session_id),
-          npcs: npcs
+
+        new_state = %{
+          state
+          | entities: Map.delete(state.entities, entity.id),
+            docked_ships: Map.delete(state.docked_ships, entity.id),
+            docking_holds: Map.delete(state.docking_holds, entity.id),
+            station_avatars: Map.delete(state.station_avatars, entity.id),
+            station_inputs: Map.delete(state.station_inputs, entity.id),
+            departures: Map.delete(state.departures, session_id),
+            npcs: npcs
         }
+
         broadcast(new_state, :entity_left, public_entity(entity))
 
         Enum.each(cleared_npc_ids, fn npc_id ->
@@ -1007,10 +1191,17 @@ defmodule Core.World.MapServer do
          :ok <- living_attacker(entity),
          {:ok, destination} <- Movement.destination(state.definition, destination) do
       updated_entity = %{
-        entity | destination: destination, route_waypoints: [], navigation_mode: :manual,
-                 throttle: 0.0, cruise_speed: 0.0, velocity: %{x: 0.0, y: 0.0, z: 0.0},
-                 rotation_input: %{yaw: 0.0, pitch: 0.0, roll: 0.0}, angular_velocity: %{yaw: 0.0, pitch: 0.0, roll: 0.0}
+        entity
+        | destination: destination,
+          route_waypoints: [],
+          navigation_mode: :manual,
+          throttle: 0.0,
+          cruise_speed: 0.0,
+          velocity: %{x: 0.0, y: 0.0, z: 0.0},
+          rotation_input: %{yaw: 0.0, pitch: 0.0, roll: 0.0},
+          angular_velocity: %{yaw: 0.0, pitch: 0.0, roll: 0.0}
       }
+
       new_state = %{state | entities: Map.put(state.entities, entity.id, updated_entity)}
       payload = public_entity(updated_entity)
       broadcast(new_state, :movement_started, payload)
@@ -1025,10 +1216,17 @@ defmodule Core.World.MapServer do
          :ok <- living_attacker(entity),
          {:ok, [first | remaining]} <- Course.plan(state.definition, waypoints) do
       updated = %{
-        entity | destination: first, route_waypoints: remaining, navigation_mode: :autopilot,
-                 throttle: 0.0, cruise_speed: 0.0, velocity: %{x: 0.0, y: 0.0, z: 0.0},
-                 rotation_input: %{yaw: 0.0, pitch: 0.0, roll: 0.0}, angular_velocity: %{yaw: 0.0, pitch: 0.0, roll: 0.0}
+        entity
+        | destination: first,
+          route_waypoints: remaining,
+          navigation_mode: :autopilot,
+          throttle: 0.0,
+          cruise_speed: 0.0,
+          velocity: %{x: 0.0, y: 0.0, z: 0.0},
+          rotation_input: %{yaw: 0.0, pitch: 0.0, roll: 0.0},
+          angular_velocity: %{yaw: 0.0, pitch: 0.0, roll: 0.0}
       }
+
       new_state = %{state | entities: Map.put(state.entities, entity.id, updated)}
       payload = public_entity(updated)
       broadcast(new_state, :movement_started, payload)
@@ -1041,10 +1239,17 @@ defmodule Core.World.MapServer do
   def handle_call({:stop_navigation, session_id, entity_id}, _from, state) do
     with {:ok, entity} <- authorized_entity(state, session_id, entity_id) do
       updated = %{
-        entity | destination: nil, route_waypoints: [], navigation_mode: :manual,
-                 throttle: 0.0, cruise_speed: 0.0, velocity: %{x: 0.0, y: 0.0, z: 0.0},
-                 rotation_input: %{yaw: 0.0, pitch: 0.0, roll: 0.0}, angular_velocity: %{yaw: 0.0, pitch: 0.0, roll: 0.0}
+        entity
+        | destination: nil,
+          route_waypoints: [],
+          navigation_mode: :manual,
+          throttle: 0.0,
+          cruise_speed: 0.0,
+          velocity: %{x: 0.0, y: 0.0, z: 0.0},
+          rotation_input: %{yaw: 0.0, pitch: 0.0, roll: 0.0},
+          angular_velocity: %{yaw: 0.0, pitch: 0.0, roll: 0.0}
       }
+
       new_state = %{state | entities: Map.put(state.entities, entity.id, updated)}
       payload = public_entity(updated)
       broadcast(new_state, :movement_started, payload)
@@ -1178,12 +1383,18 @@ defmodule Core.World.MapServer do
          :ok <- armed_weapon(attacker),
          true <- Combat.cooldown_ready?(state.tick, attacker.next_attack_tick),
          :ok <- valid_manual_shot_sequence(state, session_id, attacker.id, input),
-         {:ok, aim} <- ShotAim.resolve(
-           attacker.orientation || Orientation.from_angles(attacker.attitude),
-           input, state.tick, state.tick_ms) do
+         {:ok, aim} <-
+           ShotAim.resolve(
+             attacker.orientation || Orientation.from_angles(attacker.attitude),
+             input,
+             state.tick,
+             state.tick_ms
+           ) do
       shots =
         Core.Combat.LineOfFire.trace_pair(
-          attacker.position, aim, tactical_weapon_targets(state, attacker),
+          attacker.position,
+          aim,
+          tactical_weapon_targets(state, attacker),
           attacker.attack_range
         )
 
@@ -1225,16 +1436,27 @@ defmodule Core.World.MapServer do
 
   defp valid_manual_shot_sequence(state, session_id, entity_id, input) do
     case Map.fetch(input, "aim_orientation") do
-      :error -> :ok
+      :error ->
+        :ok
+
       {:ok, _} ->
         sequence = Map.get(input, "shot_sequence")
         previous = Map.get(state.manual_shot_sequences, entity_id)
+
         cond do
           not is_integer(sequence) or sequence <= 0 or
-              sequence > 9_007_199_254_740_991 -> {:error, :invalid_shot_sequence}
-          match?(%{session_id: ^session_id, sequence: last}
-              when last >= sequence, previous) -> {:error, :invalid_shot_sequence}
-          true -> :ok
+              sequence > 9_007_199_254_740_991 ->
+            {:error, :invalid_shot_sequence}
+
+          match?(
+            %{session_id: ^session_id, sequence: last}
+            when last >= sequence,
+            previous
+          ) ->
+            {:error, :invalid_shot_sequence}
+
+          true ->
+            :ok
         end
     end
   end
@@ -1242,10 +1464,16 @@ defmodule Core.World.MapServer do
   defp track_manual_shot_sequence(state, session_id, entity_id, input) do
     case Map.get(input, "shot_sequence") do
       sequence when is_integer(sequence) and sequence > 0 ->
-        sequences = Map.put(state.manual_shot_sequences, entity_id,
-          %{session_id: session_id, sequence: sequence})
+        sequences =
+          Map.put(state.manual_shot_sequences, entity_id, %{
+            session_id: session_id,
+            sequence: sequence
+          })
+
         %{state | manual_shot_sequences: sequences}
-      _ -> state
+
+      _ ->
+        state
     end
   end
 
@@ -1274,11 +1502,16 @@ defmodule Core.World.MapServer do
 
   defp authorize_tactical_target(state, %{player_id: player_id}, target_id) do
     case Map.get(state.solar_tactical, player_id) do
-      %{npc_id: ^target_id} -> :ok
-      %{npc_id: _} -> {:error, :target_outside_encounter}
+      %{npc_id: ^target_id} ->
+        :ok
+
+      %{npc_id: _} ->
+        {:error, :target_outside_encounter}
+
       nil ->
         if MapSet.member?(tactical_owner_npc_ids(state), target_id),
-          do: {:error, :target_outside_encounter}, else: :ok
+          do: {:error, :target_outside_encounter},
+          else: :ok
     end
   end
 
@@ -1298,12 +1531,15 @@ defmodule Core.World.MapServer do
       Enum.reduce(ordered_targets, {state.npcs, []}, fn id, {npcs, impacts} ->
         target = Map.fetch!(npcs, id)
         connected = length(Map.fetch!(hits_by_target, id))
-        amount = if length(ordered_targets) == 1,
-          do: attacker.damage,
-          else: max(1, div(attacker.damage * connected, total_connections))
+
+        amount =
+          if length(ordered_targets) == 1,
+            do: attacker.damage,
+            else: max(1, div(attacker.damage * connected, total_connections))
 
         {damaged, damage} = Combat.apply_damage(target, amount)
         updated = maybe_scow_survival(damaged)
+
         impact = %{
           target_id: id,
           target: combat_target_state(updated),
@@ -1320,14 +1556,16 @@ defmodule Core.World.MapServer do
     updated_attacker =
       %{attacker | next_attack_tick: Combat.next_attack_tick(attacker, state.tick)}
 
-    updated_state = %{
-      state |
-      entities: Map.put(state.entities, attacker.id, updated_attacker),
-      npcs: npcs
-    }
-    |> provoke_tactical_contacts(Enum.map(impacts, & &1.target_id))
+    updated_state =
+      %{
+        state
+        | entities: Map.put(state.entities, attacker.id, updated_attacker),
+          npcs: npcs
+      }
+      |> provoke_tactical_contacts(Enum.map(impacts, & &1.target_id))
 
     first = List.first(impacts)
+
     visual_beams =
       Enum.map(shots, fn shot ->
         Map.take(shot, [:side, :from, :to, :hit, :target_id])
@@ -1368,8 +1606,11 @@ defmodule Core.World.MapServer do
 
   defp combat_target_state(target) do
     %{
-      id: target.id, hull: target.hull, max_hull: target.max_hull,
-      shields: target.shields, max_shields: target.max_shields,
+      id: target.id,
+      hull: target.hull,
+      max_hull: target.max_hull,
+      shields: target.shields,
+      max_shields: target.max_shields,
       status: target.status
     }
   end
@@ -1486,8 +1727,10 @@ defmodule Core.World.MapServer do
         ForwardBaseDocking.launch_pose(body_id)
 
       :error ->
-        %{position: GreenStarbaseDocking.launch_position(),
-          attitude: GreenStarbaseDocking.launch_attitude()}
+        %{
+          position: GreenStarbaseDocking.launch_position(),
+          attitude: GreenStarbaseDocking.launch_attitude()
+        }
     end
   end
 
@@ -1500,9 +1743,17 @@ defmodule Core.World.MapServer do
     else
       try do
         case SolarNavigation.snapshot(state.solar_navigation_server, player_id) do
-          {:ok, %{green_starbase_nearby: true, status: :idle,
-                  location_id: nil, tactical_encounter: nil}} -> :ok
-          _ -> {:error, :not_at_starbase}
+          {:ok,
+           %{
+             green_starbase_nearby: true,
+             status: :idle,
+             location_id: nil,
+             tactical_encounter: nil
+           }} ->
+            :ok
+
+          _ ->
+            {:error, :not_at_starbase}
         end
       catch
         :exit, _ -> {:error, :navigation_unavailable}
@@ -1515,8 +1766,11 @@ defmodule Core.World.MapServer do
   # SOL Navigation runs in a separate GenServer; cache its read-only public
   # state every second to avoid cross-process calls on 100ms physics ticks.
   defp refresh_green_starbase_presence(
-         %{definition: %{id: "sol:free_" <> pilot_text}} = state, tick) do
+         %{definition: %{id: "sol:free_" <> pilot_text}} = state,
+         tick
+       ) do
     interval = max(1, ceil(1_000 / state.tick_ms))
+
     if is_nil(state.green_starbase_checked_tick) or
          tick - state.green_starbase_checked_tick >= interval do
       active =
@@ -1526,20 +1780,25 @@ defmodule Core.World.MapServer do
               false
             else
               try do
-                match?({:ok, %{green_starbase_nearby: true}},
-                  SolarNavigation.snapshot(state.solar_navigation_server, player_id))
+                match?(
+                  {:ok, %{green_starbase_nearby: true}},
+                  SolarNavigation.snapshot(state.solar_navigation_server, player_id)
+                )
               catch
                 :exit, _reason -> false
               end
             end
-          _ -> false
+
+          _ ->
+            false
         end
-      %{state | green_starbase_active?: active,
-        green_starbase_checked_tick: tick}
+
+      %{state | green_starbase_active?: active, green_starbase_checked_tick: tick}
     else
       state
     end
   end
+
   defp refresh_green_starbase_presence(state, _tick), do: state
 
   # Hold entirely in the map process: no client timer is trusted to dock.
@@ -1558,8 +1817,13 @@ defmodule Core.World.MapServer do
             if hold.station_id == station_id and
                  eligible_for_automatic_docking?(current, station_id, ship) do
               elapsed_ticks = current.tick - hold.started_tick
-              needed_ticks = div(@automatic_docking_hold_ms + current.tick_ms - 1,
-                current.tick_ms)
+
+              needed_ticks =
+                div(
+                  @automatic_docking_hold_ms + current.tick_ms - 1,
+                  current.tick_ms
+                )
+
               if elapsed_ticks >= needed_ticks do
                 case authorize_station(current, hold.station_id, ship.player_id) do
                   :ok -> park_station_ship(current, hold.station_id, ship)
@@ -1583,14 +1847,22 @@ defmodule Core.World.MapServer do
       Enum.reduce(state.entities, state, fn {id, ship}, current ->
         if not Map.has_key?(current.docking_holds, id) and
              eligible_for_automatic_docking?(current, station_id, ship) do
-          hold = %{session_id: ship.session_id, started_tick: current.tick,
-            station_id: station_id}
+          hold = %{
+            session_id: ship.session_id,
+            started_tick: current.tick,
+            station_id: station_id
+          }
+
           next = %{current | docking_holds: Map.put(current.docking_holds, id, hold)}
+
           broadcast(next, :station_docking_started, %{
-            entity_id: id, station_id: station_id,
-            started_tick: current.tick, duration_ms: @automatic_docking_hold_ms,
+            entity_id: id,
+            station_id: station_id,
+            started_tick: current.tick,
+            duration_ms: @automatic_docking_hold_ms,
             remaining_ms: @automatic_docking_hold_ms
           })
+
           next
         else
           current
@@ -1606,9 +1878,12 @@ defmodule Core.World.MapServer do
 
   defp cancel_automatic_docking(state, id, station_id) do
     updated = %{state | docking_holds: Map.delete(state.docking_holds, id)}
+
     broadcast(updated, :station_docking_cancelled, %{
-      entity_id: id, station_id: station_id
+      entity_id: id,
+      station_id: station_id
     })
+
     updated
   end
 
@@ -1641,13 +1916,18 @@ defmodule Core.World.MapServer do
     case Map.get(state.docked_ships, entity_id) do
       %Entity{session_id: ^session_id, player_id: ^entity_id, docked: true} = ship ->
         {:ok, ship}
-      %Entity{} -> {:error, :session_mismatch}
-      nil -> {:error, :not_docked}
+
+      %Entity{} ->
+        {:error, :session_mismatch}
+
+      nil ->
+        {:error, :not_docked}
     end
   end
 
   defp with_ground_elevation(%{room_id: "earth_surface"} = pose),
-    do: pose
+    do:
+      pose
       |> Map.put(:elevation_m, Core.World.EarthArrival.elevation(pose))
       |> Map.put(:terrain_data_id, Core.World.EarthTerrain.data_id())
 
@@ -1661,26 +1941,41 @@ defmodule Core.World.MapServer do
   end
 
   defp advance_station_avatars(state) do
-    poses = Map.new(state.station_avatars, fn {id, pose} ->
-      input = Map.get(state.station_inputs, id, StationInterior.idle())
-      {id, StationInterior.step(pose, input, state.tick_ms / 1_000,
-        Core.World.EarthArrival.location(berth_station_id(state, id), pose))}
-    end)
+    poses =
+      Map.new(state.station_avatars, fn {id, pose} ->
+        input = Map.get(state.station_inputs, id, StationInterior.idle())
+        location = Core.World.EarthArrival.location(berth_station_id(state, id), pose)
+
+        pose =
+          if location == Core.World.EarthArrival.region_id(),
+            do: Core.World.SurfaceStructureLayout.recover(pose),
+            else: pose
+
+        {id, StationInterior.step(pose, input, state.tick_ms / 1_000, location)}
+      end)
+
     %{state | station_avatars: poses}
   end
 
   defp park_station_ship(state, station_id, ship) do
     parked = parked_ship(station_id, ship)
-    updated = %{state |
-      entities: Map.delete(state.entities, ship.id),
-      docked_ships: Map.put(state.docked_ships, ship.id, parked),
-      docking_holds: Map.delete(state.docking_holds, ship.id),
-      station_avatars: Map.put(state.station_avatars, ship.id,
-        StationInterior.initial())}
+
+    updated = %{
+      state
+      | entities: Map.delete(state.entities, ship.id),
+        docked_ships: Map.put(state.docked_ships, ship.id, parked),
+        docking_holds: Map.delete(state.docking_holds, ship.id),
+        station_avatars: Map.put(state.station_avatars, ship.id, StationInterior.initial())
+    }
+
     broadcast(updated, :entity_left, public_entity(ship))
+
     broadcast(updated, :station_docked, %{
-      entity_id: ship.id, station_id: station_id, docked: true
+      entity_id: ship.id,
+      station_id: station_id,
+      docked: true
     })
+
     updated
   end
 
@@ -1693,8 +1988,7 @@ defmodule Core.World.MapServer do
   defp station_warning(position, state, _active),
     do: StationSafety.warning(position, state.definition)
 
-  defp resolve_station_contact(before, moved,
-         %{definition: %{planet: nil}} = state, elapsed),
+  defp resolve_station_contact(before, moved, %{definition: %{planet: nil}} = state, elapsed),
     do: GreenStarbaseSafety.resolve(before, moved, state.green_starbase_active?, elapsed)
 
   defp resolve_station_contact(before, moved, state, elapsed),
@@ -1714,13 +2008,15 @@ defmodule Core.World.MapServer do
     # approach rather than materializing the station around the ship.
     state =
       if previously_checked and not old_green_active and state.green_starbase_active? do
-        entities = Map.new(state.entities, fn {id, ship} ->
-          if Combat.alive?(ship) and not ship.docked do
-            {id, GreenStarbaseSafety.safe_arrival(ship)}
-          else
-            {id, ship}
-          end
-        end)
+        entities =
+          Map.new(state.entities, fn {id, ship} ->
+            if Combat.alive?(ship) and not ship.docked do
+              {id, GreenStarbaseSafety.safe_arrival(ship)}
+            else
+              {id, ship}
+            end
+          end)
+
         %{state | entities: entities}
       else
         state
@@ -1732,59 +2028,65 @@ defmodule Core.World.MapServer do
     {entities, impacts, proximity_changes, station_changes} =
       state.entities
       |> Enum.sort_by(fn {id, _} -> inspect(id) end)
-      |> Enum.reduce({%{}, [], [], []},
-           fn {entity_id, entity}, {entities, impacts, changes, station_changes} ->
-        moved =
-          cond do
-            not Combat.alive?(entity) -> entity
-            entity.destination != nil -> advance_entity(entity, entity.speed * distance_factor)
-            true -> FlightDynamics.step(entity, state.definition, distance_factor, next_tick)
+      |> Enum.reduce(
+        {%{}, [], [], []},
+        fn {entity_id, entity}, {entities, impacts, changes, station_changes} ->
+          moved =
+            cond do
+              not Combat.alive?(entity) -> entity
+              entity.destination != nil -> advance_entity(entity, entity.speed * distance_factor)
+              true -> FlightDynamics.step(entity, state.definition, distance_factor, next_tick)
+            end
+
+          case PlanetaryCollision.resolve(entity, moved, state.definition) do
+            {:ok, planet_safe} ->
+              # Station geometry is distinct from lethal planetary geometry.
+              # Both manual flight and autopilot receive swept collision checks.
+              {safe, station_impact} =
+                case resolve_station_contact(entity, planet_safe, state, distance_factor) do
+                  {:ok, safe} -> {safe, nil}
+                  {:impact, stopped, report} -> {stopped, {entity, stopped, report}}
+                end
+
+              {change, station_change} =
+                if Combat.alive?(safe) do
+                  {
+                    PlanetaryProximity.transition(
+                      entity_id,
+                      PlanetaryProximity.warning(entity.position, state.definition),
+                      PlanetaryProximity.warning(safe.position, state.definition),
+                      next_tick
+                    ),
+                    StationSafety.transition(
+                      entity_id,
+                      station_warning(entity.position, state, old_green_active),
+                      station_warning(safe.position, state),
+                      next_tick
+                    )
+                  }
+                else
+                  {nil, nil}
+                end
+
+              changes = if change, do: [change | changes], else: changes
+
+              station_changes =
+                if station_change, do: [station_change | station_changes], else: station_changes
+
+              impacts =
+                if station_impact,
+                  do: [{:station, station_impact} | impacts],
+                  else: impacts
+
+              {Map.put(entities, entity_id, safe), impacts, changes, station_changes}
+
+            {:crashed, destroyed} ->
+              # Planet impacts remain immediately fatal and take precedence.
+              {Map.put(entities, entity_id, destroyed),
+               [{:planet, {entity, destroyed}} | impacts], changes, station_changes}
           end
-
-        case PlanetaryCollision.resolve(entity, moved, state.definition) do
-          {:ok, planet_safe} ->
-            # Station geometry is distinct from lethal planetary geometry.
-            # Both manual flight and autopilot receive swept collision checks.
-            {safe, station_impact} =
-              case resolve_station_contact(entity, planet_safe, state, distance_factor) do
-                {:ok, safe} -> {safe, nil}
-                {:impact, stopped, report} -> {stopped, {entity, stopped, report}}
-              end
-
-            {change, station_change} =
-              if Combat.alive?(safe) do
-                {
-                  PlanetaryProximity.transition(
-                    entity_id,
-                    PlanetaryProximity.warning(entity.position, state.definition),
-                    PlanetaryProximity.warning(safe.position, state.definition),
-                    next_tick
-                  ),
-                  StationSafety.transition(
-                    entity_id,
-                    station_warning(entity.position, state, old_green_active),
-                    station_warning(safe.position, state),
-                    next_tick
-                  )
-                }
-              else
-                {nil, nil}
-              end
-
-            changes = if change, do: [change | changes], else: changes
-            station_changes = if station_change,
-              do: [station_change | station_changes], else: station_changes
-            impacts = if station_impact, do: [{:station, station_impact} | impacts],
-              else: impacts
-
-            {Map.put(entities, entity_id, safe), impacts, changes, station_changes}
-
-          {:crashed, destroyed} ->
-            # Planet impacts remain immediately fatal and take precedence.
-            {Map.put(entities, entity_id, destroyed),
-             [{:planet, {entity, destroyed}} | impacts], changes, station_changes}
         end
-      end)
+      )
 
     state = %{state | entities: entities, tick: next_tick}
 
@@ -1793,6 +2095,7 @@ defmodule Core.World.MapServer do
     Enum.each(Enum.reverse(proximity_changes), fn change ->
       broadcast(state, :planetary_proximity_changed, change)
     end)
+
     Enum.each(Enum.reverse(station_changes), fn change ->
       broadcast(state, :station_proximity_changed, change)
     end)
@@ -1802,22 +2105,32 @@ defmodule Core.World.MapServer do
       |> Enum.reverse()
       |> Enum.reduce(state, fn
         {:station, {previous, stopped, report}}, current ->
-          broadcast(current, :station_collision, Map.merge(report, %{
-            entity: public_entity(stopped), tick: next_tick
-          }))
+          broadcast(
+            current,
+            :station_collision,
+            Map.merge(report, %{
+              entity: public_entity(stopped),
+              tick: next_tick
+            })
+          )
 
           if stopped.status == :destroyed do
             {npcs, _cleared} = clear_npc_targets(current.npcs, stopped.id)
             current = %{current | npcs: npcs}
 
             if not is_nil(previous.engaged_target_id) do
-              broadcast(current, :combat_disengaged,
-                disengagement_payload(previous, :player_destroyed, next_tick))
+              broadcast(
+                current,
+                :combat_disengaged,
+                disengagement_payload(previous, :player_destroyed, next_tick)
+              )
             end
 
             if not is_nil(previous.target_id) do
               broadcast(current, :target_cleared, %{
-                player_id: previous.id, target_id: nil, tick: next_tick
+                player_id: previous.id,
+                target_id: nil,
+                tick: next_tick
               })
             end
 
@@ -1825,37 +2138,44 @@ defmodule Core.World.MapServer do
               entity: public_entity(stopped),
               reason: :station_collision,
               station_id: report.station_id,
-              attacker_id: nil, tick: next_tick, respawn_tick: nil
+              attacker_id: nil,
+              tick: next_tick,
+              respawn_tick: nil
             })
           end
 
           current
 
         {:planet, {previous, destroyed}}, current ->
-        {npcs, _cleared} = clear_npc_targets(current.npcs, destroyed.id)
-        current = %{current | npcs: npcs}
+          {npcs, _cleared} = clear_npc_targets(current.npcs, destroyed.id)
+          current = %{current | npcs: npcs}
 
-        if not is_nil(previous.engaged_target_id) do
-          broadcast(current, :combat_disengaged,
-            disengagement_payload(previous, :player_destroyed, next_tick))
-        end
+          if not is_nil(previous.engaged_target_id) do
+            broadcast(
+              current,
+              :combat_disengaged,
+              disengagement_payload(previous, :player_destroyed, next_tick)
+            )
+          end
 
-        if not is_nil(previous.target_id) do
-          broadcast(current, :target_cleared, %{
-            player_id: previous.id, target_id: nil, tick: next_tick
+          if not is_nil(previous.target_id) do
+            broadcast(current, :target_cleared, %{
+              player_id: previous.id,
+              target_id: nil,
+              tick: next_tick
+            })
+          end
+
+          broadcast(current, :entity_destroyed, %{
+            entity: public_entity(destroyed),
+            reason: :planetary_collision,
+            planet_id: current.definition.planet.body_id,
+            attacker_id: nil,
+            tick: next_tick,
+            respawn_tick: nil
           })
-        end
 
-        broadcast(current, :entity_destroyed, %{
-          entity: public_entity(destroyed),
-          reason: :planetary_collision,
-          planet_id: current.definition.planet.body_id,
-          attacker_id: nil,
-          tick: next_tick,
-          respawn_tick: nil
-        })
-
-        current
+          current
       end)
 
     {npcs, attack_actions, npc_events, finished_courses} =
@@ -1866,8 +2186,13 @@ defmodule Core.World.MapServer do
         definition = Map.fetch!(state.npc_definitions, npc.npc_type_id)
 
         {decided_npc, new_actions} =
-          AI.step(npc, tactical_targets(state, npc, entities),
-            definition, state.definition, next_tick)
+          AI.step(
+            npc,
+            tactical_targets(state, npc, entities),
+            definition,
+            state.definition,
+            next_tick
+          )
 
         moved_npc = advance_entity(decided_npc, decided_npc.speed * distance_factor)
 
@@ -1919,8 +2244,7 @@ defmodule Core.World.MapServer do
              end) do
           {owner_id, held} ->
             updated_held = %{held | escape_pending: npc}
-            %{current | solar_tactical:
-              Map.put(current.solar_tactical, owner_id, updated_held)}
+            %{current | solar_tactical: Map.put(current.solar_tactical, owner_id, updated_held)}
 
           nil ->
             current
@@ -1934,9 +2258,13 @@ defmodule Core.World.MapServer do
     Enum.reduce(state.solar_tactical, state, fn {owner_id, held}, current ->
       case {held.escape_pending, held.prepared, current.solar_navigation_server} do
         {%NPCEntity{} = npc, nil, server} when not is_nil(server) ->
-          case SolarNavigation.finish_tactical(server, held.navigation_player_id,
-                 held.encounter_id, :escaped,
-                 tactical_report(held, tactical_combat_report(npc))) do
+          case SolarNavigation.finish_tactical(
+                 server,
+                 held.navigation_player_id,
+                 held.encounter_id,
+                 :escaped,
+                 tactical_report(held, tactical_combat_report(npc))
+               ) do
             {:ok, _} -> retire_tactical_actor(current, owner_id, held, npc)
             {:error, _reason} -> current
           end
@@ -1958,11 +2286,12 @@ defmodule Core.World.MapServer do
         end
       end)
 
-    updated = %{state |
-      entities: entities,
-      npcs: Map.delete(state.npcs, held.npc_id),
-      npc_definitions: Map.delete(state.npc_definitions, held.type_id),
-      solar_tactical: Map.delete(state.solar_tactical, owner_id)
+    updated = %{
+      state
+      | entities: entities,
+        npcs: Map.delete(state.npcs, held.npc_id),
+        npc_definitions: Map.delete(state.npc_definitions, held.type_id),
+        solar_tactical: Map.delete(state.solar_tactical, owner_id)
     }
 
     if npc, do: broadcast(updated, :entity_left, public_entity(npc))
@@ -1970,11 +2299,18 @@ defmodule Core.World.MapServer do
     Enum.each(cleared, fn entity ->
       if entity.target_id != nil do
         broadcast(updated, :target_cleared, %{
-          player_id: entity.id, target_id: nil, tick: state.tick})
+          player_id: entity.id,
+          target_id: nil,
+          tick: state.tick
+        })
       end
+
       if entity.engaged_target_id != nil do
-        broadcast(updated, :combat_disengaged,
-          disengagement_payload(entity, :target_removed, state.tick))
+        broadcast(
+          updated,
+          :combat_disengaged,
+          disengagement_payload(entity, :target_removed, state.tick)
+        )
       end
     end)
 
@@ -2028,18 +2364,20 @@ defmodule Core.World.MapServer do
       | next_attack_tick: Combat.next_attack_tick(attacker, state.tick)
     }
 
-    state = %{
-      state
-      | entities: Map.put(state.entities, attacker.id, updated_attacker),
-        npcs: Map.put(state.npcs, target.id, damaged_target)
-    }
-    |> provoke_tactical_contacts([target.id])
+    state =
+      %{
+        state
+        | entities: Map.put(state.entities, attacker.id, updated_attacker),
+          npcs: Map.put(state.npcs, target.id, damaged_target)
+      }
+      |> provoke_tactical_contacts([target.id])
 
     payload =
       combat_payload(updated_attacker, damaged_target, damage, state.tick)
       |> Map.put(:hit, true)
       |> maybe_add_beam(beam)
       |> maybe_add_player_wing_beams(attacker, target, beam)
+
     broadcast(state, :laser_fired, payload)
 
     if damage.destroyed do
@@ -2054,11 +2392,17 @@ defmodule Core.World.MapServer do
 
   defp maybe_add_player_wing_beams(payload, attacker, target, nil) do
     orientation = attacker.orientation || Orientation.from_angles(attacker.attitude)
-    beams = Core.Combat.LineOfFire.locked_pair(
-      attacker.position, orientation, target.position
-    )
+
+    beams =
+      Core.Combat.LineOfFire.locked_pair(
+        attacker.position,
+        orientation,
+        target.position
+      )
+
     Map.put(payload, :beams, beams)
   end
+
   defp maybe_add_player_wing_beams(payload, _attacker, _target, _beam), do: payload
 
   defp resolve_npc_attack(state, {npc_id, player_id, firing_position}) do
@@ -2137,11 +2481,16 @@ defmodule Core.World.MapServer do
     due_tick =
       if state.auto_respawn? and
            not String.starts_with?(npc.npc_type_id, ["solar-dart-", "solar-scow-"]),
-        do: state.tick + npc.respawn_delay_ticks, else: nil
+         do: state.tick + npc.respawn_delay_ticks,
+         else: nil
+
     respawns =
       if is_integer(due_tick) do
-        Map.put(state.respawns, npc.id,
-          %{npc_type_id: npc.npc_type_id, spawn_index: npc.spawn_index, due_tick: due_tick})
+        Map.put(state.respawns, npc.id, %{
+          npc_type_id: npc.npc_type_id,
+          spawn_index: npc.spawn_index,
+          due_tick: due_tick
+        })
       else
         state.respawns
       end
@@ -2410,8 +2759,7 @@ defmodule Core.World.MapServer do
 
     cond do
       fraction <= 0.35 ->
-        %{npc | state: :surrendered, destination: nil,
-                speed: 0, target_id: nil}
+        %{npc | state: :surrendered, destination: nil, speed: 0, target_id: nil}
 
       fraction <= 0.8 and npc.state == :cruise ->
         %{npc | state: :evade, speed: npc.speed * 1.5}
@@ -2432,9 +2780,10 @@ defmodule Core.World.MapServer do
 
   defp validate_tactical_condition(
          %{contact_id: id, voyage_number: voyage, combat: combat},
-         definition)
+         definition
+       )
        when is_binary(id) and byte_size(id) > 0 and
-            is_integer(voyage) and voyage > 0 and is_map(combat) do
+              is_integer(voyage) and voyage > 0 and is_map(combat) do
     hull = Map.get(combat, :hull)
     shields = Map.get(combat, :shields)
 
@@ -2461,16 +2810,21 @@ defmodule Core.World.MapServer do
       end
 
     %{
-      hull: npc.hull, max_hull: npc.max_hull,
-      shields: npc.shields, max_shields: npc.max_shields,
+      hull: npc.hull,
+      max_hull: npc.max_hull,
+      shields: npc.shields,
+      max_shields: npc.max_shields,
       status: status
     }
   end
 
   defp tactical_report(held, combat) do
-    %{encounter_id: held.encounter_id,
-      contact_id: held.contact_id, voyage_number: held.voyage_number,
-      combat: combat}
+    %{
+      encounter_id: held.encounter_id,
+      contact_id: held.contact_id,
+      voyage_number: held.voyage_number,
+      combat: combat
+    }
   end
 
   defp tactical_course("scow", %{origin_id: from, destination_id: to}, spawn, map),
@@ -2494,6 +2848,7 @@ defmodule Core.World.MapServer do
           if MapSet.member?(targets, encounter.npc_id),
             do: Map.put(encounter, :provoked?, true),
             else: encounter
+
         {pilot_id, updated}
       end)
 
@@ -2595,8 +2950,11 @@ defmodule Core.World.MapServer do
 
   defp player_ship_report(ship, state) do
     %{
-      station_position: if(ship.docked, do: Map.get(state.station_avatars,
-        ship.id, StationInterior.initial()), else: nil),
+      station_position:
+        if(ship.docked,
+          do: Map.get(state.station_avatars, ship.id, StationInterior.initial()),
+          else: nil
+        ),
       station_id: if(ship.docked, do: ship.docked_station_id, else: nil),
       player_id: ship.player_id,
       ship_instance_id: ship.ship_instance_id,
@@ -2643,9 +3001,13 @@ defmodule Core.World.MapServer do
   defp valid_player_condition?(_stats, _condition), do: false
 
   defp player_combat_condition(ship) do
-    %{hull: ship.hull, max_hull: ship.max_hull,
-      shields: ship.shields, max_shields: ship.max_shields,
-      status: if(ship.status == :destroyed, do: :destroyed, else: :alive)}
+    %{
+      hull: ship.hull,
+      max_hull: ship.max_hull,
+      shields: ship.shields,
+      max_shields: ship.max_shields,
+      status: if(ship.status == :destroyed, do: :destroyed, else: :alive)
+    }
   end
 
   defp valid_stats?(stats) do
@@ -2674,8 +3036,10 @@ defmodule Core.World.MapServer do
       is_binary(definition.id) and definition.id != "" and is_binary(definition.name) and
         definition.name != ""
 
-    valid_volume? = is_number(definition.altitude_min) and is_number(definition.altitude_max) and
-                    definition.altitude_min < definition.altitude_max
+    valid_volume? =
+      is_number(definition.altitude_min) and is_number(definition.altitude_max) and
+        definition.altitude_min < definition.altitude_max
+
     valid_spawn? = match?({:ok, _position}, Movement.destination(definition, definition.spawn))
 
     if not (valid_dimensions? and valid_identity? and valid_volume? and valid_spawn?) do
@@ -2685,8 +3049,10 @@ defmodule Core.World.MapServer do
 
   defp valid_join_entry?(_definition, nil), do: true
 
-  defp valid_join_entry?(definition,
-          %{position: position, attitude: %{yaw: yaw, pitch: pitch, roll: roll}})
+  defp valid_join_entry?(
+         definition,
+         %{position: position, attitude: %{yaw: yaw, pitch: pitch, roll: roll}}
+       )
        when is_number(yaw) and is_number(pitch) and is_number(roll) do
     Enum.all?([yaw, pitch, roll], fn angle ->
       abs(angle) < 10.0 and angle == angle
@@ -2732,10 +3098,11 @@ defmodule Core.World.MapServer do
     %{
       map_id: state.definition.id,
       region_name: state.definition.name,
-      planet_id: if(state.definition.planet,
-        do: state.definition.planet.body_id,
-        else: if(String.starts_with?(state.definition.id, "sol:free_"),
-          do: nil, else: "earth")),
+      planet_id:
+        if(state.definition.planet,
+          do: state.definition.planet.body_id,
+          else: if(String.starts_with?(state.definition.id, "sol:free_"), do: nil, else: "earth")
+        ),
       tick: state.tick,
       tick_ms: state.tick_ms,
       planetary_warnings: proximity_warnings,
@@ -2746,38 +3113,64 @@ defmodule Core.World.MapServer do
       docking_station_id: docking_station_id(state),
       # Each parked avatar carries its own station, so a client can never
       # place a pilot from one station inside another one's interior.
-      station_avatars: state.station_avatars
+      station_avatars:
+        state.station_avatars
         |> Enum.map(fn {id, pose} ->
           pose
           |> Map.put(:player_id, id)
           |> with_ground_elevation()
-          |> Map.put(:station_id, Core.World.EarthArrival.location(berth_station_id(state, id), pose))
+          |> Map.put(
+            :station_id,
+            Core.World.EarthArrival.location(berth_station_id(state, id), pose)
+          )
         end)
         |> Enum.sort_by(& &1.player_id),
       station_attendants:
         case candidate_station_id(state) do
-          nil -> []
-          "sol:base:earth" -> StationAttendants.public("sol:base:earth") ++
-            StationAttendants.public(Core.World.EarthArrival.region_id())
-          station_id -> StationAttendants.public(station_id)
+          nil ->
+            []
+
+          "sol:base:earth" ->
+            StationAttendants.public("sol:base:earth") ++
+              StationAttendants.public(Core.World.EarthArrival.region_id())
+
+          station_id ->
+            StationAttendants.public(station_id)
         end,
+      surface_structure_boxes:
+        if(candidate_station_id(state) == "sol:base:earth",
+          do: Core.World.SurfaceStructureLayout.public(),
+          else: []
+        ),
       # A late-joining desktop/HMD can display the remaining hold without
       # restarting the five-second timer. No private ship state is included.
-      docking_holds: state.docking_holds
+      docking_holds:
+        state.docking_holds
         |> Enum.map(fn {id, hold} ->
-          %{entity_id: id, started_tick: hold.started_tick,
+          %{
+            entity_id: id,
+            started_tick: hold.started_tick,
             duration_ms: @automatic_docking_hold_ms,
-            remaining_ms: max(0, @automatic_docking_hold_ms -
-              (state.tick - hold.started_tick) * state.tick_ms)}
+            remaining_ms:
+              max(
+                0,
+                @automatic_docking_hold_ms -
+                  (state.tick - hold.started_tick) * state.tick_ms
+              )
+          }
         end)
         |> Enum.sort_by(& &1.entity_id),
       # Stable planet-local station geometry; shared by 3D and read-only SBS.
-      orbital_base: if(state.definition.planet,
-        do: Core.Universe.OrbitalEntry.space_base(state.definition.planet.body_id),
-        else: nil),
+      orbital_base:
+        if(state.definition.planet,
+          do: Core.Universe.OrbitalEntry.space_base(state.definition.planet.body_id),
+          else: nil
+        ),
       boundaries: %{width: state.definition.width, height: state.definition.height},
-      volume: %{altitude_min: state.definition.altitude_min,
-                altitude_max: state.definition.altitude_max},
+      volume: %{
+        altitude_min: state.definition.altitude_min,
+        altitude_max: state.definition.altitude_max
+      },
       entities: entities
     }
   end
@@ -2827,8 +3220,15 @@ defmodule Core.World.MapServer do
       ship_class: npc_ship_class(entity.npc_type_id),
       # The strategic endpoints, tactical heading and local destination
       # belong to the server. UI renderers never choose an NPC trajectory.
-      course: if(entity.course, do: Map.take(entity.course,
-        [:origin_id, :destination_id, :deflected?]), else: nil),
+      course:
+        if(entity.course,
+          do:
+            Map.take(
+              entity.course,
+              [:origin_id, :destination_id, :deflected?]
+            ),
+          else: nil
+        ),
       angle: npc_course_angle(entity),
       display_name: entity.display_name,
       position: public_position(entity.position),

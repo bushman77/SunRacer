@@ -18,21 +18,35 @@ defmodule Sunracer.Quest.Persistence do
     with true <- Event.valid?(event),
          {:ok, mission} <- Map.fetch(index, key) do
       case Repo.transaction(fn -> settle(index, mission, event) end) do
-        {:ok, :ignored} -> :ignored
-        {:ok, result} -> result
+        {:ok, :ignored} ->
+          :ignored
+
+        {:ok, result} ->
+          result
+
         {:error, reason} ->
           label = if is_atom(reason), do: reason, else: :transaction_failure
+
           Logger.warning("Quest transaction rolled back: #{label}",
-            quest_reason: label, pilot_id: event.pilot_id,
-            mission_id: event.mission_id, event_kind: event.kind)
+            quest_reason: label,
+            pilot_id: event.pilot_id,
+            mission_id: event.mission_id,
+            event_kind: event.kind
+          )
+
           {:error, reason}
       end
     else
       _ ->
         if Sunracer.Quest.Station.enabled?() do
-          Logger.debug("Quest event not routed for settlement", quest_reason: :invalid_event_or_index_miss,
-            pilot_id: event.pilot_id, mission_id: event.mission_id, event_kind: event.kind)
+          Logger.debug("Quest event not routed for settlement",
+            quest_reason: :invalid_event_or_index_miss,
+            pilot_id: event.pilot_id,
+            mission_id: event.mission_id,
+            event_kind: event.kind
+          )
         end
+
         :ignored
     end
   end
@@ -51,10 +65,12 @@ defmodule Sunracer.Quest.Persistence do
     pilot_id = event.pilot_id
     # Match legacy Story's prologue-first lock ordering. Serialize all quest
     # transitions for this pilot, including first acceptance (no instance yet).
-    with {%Progress{}, :missing_prologue} <- {lock_progress(pilot_id, Prologue.chapter()), :missing_prologue},
+    with {%Progress{}, :missing_prologue} <-
+           {lock_progress(pilot_id, Prologue.chapter()), :missing_prologue},
          {%Progress{} = prior, :missing_prerequisite} <-
            {lock_progress(pilot_id, mission.prerequisite.chapter), :missing_prerequisite},
-         {%PlayerAccount{} = account, :missing_account} <- {lock_account(pilot_id), :missing_account} do
+         {%PlayerAccount{} = account, :missing_account} <-
+           {lock_account(pilot_id), :missing_account} do
       row = lock_instance(pilot_id, mission.id)
 
       state =
@@ -82,11 +98,17 @@ defmodule Sunracer.Quest.Persistence do
     else
       {_, :missing_account} ->
         Repo.rollback(:missing_account)
+
       {_, reason} ->
         if Sunracer.Quest.Station.enabled?() do
           Logger.debug("Quest settlement declined: #{reason}",
-            quest_reason: reason, pilot_id: pilot_id, mission_id: mission.id, event_kind: event.kind)
+            quest_reason: reason,
+            pilot_id: pilot_id,
+            mission_id: mission.id,
+            event_kind: event.kind
+          )
         end
+
         :ignored
     end
   end
@@ -107,14 +129,21 @@ defmodule Sunracer.Quest.Persistence do
   defp prerequisite_facts(prior, pilot_id, requirement) do
     public = Story.public(prior)
 
-    %{chapter: prior.chapter, complete: public.chapter == prior.chapter and public.complete,
-      skipped: prior.skipped, flags: prior.flags || %{},
-      receipts: prerequisite_receipts(pilot_id, requirement.receipts)}
+    %{
+      chapter: prior.chapter,
+      complete: public.chapter == prior.chapter and public.complete,
+      skipped: prior.skipped,
+      flags: prior.flags || %{},
+      receipts: prerequisite_receipts(pilot_id, requirement.receipts)
+    }
   end
 
   defp lock_progress(pilot_id, chapter) do
-    Repo.one(from p in Progress, where: p.user_id == ^pilot_id and p.chapter == ^chapter,
-      lock: "FOR UPDATE")
+    Repo.one(
+      from p in Progress,
+        where: p.user_id == ^pilot_id and p.chapter == ^chapter,
+        lock: "FOR UPDATE"
+    )
   end
 
   defp lock_account(pilot_id) do
@@ -122,18 +151,27 @@ defmodule Sunracer.Quest.Persistence do
   end
 
   defp lock_instance(pilot_id, mission_id) do
-    Repo.one(from q in Instance, where: q.user_id == ^pilot_id and q.mission_id == ^mission_id,
-      lock: "FOR UPDATE")
+    Repo.one(
+      from q in Instance,
+        where: q.user_id == ^pilot_id and q.mission_id == ^mission_id,
+        lock: "FOR UPDATE"
+    )
   end
 
   defp prerequisite_receipts(pilot_id, ids) do
-    Repo.all(from r in Reward, where: r.user_id == ^pilot_id and r.reward_id in ^ids,
-      select: r.reward_id)
+    Repo.all(
+      from r in Reward,
+        where: r.user_id == ^pilot_id and r.reward_id in ^ids,
+        select: r.reward_id
+    )
   end
 
   defp check_receipt!(state, pilot_id) do
-    exists = Repo.exists?(from r in Reward,
-      where: r.user_id == ^pilot_id and r.reward_id == ^state.mission_id)
+    exists =
+      Repo.exists?(
+        from r in Reward,
+          where: r.user_id == ^pilot_id and r.reward_id == ^state.mission_id
+      )
 
     if exists != (state.status == :completed), do: Repo.rollback(:inconsistent_reward_receipt)
   end
@@ -173,14 +211,23 @@ defmodule Sunracer.Quest.Persistence do
       "funding" => Codec.encode(next).data["funding"]
     }
 
-    receipt = %Reward{user_id: pilot_id, reward_id: reward.reward_id,
-      credits: reward.credited_credits, details: details}
+    receipt = %Reward{
+      user_id: pilot_id,
+      reward_id: reward.reward_id,
+      credits: reward.credited_credits,
+      details: details
+    }
 
-    case Repo.insert(receipt, on_conflict: :nothing, conflict_target: [:user_id, :reward_id],
-           returning: true) do
+    case Repo.insert(receipt,
+           on_conflict: :nothing,
+           conflict_target: [:user_id, :reward_id],
+           returning: true
+         ) do
       {:ok, %Reward{id: id}} when is_integer(id) ->
-        {count, _} = Repo.update_all(from(a in PlayerAccount, where: a.id == ^pilot_id),
-          inc: [credits: reward.credited_credits])
+        {count, _} =
+          Repo.update_all(from(a in PlayerAccount, where: a.id == ^pilot_id),
+            inc: [credits: reward.credited_credits]
+          )
 
         if count != 1, do: Repo.rollback(:missing_account)
 

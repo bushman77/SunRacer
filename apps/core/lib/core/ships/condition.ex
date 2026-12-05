@@ -102,7 +102,9 @@ defmodule Core.Ships.Condition do
   end
 
   defp valid_status_transition(:alive, status)
-       when status in [:alive, :surrendered, :destroyed], do: :ok
+       when status in [:alive, :surrendered, :destroyed],
+       do: :ok
+
   defp valid_status_transition(status, status) when status in [:destroyed, :surrendered], do: :ok
   defp valid_status_transition(_, _), do: {:error, :invalid_ship_status_transition}
 end

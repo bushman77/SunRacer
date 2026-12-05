@@ -35,9 +35,11 @@ defmodule Core.World.AllPlanetRegionsIntegrationTest do
     )
 
     {:ok, stats} = Stats.calculate(1, %{lasers: [], generators: []})
-    %{stats: stats,
-      opts: [registry: @registry, sessions: @sessions,
-             solar_navigation_server: @solar]}
+
+    %{
+      stats: stats,
+      opts: [registry: @registry, sessions: @sessions, solar_navigation_server: @solar]
+    }
   end
 
   test "every registered planet starts a map, warns, and kills on collision", ctx do
@@ -55,6 +57,7 @@ defmodule Core.World.AllPlanetRegionsIntegrationTest do
       boundary = map.planet.exclusion_radius
       center = map.planet.center
       player_id = index + 2_000
+
       spawn = %{
         position: %Position{
           x: center.x + boundary + 10.0,
@@ -63,17 +66,28 @@ defmodule Core.World.AllPlanetRegionsIntegrationTest do
         },
         attitude: %{yaw: 0.0, pitch: 0.0, roll: 0.0}
       }
+
       opts = ctx.opts |> Keyword.put(:map_id, region_id) |> Keyword.put(:entry, spawn)
 
       assert {:ok, session} = World.connect(player_id, ctx.stats, opts)
       assert {:ok, joined} = World.snapshot(region_id, ctx.opts)
-      assert [%{entity_id: ^player_id, level: :critical,
-                planet_id: planet_id}] = joined.planetary_warnings
+
+      assert [%{entity_id: ^player_id, level: :critical, planet_id: planet_id}] =
+               joined.planetary_warnings
+
       assert planet_id == planet.id
 
-      assert {:ok, _} = World.move(session.id, %{
-        x: center.x + boundary - 100.0, y: center.y, z: center.z
-      }, ctx.opts)
+      assert {:ok, _} =
+               World.move(
+                 session.id,
+                 %{
+                   x: center.x + boundary - 100.0,
+                   y: center.y,
+                   z: center.z
+                 },
+                 ctx.opts
+               )
+
       assert {:ok, after_tick} = World.tick(region_id, ctx.opts)
       ship = Enum.find(after_tick.entities, &(&1.id == player_id))
       assert ship.status == :destroyed
@@ -83,13 +97,18 @@ defmodule Core.World.AllPlanetRegionsIntegrationTest do
       assert_in_delta ship.position_3d.x, center.x + boundary, 1.0e-7
 
       assert_receive {^region_id, :entity_destroyed,
-        %{entity: %{id: ^player_id, status: :destroyed},
-          reason: :planetary_collision, planet_id: ^planet_id, attacker_id: nil}}
+                      %{
+                        entity: %{id: ^player_id, status: :destroyed},
+                        reason: :planetary_collision,
+                        planet_id: ^planet_id,
+                        attacker_id: nil
+                      }}
 
       assert {:ok, _} = World.tick(region_id, ctx.opts)
       refute_receive {^region_id, :entity_destroyed, %{entity: %{id: ^player_id}}}, 0
+
       assert {:error, :attacker_destroyed} =
-        World.move(session.id, %{x: 100, y: 100}, ctx.opts)
+               World.move(session.id, %{x: 100, y: 100}, ctx.opts)
     end
   end
 
@@ -113,11 +132,16 @@ defmodule Core.World.AllPlanetRegionsIntegrationTest do
     collision = %Position{x: 100_000.0 + 12_000.0, y: 100_000.0, z: 0.0}
 
     assert PlanetaryProximity.warning(outside, definition) == nil
+
     assert %{level: :critical, planet_id: "world-a"} =
-      PlanetaryProximity.warning(dangerous, definition)
-    assert {:hit, _position} = PlanetaryCollision.first_contact(
-      dangerous, collision, definition.planet.center,
-      definition.planet.exclusion_radius
-    )
+             PlanetaryProximity.warning(dangerous, definition)
+
+    assert {:hit, _position} =
+             PlanetaryCollision.first_contact(
+               dangerous,
+               collision,
+               definition.planet.center,
+               definition.planet.exclusion_radius
+             )
   end
 end

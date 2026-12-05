@@ -8,8 +8,16 @@ defmodule Core.World.MapDefinition do
   @starting_map_id "1-1"
 
   @enforce_keys [:id, :name, :width, :height, :spawn]
-  defstruct [:id, :name, :width, :height, :spawn,
-             altitude_min: -3_000, altitude_max: 3_000, planet: nil]
+  defstruct [
+    :id,
+    :name,
+    :width,
+    :height,
+    :spawn,
+    altitude_min: -3_000,
+    altitude_max: 3_000,
+    planet: nil
+  ]
 
   @type t :: %__MODULE__{
           id: String.t(),
@@ -55,8 +63,10 @@ defmodule Core.World.MapDefinition do
   defp position(%Position{} = position), do: position
   defp position({x, y, z}), do: %Position{x: x, y: y, z: z}
   defp position({x, y}), do: %Position{x: x, y: y}
+
   defp position(%{x: x, y: y} = input),
     do: %Position{x: x, y: y, z: Map.get(input, :z, 0.0)}
+
   defp position(%{"x" => x, "y" => y} = input),
     do: %Position{x: x, y: y, z: Map.get(input, "z", 0.0)}
 

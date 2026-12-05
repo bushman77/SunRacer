@@ -2,15 +2,24 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content={
-      if assigns[:viewport_fit_cover],
-        do: "width=device-width, initial-scale=1, viewport-fit=cover",
-        else: "width=device-width, initial-scale=1"
-    } />
+    <meta
+      name="viewport"
+      content={
+        if assigns[:viewport_fit_cover],
+          do: "width=device-width, initial-scale=1, viewport-fit=cover",
+          else: "width=device-width, initial-scale=1"
+      }
+    />
     <meta name="csrf-token" content={get_csrf_token()} />
     <meta name="theme-color" content="#030914" />
-    <meta name="description" content="SpaceNova is an original multiplayer space adventure set in a living Solar System. Explore, trade and fight." />
-    <.live_title default="SpaceNova" suffix={if(assigns[:spacenova_home], do: "", else: " · SpaceNova")}>
+    <meta
+      name="description"
+      content="SpaceNova is an original multiplayer space adventure set in a living Solar System. Explore, trade and fight."
+    />
+    <.live_title
+      default="SpaceNova"
+      suffix={if(assigns[:spacenova_home], do: "", else: " · SpaceNova")}
+    >
       {assigns[:page_title]}
     </.live_title>
     <link phx-track-static rel="stylesheet" href={~p"/assets/css/app.css"} />

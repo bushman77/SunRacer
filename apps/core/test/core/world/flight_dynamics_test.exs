@@ -10,26 +10,40 @@ defmodule Core.World.FlightDynamicsTest do
 
   defp ship do
     %Entity{
-      id: 1, kind: :player, player_id: 1, session_id: 1,
+      id: 1,
+      kind: :player,
+      player_id: 1,
+      session_id: 1,
       position: %Position{x: 1000.0, y: 1000.0},
-      speed: 200.0, hull: 100, max_hull: 100, shields: 0, max_shields: 0,
-      shield_absorption: 0.0, damage: 1, attack_range: 720.0,
-      attack_cooldown_ticks: 1, next_attack_tick: 0, status: :alive
+      speed: 200.0,
+      hull: 100,
+      max_hull: 100,
+      shields: 0,
+      max_shields: 0,
+      shield_absorption: 0.0,
+      damage: 1,
+      attack_range: 720.0,
+      attack_cooldown_ticks: 1,
+      next_attack_tick: 0,
+      status: :alive
     }
   end
 
   test "flight dynamics preserves travel segments for fatal swept collision resolution" do
-    map = Core.Universe.OrbitalEntry.planet_maps()
+    map =
+      Core.Universe.OrbitalEntry.planet_maps()
       |> Enum.find(&(&1.id == "sol:venus"))
+
     planet = map.planet
     boundary = planet.exclusion_radius
     centre = planet.center
 
-    approaching = %{ship() |
-      position: %Position{x: centre.x + boundary + 3.0, y: centre.y, z: centre.z},
-      flight_mode: :newtonian,
-      velocity: %{x: -100.0, y: 0.0, z: 0.0},
-      cruise_speed: 30.0
+    approaching = %{
+      ship()
+      | position: %Position{x: centre.x + boundary + 3.0, y: centre.y, z: centre.z},
+        flight_mode: :newtonian,
+        velocity: %{x: -100.0, y: 0.0, z: 0.0},
+        cruise_speed: 30.0
     }
 
     moved = FlightDynamics.step(approaching, map, 0.1, 1)
@@ -46,20 +60,31 @@ defmodule Core.World.FlightDynamicsTest do
   test "planetary radius restrictions never apply to old combat fixtures" do
     map = MapDefinition.starting_map()
     assert map.planet == nil
-    approaching = %{ship() |
-      position: %Position{x: 1000.0, y: 1000.0},
-      flight_mode: :newtonian,
-      velocity: %{x: 100.0, y: 0.0, z: 0.0}
+
+    approaching = %{
+      ship()
+      | position: %Position{x: 1000.0, y: 1000.0},
+        flight_mode: :newtonian,
+        velocity: %{x: 100.0, y: 0.0, z: 0.0}
     }
+
     advanced = FlightDynamics.step(approaching, map, 0.1, 1)
     assert advanced.position.x > 1000.0
   end
 
   test "after rolling 90 degrees, pitch follows ship-local right axis" do
     map = MapDefinition.starting_map()
-    rolled = %{ship() | orientation: Orientation.from_angles(%{
-      yaw: 0.0, pitch: 0.0, roll: :math.pi() / 2
-    })}
+
+    rolled = %{
+      ship()
+      | orientation:
+          Orientation.from_angles(%{
+            yaw: 0.0,
+            pitch: 0.0,
+            roll: :math.pi() / 2
+          })
+    }
+
     {:ok, control} = FlightDynamics.controls(rolled, %{pitch: 1.0, throttle: 1.0}, 0)
     moving = FlightDynamics.step(control, map, 0.2, 1)
     nose = FlightDynamics.forward(moving)
@@ -72,9 +97,17 @@ defmodule Core.World.FlightDynamicsTest do
 
   test "pitch after yaw follows current heading, not spawn north" do
     map = MapDefinition.starting_map()
-    east = %{ship() | orientation: Orientation.from_angles(%{
-      yaw: :math.pi() / 2, pitch: 0.0, roll: 0.0
-    })}
+
+    east = %{
+      ship()
+      | orientation:
+          Orientation.from_angles(%{
+            yaw: :math.pi() / 2,
+            pitch: 0.0,
+            roll: 0.0
+          })
+    }
+
     {:ok, control} = FlightDynamics.controls(east, %{pitch: 1.0, throttle: 1.0}, 0)
     moving = FlightDynamics.step(control, map, 0.2, 1)
     nose = FlightDynamics.forward(moving)
@@ -87,9 +120,17 @@ defmodule Core.World.FlightDynamicsTest do
 
   test "yaw after roll acts around the rotated local up axis" do
     map = MapDefinition.starting_map()
-    rolled = %{ship() | orientation: Orientation.from_angles(%{
-      yaw: 0.0, pitch: 0.0, roll: :math.pi() / 2
-    })}
+
+    rolled = %{
+      ship()
+      | orientation:
+          Orientation.from_angles(%{
+            yaw: 0.0,
+            pitch: 0.0,
+            roll: :math.pi() / 2
+          })
+    }
+
     {:ok, control} = FlightDynamics.controls(rolled, %{yaw: 1.0}, 0)
     turned = FlightDynamics.step(control, map, 0.2, 1)
     assert_in_delta FlightDynamics.forward(turned).x, 0.0, 1.0e-8
@@ -108,6 +149,7 @@ defmodule Core.World.FlightDynamicsTest do
     assert abs(braked.velocity.y) < abs(first.velocity.y)
 
     {:ok, reverse} = FlightDynamics.controls(braked, %{throttle: -1.0}, 2)
+
     final =
       Enum.reduce(3..20, reverse, fn tick, current ->
         FlightDynamics.step(current, map, 0.1, tick)
@@ -141,11 +183,15 @@ defmodule Core.World.FlightDynamicsTest do
 
   test "Newtonian mode coasts when the wheel selects zero thrust" do
     map = MapDefinition.starting_map()
+
     {:ok, launched} =
       FlightDynamics.controls(ship(), %{throttle: 1.0, mode: "newtonian"}, 0)
+
     moving = FlightDynamics.step(launched, map, 0.1, 1)
+
     {:ok, neutral} =
       FlightDynamics.controls(moving, %{throttle: 0.0, mode: "newtonian"}, 1)
+
     coast = FlightDynamics.step(neutral, map, 0.1, 2)
 
     assert coast.position.y < moving.position.y
@@ -163,10 +209,13 @@ defmodule Core.World.FlightDynamicsTest do
 
     # Pilot turns to face east before accelerating further. The last
     # northward velocity must not dictate the new cruise travel direction.
-    facing_east = %{moving_north |
-      attitude: %{yaw: :math.pi() / 2, pitch: 0.0, roll: 0.0},
-      orientation: nil,
-      angular_velocity: %{yaw: 0.0, pitch: 0.0, roll: 0.0}}
+    facing_east = %{
+      moving_north
+      | attitude: %{yaw: :math.pi() / 2, pitch: 0.0, roll: 0.0},
+        orientation: nil,
+        angular_velocity: %{yaw: 0.0, pitch: 0.0, roll: 0.0}
+    }
+
     {:ok, thrusting_east} = FlightDynamics.controls(facing_east, %{throttle: 1.0}, 1)
     after_turn = FlightDynamics.step(thrusting_east, map, 0.1, 2)
 
@@ -218,9 +267,14 @@ defmodule Core.World.FlightDynamicsTest do
 
   test "Newtonian-to-Cruise transition aligns retained forward momentum with nose" do
     map = MapDefinition.starting_map()
-    drifting = %{ship() | flight_mode: :newtonian,
-      attitude: %{yaw: :math.pi() / 2, pitch: 0.0, roll: 0.0},
-      velocity: %{x: 40.0, y: -60.0, z: 0.0}}
+
+    drifting = %{
+      ship()
+      | flight_mode: :newtonian,
+        attitude: %{yaw: :math.pi() / 2, pitch: 0.0, roll: 0.0},
+        velocity: %{x: 40.0, y: -60.0, z: 0.0}
+    }
+
     {:ok, cruise} =
       FlightDynamics.controls(drifting, %{mode: "cruise", throttle: 0.0}, 2)
 
@@ -237,9 +291,13 @@ defmodule Core.World.FlightDynamicsTest do
 
   test "cruise bleeds retained drift to zero instead of deleting it" do
     map = MapDefinition.starting_map()
-    drifting = %{ship() | flight_mode: :newtonian,
-      attitude: %{yaw: :math.pi() / 2, pitch: 0.0, roll: 0.0},
-      velocity: %{x: 0.0, y: -60.0, z: 0.0}}
+
+    drifting = %{
+      ship()
+      | flight_mode: :newtonian,
+        attitude: %{yaw: :math.pi() / 2, pitch: 0.0, roll: 0.0},
+        velocity: %{x: 0.0, y: -60.0, z: 0.0}
+    }
 
     # Nose is +x, all 60 u/s of motion is across it: the worst case for the
     # old behaviour, which cancelled every bit of it in a single tick.
@@ -304,8 +362,7 @@ defmodule Core.World.FlightDynamicsTest do
     fast = burn(started, map, 1..120, 0)
 
     before = :math.atan2(fast.velocity.x, -fast.velocity.y)
-    across = %{fast | attitude: %{yaw: :math.pi() / 2, pitch: 0.0, roll: 0.0},
-                      orientation: nil}
+    across = %{fast | attitude: %{yaw: :math.pi() / 2, pitch: 0.0, roll: 0.0}, orientation: nil}
     {:ok, across} = FlightDynamics.controls(across, %{throttle: 1.0, mode: "newtonian"}, 121)
 
     swung = burn(across, map, 122..131, 0)
@@ -343,8 +400,7 @@ defmodule Core.World.FlightDynamicsTest do
     centre = %Position{x: map.width / 2.0, y: map.height / 2.0, z: 0.0}
 
     Enum.reduce(ticks, entity, fn tick, current ->
-      %{FlightDynamics.step(%{current | position: centre}, map, 0.1, tick) |
-        position: centre}
+      %{FlightDynamics.step(%{current | position: centre}, map, 0.1, tick) | position: centre}
     end)
   end
 
@@ -361,11 +417,17 @@ defmodule Core.World.FlightDynamicsTest do
 
   test "Newtonian thrust follows nose but retains existing sideways inertia" do
     map = MapDefinition.starting_map()
-    drifting_north = %{ship() | flight_mode: :newtonian,
-      attitude: %{yaw: :math.pi() / 2, pitch: 0.0, roll: 0.0},
-      velocity: %{x: 0.0, y: -40.0, z: 0.0}}
+
+    drifting_north = %{
+      ship()
+      | flight_mode: :newtonian,
+        attitude: %{yaw: :math.pi() / 2, pitch: 0.0, roll: 0.0},
+        velocity: %{x: 0.0, y: -40.0, z: 0.0}
+    }
+
     {:ok, thrust} =
       FlightDynamics.controls(drifting_north, %{mode: "newtonian", throttle: 1.0}, 0)
+
     after_thrust = FlightDynamics.step(thrust, map, 0.1, 1)
 
     assert after_thrust.velocity.x > 0
@@ -397,18 +459,25 @@ defmodule Core.World.FlightDynamicsTest do
     assert oriented.attitude.pitch > 0.0
     assert oriented.position.z > 0.0
 
-    at_edge = %{oriented | flight_mode: :newtonian,
-                              position: %Position{x: 1000.0, y: 1000.0, z: 2999.0},
-                              velocity: %{x: 0.0, y: 0.0, z: 500.0}}
+    at_edge = %{
+      oriented
+      | flight_mode: :newtonian,
+        position: %Position{x: 1000.0, y: 1000.0, z: 2999.0},
+        velocity: %{x: 0.0, y: 0.0, z: 500.0}
+    }
+
     clamped = FlightDynamics.step(at_edge, map, 0.1, 2)
     assert clamped.position.z <= 3000.0
     assert clamped.velocity.z == 0.0
   end
 
   test "malformed input cannot change the ship or override its route" do
-    flight = %{ship() | destination: %Position{x: 1500.0, y: 1000.0},
-                        route_waypoints: [%Position{x: 1800.0, y: 1000.0}],
-                        navigation_mode: :autopilot}
+    flight = %{
+      ship()
+      | destination: %Position{x: 1500.0, y: 1000.0},
+        route_waypoints: [%Position{x: 1800.0, y: 1000.0}],
+        navigation_mode: :autopilot
+    }
 
     assert {:error, :invalid_flight_controls} =
              FlightDynamics.controls(flight, %{throttle: 2.0}, 0)
@@ -431,9 +500,9 @@ defmodule Core.World.FlightDynamicsTest do
     map = MapDefinition.starting_map()
 
     {:ok, keyboard} = FlightDynamics.controls(ship(), %{yaw: 1.0, pitch: 1.0}, 0)
+
     {:ok, mouse} =
-      FlightDynamics.controls(ship(),
-        %{yaw: 1.0, pitch: 1.0, mouse_steering: true}, 0)
+      FlightDynamics.controls(ship(), %{yaw: 1.0, pitch: 1.0, mouse_steering: true}, 0)
 
     keyboard_first = FlightDynamics.step(keyboard, map, 0.1, 1)
     mouse_first = FlightDynamics.step(mouse, map, 0.1, 1)
@@ -460,8 +529,8 @@ defmodule Core.World.FlightDynamicsTest do
     # Releasing mouse capture reverts to the keyboard profile, including
     # bounded angular braking rather than an abrupt physical attitude jump.
     {:ok, released} =
-      FlightDynamics.controls(mouse_full,
-        %{yaw: 0.0, pitch: 0.0, mouse_steering: false}, 10)
+      FlightDynamics.controls(mouse_full, %{yaw: 0.0, pitch: 0.0, mouse_steering: false}, 10)
+
     braking = FlightDynamics.step(released, map, 0.1, 11)
 
     assert braking.angular_velocity.yaw < mouse_full.angular_velocity.yaw
@@ -472,18 +541,22 @@ defmodule Core.World.FlightDynamicsTest do
 
   test "mouse neutral preserves rates until tick and brakes progressively" do
     map = MapDefinition.starting_map()
+
     {:ok, captured} =
-      FlightDynamics.controls(ship(),
-        %{yaw: 1.0, pitch: -1.0, mouse_steering: true}, 0)
-    rotating = Enum.reduce(1..4, captured, fn tick, current ->
-      FlightDynamics.step(current, map, 0.1, tick)
-    end)
+      FlightDynamics.controls(ship(), %{yaw: 1.0, pitch: -1.0, mouse_steering: true}, 0)
+
+    rotating =
+      Enum.reduce(1..4, captured, fn tick, current ->
+        FlightDynamics.step(current, map, 0.1, tick)
+      end)
+
     deg = 180.0 / :math.pi()
     assert_in_delta rotating.angular_velocity.yaw * deg, 150.0, 1.0e-6
     assert_in_delta rotating.angular_velocity.pitch * deg, -135.0, 1.0e-6
+
     {:ok, neutral} =
-      FlightDynamics.controls(rotating,
-        %{yaw: 0.0, pitch: 0.0, mouse_steering: true}, 4)
+      FlightDynamics.controls(rotating, %{yaw: 0.0, pitch: 0.0, mouse_steering: true}, 4)
+
     assert neutral.angular_velocity == rotating.angular_velocity
     assert neutral.orientation == rotating.orientation
     assert neutral.attitude == rotating.attitude
@@ -492,27 +565,38 @@ defmodule Core.World.FlightDynamicsTest do
     assert_in_delta braking.angular_velocity.pitch * deg, -85.0, 1.0e-6
     assert braking.attitude.yaw > rotating.attitude.yaw
     assert braking.attitude.pitch < rotating.attitude.pitch
-    stopped = Enum.reduce(6..8, braking, fn tick, current ->
-      FlightDynamics.step(current, map, 0.1, tick)
-    end)
+
+    stopped =
+      Enum.reduce(6..8, braking, fn tick, current ->
+        FlightDynamics.step(current, map, 0.1, tick)
+      end)
+
     assert stopped.angular_velocity.yaw == 0.0
     assert stopped.angular_velocity.pitch == 0.0
   end
 
   test "neutral followed by movement within ONE tick cannot restart at zero" do
     map = MapDefinition.starting_map()
+
     {:ok, started} =
       FlightDynamics.controls(ship(), %{yaw: 1.0, mouse_steering: true}, 0)
-    turning = Enum.reduce(1..3, started, fn tick, entity ->
-      FlightDynamics.step(entity, map, 0.1, tick)
-    end)
+
+    turning =
+      Enum.reduce(1..3, started, fn tick, entity ->
+        FlightDynamics.step(entity, map, 0.1, tick)
+      end)
+
     deg = 180.0 / :math.pi()
     assert_in_delta turning.angular_velocity.yaw * deg, 126.0, 1.0e-6
+
     {:ok, briefly_neutral} =
       FlightDynamics.controls(turning, %{yaw: 0.0, mouse_steering: true}, 3)
+
     assert briefly_neutral.angular_velocity.yaw == turning.angular_velocity.yaw
+
     {:ok, resumed} =
       FlightDynamics.controls(briefly_neutral, %{yaw: 1.0, mouse_steering: true}, 3)
+
     assert resumed.angular_velocity.yaw == turning.angular_velocity.yaw
     next = FlightDynamics.step(resumed, map, 0.1, 4)
     assert_in_delta next.angular_velocity.yaw * deg, 150.0, 1.0e-6
@@ -521,14 +605,18 @@ defmodule Core.World.FlightDynamicsTest do
 
   test "one neutral mouse axis brakes while other axis continues" do
     map = MapDefinition.starting_map()
+
     {:ok, started} =
       FlightDynamics.controls(ship(), %{yaw: 1.0, pitch: 1.0, mouse_steering: true}, 0)
-    rotating = Enum.reduce(1..4, started, fn tick, entity ->
-      FlightDynamics.step(entity, map, 0.1, tick)
-    end)
+
+    rotating =
+      Enum.reduce(1..4, started, fn tick, entity ->
+        FlightDynamics.step(entity, map, 0.1, tick)
+      end)
+
     {:ok, vertical_only} =
-      FlightDynamics.controls(rotating,
-        %{yaw: 0.0, pitch: 1.0, mouse_steering: true}, 4)
+      FlightDynamics.controls(rotating, %{yaw: 0.0, pitch: 1.0, mouse_steering: true}, 4)
+
     assert vertical_only.angular_velocity == rotating.angular_velocity
     next = FlightDynamics.step(vertical_only, map, 0.1, 5)
     assert next.angular_velocity.yaw > 0.0
@@ -538,14 +626,15 @@ defmodule Core.World.FlightDynamicsTest do
 
   test "releasing mouse capture cancels residual mouse angular velocity" do
     map = MapDefinition.starting_map()
+
     {:ok, captured} =
-      FlightDynamics.controls(ship(),
-        %{yaw: 1.0, pitch: 1.0, mouse_steering: true}, 0)
+      FlightDynamics.controls(ship(), %{yaw: 1.0, pitch: 1.0, mouse_steering: true}, 0)
+
     rotating = FlightDynamics.step(captured, map, 0.1, 1)
 
     {:ok, released} =
-      FlightDynamics.controls(rotating,
-        %{yaw: 0.0, pitch: 0.0, mouse_steering: false}, 1)
+      FlightDynamics.controls(rotating, %{yaw: 0.0, pitch: 0.0, mouse_steering: false}, 1)
+
     assert released.angular_velocity.yaw == 0.0
     assert released.angular_velocity.pitch == 0.0
 
@@ -558,8 +647,10 @@ defmodule Core.World.FlightDynamicsTest do
 
   test "stale mouse-only input also snaps to neutral on expiry" do
     map = MapDefinition.starting_map()
+
     {:ok, captured} =
       FlightDynamics.controls(ship(), %{yaw: 1.0, mouse_steering: true}, 0)
+
     after_expiry =
       Enum.reduce(1..16, captured, fn tick, current ->
         FlightDynamics.step(current, map, 0.1, tick)
@@ -570,11 +661,13 @@ defmodule Core.World.FlightDynamicsTest do
 
   test "untrusted mouse steering mode must be boolean and cannot override rotation bounds" do
     assert {:error, :invalid_flight_controls} =
-      FlightDynamics.controls(ship(), %{yaw: 1.0, mouse_steering: "fast"}, 0)
+             FlightDynamics.controls(ship(), %{yaw: 1.0, mouse_steering: "fast"}, 0)
+
     assert {:error, :invalid_flight_controls} =
-      FlightDynamics.controls(ship(), %{yaw: 8.0, mouse_steering: true}, 0)
+             FlightDynamics.controls(ship(), %{yaw: 8.0, mouse_steering: true}, 0)
+
     assert {:error, :invalid_flight_controls} =
-      FlightDynamics.controls(ship(), %{pitch: -8.0, mouse_steering: true}, 0)
+             FlightDynamics.controls(ship(), %{pitch: -8.0, mouse_steering: true}, 0)
   end
 
   test "a held pitch key ramps smoothly to a capped rate without jumping" do
@@ -600,6 +693,7 @@ defmodule Core.World.FlightDynamicsTest do
   test "releasing steering brakes smoothly and stops without snap or reverse" do
     map = MapDefinition.starting_map()
     {:ok, started} = FlightDynamics.controls(ship(), %{yaw: 1.0}, 0)
+
     turning =
       Enum.reduce(1..5, started, fn tick, current ->
         FlightDynamics.step(current, map, 0.1, tick)
@@ -611,9 +705,11 @@ defmodule Core.World.FlightDynamicsTest do
     assert first.angular_velocity.yaw < turning.angular_velocity.yaw
     assert first.attitude.yaw > turning.attitude.yaw
 
-    stopped = Enum.reduce(7..15, first, fn tick, current ->
-      FlightDynamics.step(current, map, 0.1, tick)
-    end)
+    stopped =
+      Enum.reduce(7..15, first, fn tick, current ->
+        FlightDynamics.step(current, map, 0.1, tick)
+      end)
+
     assert stopped.angular_velocity.yaw == 0.0
     assert stopped.attitude.yaw > turning.attitude.yaw
     assert stopped.attitude.yaw < turning.attitude.yaw + 0.2
@@ -622,9 +718,12 @@ defmodule Core.World.FlightDynamicsTest do
   test "opposite steering must decelerate before changing sign" do
     map = MapDefinition.starting_map()
     {:ok, started} = FlightDynamics.controls(ship(), %{roll: 1.0}, 0)
-    turning = Enum.reduce(1..6, started, fn tick, current ->
-      FlightDynamics.step(current, map, 0.1, tick)
-    end)
+
+    turning =
+      Enum.reduce(1..6, started, fn tick, current ->
+        FlightDynamics.step(current, map, 0.1, tick)
+      end)
+
     assert turning.angular_velocity.roll > 0
 
     {:ok, reverse} = FlightDynamics.controls(turning, %{roll: -1.0}, 6)
@@ -632,18 +731,22 @@ defmodule Core.World.FlightDynamicsTest do
     assert first.angular_velocity.roll < turning.angular_velocity.roll
     assert first.angular_velocity.roll > 0
 
-    backwards = Enum.reduce(8..15, first, fn tick, current ->
-      FlightDynamics.step(current, map, 0.1, tick)
-    end)
+    backwards =
+      Enum.reduce(8..15, first, fn tick, current ->
+        FlightDynamics.step(current, map, 0.1, tick)
+      end)
+
     assert backwards.angular_velocity.roll < 0.0
   end
 
   test "stale rotational inputs brake to zero instead of rotating forever" do
     map = MapDefinition.starting_map()
     {:ok, started} = FlightDynamics.controls(ship(), %{yaw: 1.0}, 0)
-    after_expiry = Enum.reduce(1..16, started, fn tick, current ->
-      FlightDynamics.step(current, map, 0.1, tick)
-    end)
+
+    after_expiry =
+      Enum.reduce(1..16, started, fn tick, current ->
+        FlightDynamics.step(current, map, 0.1, tick)
+      end)
 
     assert after_expiry.angular_velocity.yaw == 0.0
   end
@@ -690,9 +793,12 @@ defmodule Core.World.FlightDynamicsTest do
     # while the server brakes. The *rate* must immediately decrease.
     assert descending.angular_velocity.pitch < rising.angular_velocity.pitch
     {:ok, sustained} = FlightDynamics.controls(descending, %{pitch: -1.0}, 2)
-    reversed = Enum.reduce(3..8, sustained, fn tick, current ->
-      FlightDynamics.step(current, map, 0.2, tick)
-    end)
+
+    reversed =
+      Enum.reduce(3..8, sustained, fn tick, current ->
+        FlightDynamics.step(current, map, 0.2, tick)
+      end)
+
     assert reversed.attitude.pitch < rising.attitude.pitch
     assert reversed.angular_velocity.pitch < 0.0
   end

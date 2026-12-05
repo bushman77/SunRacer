@@ -14,7 +14,8 @@ defmodule SunracerWeb.Application do
       SunracerWeb.ChatLimiter,
       SunracerWeb.PilotPresence,
       SunracerWeb.PartyManager,
-      {SunracerWeb.TerrainStore, directory: Application.get_env(:sunracer_web, :terrain_pack_directory)},
+      {SunracerWeb.TerrainStore,
+       directory: Application.get_env(:sunracer_web, :terrain_pack_directory)},
       # Start a worker by calling: SunracerWeb.Worker.start_link(arg)
       # {SunracerWeb.Worker, arg},
       # Start to serve requests, typically the last entry

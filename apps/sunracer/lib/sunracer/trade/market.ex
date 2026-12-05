@@ -91,8 +91,14 @@ defmodule Sunracer.Trade.Market do
     @goods
     |> Enum.map(fn {id, %{sell: sell, stocked: stocked}} ->
       {:ok, item} = Catalog.fetch(id)
-      %{id: id, name: item.name, mass_tonnes: item.mass_tonnes,
-        sell_price: sell, buy_price: if(stocked, do: markup(sell))}
+
+      %{
+        id: id,
+        name: item.name,
+        mass_tonnes: item.mass_tonnes,
+        sell_price: sell,
+        buy_price: if(stocked, do: markup(sell))
+      }
     end)
     |> Enum.sort_by(& &1.name)
   end

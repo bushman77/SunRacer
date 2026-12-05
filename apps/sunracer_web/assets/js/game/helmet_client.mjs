@@ -893,6 +893,7 @@ syncStationState(map) {
   this.stationPilots = this.docked && Array.isArray(map.station_pilots) ? map.station_pilots : []
   this.stationAttendants = Array.isArray(map.station_attendants)
     ? map.station_attendants : []
+  this.surfaceStructureBoxes = map.surface_structure_boxes || []
   this.orbitalBase = map.orbital_base || null
 }
 

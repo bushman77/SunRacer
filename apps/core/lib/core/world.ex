@@ -21,10 +21,22 @@ defmodule Core.World do
     sessions = Keyword.get(opts, :sessions, SessionManager)
 
     if MapServer.available?(registry, map_id) do
-      with {:ok, session} <- SessionManager.open(sessions, player_id, map_id,
-          Keyword.get(opts, :ship_instance_id)),
-           {:ok, _entity} <- join_or_close(registry, sessions, session, stats,
-             Keyword.get(opts, :entry), Keyword.get(opts, :combat_condition)) do
+      with {:ok, session} <-
+             SessionManager.open(
+               sessions,
+               player_id,
+               map_id,
+               Keyword.get(opts, :ship_instance_id)
+             ),
+           {:ok, _entity} <-
+             join_or_close(
+               registry,
+               sessions,
+               session,
+               stats,
+               Keyword.get(opts, :entry),
+               Keyword.get(opts, :combat_condition)
+             ) do
         {:ok, session}
       end
     else
@@ -37,30 +49,51 @@ defmodule Core.World do
   owns: the Green Starbase bay, or a dockable planetary forward base.
   """
   def dock(session_id, opts \\ []) do
-    with {:ok, session} <- fetch_session(
-           Keyword.get(opts, :sessions, SessionManager), session_id),
+    with {:ok, session} <-
+           fetch_session(
+             Keyword.get(opts, :sessions, SessionManager),
+             session_id
+           ),
          :ok <- require_undocked(session, opts) do
-      MapServer.dock(Keyword.get(opts, :registry, Core.World.Registry),
-        session.map_id, session.id, session.entity_id)
+      MapServer.dock(
+        Keyword.get(opts, :registry, Core.World.Registry),
+        session.map_id,
+        session.id,
+        session.entity_id
+      )
     end
   end
 
   @doc "Launch the authenticated docked ship from a server-owned safe position."
   def launch(session_id, opts \\ []) do
-    with {:ok, session} <- fetch_session(
-           Keyword.get(opts, :sessions, SessionManager), session_id),
+    with {:ok, session} <-
+           fetch_session(
+             Keyword.get(opts, :sessions, SessionManager),
+             session_id
+           ),
          :ok <- require_at_docked_station(session, opts) do
-      MapServer.launch(Keyword.get(opts, :registry, Core.World.Registry),
-        session.map_id, session.id, session.entity_id)
+      MapServer.launch(
+        Keyword.get(opts, :registry, Core.World.Registry),
+        session.map_id,
+        session.id,
+        session.entity_id
+      )
     end
   end
 
   @doc "Scripted story repair of the authenticated pilot's parked ship."
   def station_patch_hull(session_id, opts \\ []) do
-    with {:ok, session} <- fetch_session(
-           Keyword.get(opts, :sessions, SessionManager), session_id) do
-      MapServer.station_patch_hull(Keyword.get(opts, :registry, Core.World.Registry),
-        session.map_id, session.id, session.entity_id)
+    with {:ok, session} <-
+           fetch_session(
+             Keyword.get(opts, :sessions, SessionManager),
+             session_id
+           ) do
+      MapServer.station_patch_hull(
+        Keyword.get(opts, :registry, Core.World.Registry),
+        session.map_id,
+        session.id,
+        session.entity_id
+      )
     end
   end
 
@@ -83,28 +116,51 @@ defmodule Core.World do
   records written before station identity existed still restore.
   """
   def restore_dock(session_id, opts \\ []) do
-    with {:ok, session} <- fetch_session(
-           Keyword.get(opts, :sessions, SessionManager), session_id) do
-      MapServer.restore_dock(Keyword.get(opts, :registry, Core.World.Registry),
-        session.map_id, session.id, session.entity_id,
-        Keyword.get(opts, :station_id))
+    with {:ok, session} <-
+           fetch_session(
+             Keyword.get(opts, :sessions, SessionManager),
+             session_id
+           ) do
+      MapServer.restore_dock(
+        Keyword.get(opts, :registry, Core.World.Registry),
+        session.map_id,
+        session.id,
+        session.entity_id,
+        Keyword.get(opts, :station_id)
+      )
     end
   end
 
   @doc "Station walking is authoritative and only available while docked."
   def station_walk(session_id, input, opts \\ []) do
-    with {:ok, session} <- fetch_session(
-           Keyword.get(opts, :sessions, SessionManager), session_id) do
-      MapServer.station_walk(Keyword.get(opts, :registry, Core.World.Registry),
-        session.map_id, session.id, session.entity_id, input)
+    with {:ok, session} <-
+           fetch_session(
+             Keyword.get(opts, :sessions, SessionManager),
+             session_id
+           ) do
+      MapServer.station_walk(
+        Keyword.get(opts, :registry, Core.World.Registry),
+        session.map_id,
+        session.id,
+        session.entity_id,
+        input
+      )
     end
   end
 
   def station_look(session_id, input, opts \\ []) do
-    with {:ok, session} <- fetch_session(
-           Keyword.get(opts, :sessions, SessionManager), session_id) do
-      MapServer.station_look(Keyword.get(opts, :registry, Core.World.Registry),
-        session.map_id, session.id, session.entity_id, input)
+    with {:ok, session} <-
+           fetch_session(
+             Keyword.get(opts, :sessions, SessionManager),
+             session_id
+           ) do
+      MapServer.station_look(
+        Keyword.get(opts, :registry, Core.World.Registry),
+        session.map_id,
+        session.id,
+        session.entity_id,
+        input
+      )
     end
   end
 
@@ -114,59 +170,110 @@ defmodule Core.World do
   ("outfitting" by default, "trade" for the Trade Exchange).
   """
   def station_purchase(session_id, callback, opts \\ []) when is_function(callback, 1) do
-    with {:ok, session} <- fetch_session(
-           Keyword.get(opts, :sessions, SessionManager), session_id) do
-      MapServer.station_purchase(Keyword.get(opts, :registry, Core.World.Registry),
-        session.map_id, session.id, session.entity_id, callback,
-        Keyword.get(opts, :attendant, "outfitting"))
+    with {:ok, session} <-
+           fetch_session(
+             Keyword.get(opts, :sessions, SessionManager),
+             session_id
+           ) do
+      MapServer.station_purchase(
+        Keyword.get(opts, :registry, Core.World.Registry),
+        session.map_id,
+        session.id,
+        session.entity_id,
+        callback,
+        Keyword.get(opts, :attendant, "outfitting")
+      )
     end
   end
 
   @doc "Trusted station fitting callback, serialized by the authoritative map process."
   def station_refit(session_id, callback, opts \\ []) when is_function(callback, 1) do
-    with {:ok, session} <- fetch_session(
-           Keyword.get(opts, :sessions, SessionManager), session_id) do
-      MapServer.station_refit(Keyword.get(opts, :registry, Core.World.Registry),
-        session.map_id, session.id, session.entity_id, callback)
+    with {:ok, session} <-
+           fetch_session(
+             Keyword.get(opts, :sessions, SessionManager),
+             session_id
+           ) do
+      MapServer.station_refit(
+        Keyword.get(opts, :registry, Core.World.Registry),
+        session.map_id,
+        session.id,
+        session.entity_id,
+        callback
+      )
     end
   end
 
   def surface_transfer(session_id, attendant_id, topic, callback, opts \\ []) do
     with {:ok, session} <- fetch_session(Keyword.get(opts, :sessions, SessionManager), session_id) do
-      MapServer.surface_transfer(Keyword.get(opts, :registry, Core.World.Registry),
-        session.map_id, session.id, session.entity_id, attendant_id, topic, callback)
+      MapServer.surface_transfer(
+        Keyword.get(opts, :registry, Core.World.Registry),
+        session.map_id,
+        session.id,
+        session.entity_id,
+        attendant_id,
+        topic,
+        callback
+      )
     end
   end
 
   def checkpoint_pose(session_id, callback, opts \\ []) do
     with {:ok, session} <- fetch_session(Keyword.get(opts, :sessions, SessionManager), session_id) do
-      MapServer.checkpoint_pose(Keyword.get(opts, :registry, Core.World.Registry),
-        session.map_id, session.id, session.entity_id, callback)
+      MapServer.checkpoint_pose(
+        Keyword.get(opts, :registry, Core.World.Registry),
+        session.map_id,
+        session.id,
+        session.entity_id,
+        callback
+      )
     end
   end
 
   def station_talk(session_id, attendant_id, topic, opts \\ []) do
-    with {:ok, session} <- fetch_session(
-           Keyword.get(opts, :sessions, SessionManager), session_id) do
-      MapServer.station_talk(Keyword.get(opts, :registry, Core.World.Registry),
-        session.map_id, session.id, session.entity_id, attendant_id, topic)
+    with {:ok, session} <-
+           fetch_session(
+             Keyword.get(opts, :sessions, SessionManager),
+             session_id
+           ) do
+      MapServer.station_talk(
+        Keyword.get(opts, :registry, Core.World.Registry),
+        session.map_id,
+        session.id,
+        session.entity_id,
+        attendant_id,
+        topic
+      )
     end
   end
 
   def restore_station_position(session_id, pose, opts \\ []) do
-    with {:ok, session} <- fetch_session(
-           Keyword.get(opts, :sessions, SessionManager), session_id) do
+    with {:ok, session} <-
+           fetch_session(
+             Keyword.get(opts, :sessions, SessionManager),
+             session_id
+           ) do
       MapServer.restore_station_position(
         Keyword.get(opts, :registry, Core.World.Registry),
-        session.map_id, session.id, session.entity_id, pose)
+        session.map_id,
+        session.id,
+        session.entity_id,
+        pose
+      )
     end
   end
 
   def docking_status(session_id, opts \\ []) do
-    with {:ok, session} <- fetch_session(
-           Keyword.get(opts, :sessions, SessionManager), session_id) do
-      MapServer.docking_status(Keyword.get(opts, :registry, Core.World.Registry),
-        session.map_id, session.id, session.entity_id)
+    with {:ok, session} <-
+           fetch_session(
+             Keyword.get(opts, :sessions, SessionManager),
+             session_id
+           ) do
+      MapServer.docking_status(
+        Keyword.get(opts, :registry, Core.World.Registry),
+        session.map_id,
+        session.id,
+        session.entity_id
+      )
     end
   end
 
@@ -207,8 +314,7 @@ defmodule Core.World do
     sessions = Keyword.get(opts, :sessions, SessionManager)
 
     with {:ok, session} <- fetch_session(sessions, session_id) do
-      MapServer.pending_tactical_cleanup(registry, session.map_id,
-        session.id, session.entity_id)
+      MapServer.pending_tactical_cleanup(registry, session.map_id, session.id, session.entity_id)
     end
   end
 
@@ -222,10 +328,15 @@ defmodule Core.World do
 
   @spec solar_set_course(pos_integer(), term(), keyword()) :: {:ok, map()} | {:error, term()}
   def solar_set_course(session_id, destination_id, opts \\ []) do
-    with {:ok, session} <- fetch_session(Keyword.get(opts, :sessions, SessionManager), session_id),
+    with {:ok, session} <-
+           fetch_session(Keyword.get(opts, :sessions, SessionManager), session_id),
          :ok <- require_undocked(session, opts),
          {:ok, navigation} <-
-           SolarNavigation.set_course(solar_navigation_server(opts), session.player_id, destination_id) do
+           SolarNavigation.set_course(
+             solar_navigation_server(opts),
+             session.player_id,
+             destination_id
+           ) do
       # Solar cruise is a separate propulsion regime. Clear any local course
       # and weapon lock once the server accepts the interplanetary course;
       # the pilot cannot fly or fight simultaneously in both regimes.
@@ -236,23 +347,32 @@ defmodule Core.World do
     end
   end
 
-
   @doc "Leave automated cruise at the current server-owned SOL position."
   def solar_enter_free_flight(session_id, opts \\ []) do
     sessions = Keyword.get(opts, :sessions, SessionManager)
     server = solar_navigation_server(opts)
+
     with {:ok, session} <- fetch_session(sessions, session_id),
          {:ok, navigation} <- SolarNavigation.snapshot(server, session.player_id),
          :ok <- free_flight_entry_allowed(navigation),
          {:ok, %{combat: %{status: :alive}}} <-
-           MapServer.ship_condition(Keyword.get(opts, :registry, Core.World.Registry),
-             session.map_id, session.id, session.entity_id),
-         :ok <- FreeFlightRegion.ensure_started(session.player_id,
-           [registry: Keyword.get(opts, :registry, Core.World.Registry),
-            supervisor: Keyword.get(opts, :free_flight_maps,
-              Module.concat(sessions, FreeFlightMaps)),
-            solar_navigation_server: server] ++
-             Keyword.take(opts, [:tick_ms, :event_sink, :auto_tick])) do
+           MapServer.ship_condition(
+             Keyword.get(opts, :registry, Core.World.Registry),
+             session.map_id,
+             session.id,
+             session.entity_id
+           ),
+         :ok <-
+           FreeFlightRegion.ensure_started(
+             session.player_id,
+             [
+               registry: Keyword.get(opts, :registry, Core.World.Registry),
+               supervisor:
+                 Keyword.get(opts, :free_flight_maps, Module.concat(sessions, FreeFlightMaps)),
+               solar_navigation_server: server
+             ] ++
+               Keyword.take(opts, [:tick_ms, :event_sink, :auto_tick])
+           ) do
       SolarNavigation.enter_free_flight(server, session.player_id)
     else
       {:ok, %{combat: %{status: :destroyed}}} -> {:error, :ship_destroyed}
@@ -264,6 +384,7 @@ defmodule Core.World do
   def solar_resume_cruise(session_id, opts \\ []) do
     sessions = Keyword.get(opts, :sessions, SessionManager)
     registry = Keyword.get(opts, :registry, Core.World.Registry)
+
     with {:ok, session} <- fetch_session(sessions, session_id),
          true <- session.map_id == FreeFlightRegion.map_id(session.player_id),
          {:ok, %{combat: %{status: :alive}}} <-
@@ -297,7 +418,11 @@ defmodule Core.World do
   def solar_resolve_encounter(session_id, encounter_id, choice, opts \\ []) do
     with {:ok, session} <- fetch_session(Keyword.get(opts, :sessions, SessionManager), session_id) do
       SolarNavigation.resolve_encounter(
-        solar_navigation_server(opts), session.player_id, encounter_id, choice)
+        solar_navigation_server(opts),
+        session.player_id,
+        encounter_id,
+        choice
+      )
     end
   end
 
@@ -324,16 +449,30 @@ defmodule Core.World do
         |> Map.put(:surrender_at, Map.get(tactical, :surrender_at))
         |> Map.put(:private_to, Map.get(tactical, :private_to))
 
-      case MapServer.start_solar_tactical(registry, session.map_id, session.id,
-             session.entity_id, encounter_id, tactical.call_sign,
-             tactical.ship_class, aggressive?, route) do
+      case MapServer.start_solar_tactical(
+             registry,
+             session.map_id,
+             session.id,
+             session.entity_id,
+             encounter_id,
+             tactical.call_sign,
+             tactical.ship_class,
+             aggressive?,
+             route
+           ) do
         {:ok, enemy} ->
           {:ok, %{navigation: navigation, enemy: enemy}}
 
         {:error, reason} ->
           # Preserve the original modal if map combat could not be created.
-          _ = SolarNavigation.finish_tactical(
-            server, session.player_id, encounter_id, :rollback)
+          _ =
+            SolarNavigation.finish_tactical(
+              server,
+              session.player_id,
+              encounter_id,
+              :rollback
+            )
+
           {:error, reason}
       end
     end
@@ -355,16 +494,41 @@ defmodule Core.World do
     server = solar_navigation_server(opts)
 
     with {:ok, session} <- fetch_session(sessions, session_id),
-         {:ok, verified} <- MapServer.prepare_solar_tactical(registry, session.map_id,
-           session.id, session.entity_id, encounter_id, outcome),
+         {:ok, verified} <-
+           MapServer.prepare_solar_tactical(
+             registry,
+             session.map_id,
+             session.id,
+             session.entity_id,
+             encounter_id,
+             outcome
+           ),
          :ok <- persist_tactical_player(verified.player, opts),
-         {:ok, cargo_effect} <- persist_tactical_effect(
-           session.player_id, encounter_id, outcome, verified.npc, opts),
-         {:ok, navigation} <- SolarNavigation.finish_tactical(server, session.player_id,
-           encounter_id, outcome, verified.npc,
-           Map.get(cargo_effect, :strategic_debit, %{})),
-         :ok <- MapServer.complete_solar_tactical(registry, session.map_id,
-           session.id, session.entity_id, encounter_id) do
+         {:ok, cargo_effect} <-
+           persist_tactical_effect(
+             session.player_id,
+             encounter_id,
+             outcome,
+             verified.npc,
+             opts
+           ),
+         {:ok, navigation} <-
+           SolarNavigation.finish_tactical(
+             server,
+             session.player_id,
+             encounter_id,
+             outcome,
+             verified.npc,
+             Map.get(cargo_effect, :strategic_debit, %{})
+           ),
+         :ok <-
+           MapServer.complete_solar_tactical(
+             registry,
+             session.map_id,
+             session.id,
+             session.entity_id,
+             encounter_id
+           ) do
       {:ok, navigation}
     end
   end
@@ -375,8 +539,13 @@ defmodule Core.World do
     sessions = Keyword.get(opts, :sessions, SessionManager)
 
     with {:ok, session} <- fetch_session(sessions, session_id) do
-      MapServer.tactical_outcome(registry, session.map_id, session.id,
-        session.entity_id, encounter_id)
+      MapServer.tactical_outcome(
+        registry,
+        session.map_id,
+        session.id,
+        session.entity_id,
+        encounter_id
+      )
     end
   end
 
@@ -390,15 +559,20 @@ defmodule Core.World do
 
   defp persist_tactical_effect(player_id, encounter_id, outcome, verified, opts) do
     case Keyword.get(opts, :persist_tactical_effect) do
-      nil -> {:ok, %{}}
+      nil ->
+        {:ok, %{}}
+
       fun when is_function(fun, 4) ->
         fun.(player_id, encounter_id, outcome, verified)
-      _ -> {:error, :invalid_tactical_effect_callback}
+
+      _ ->
+        {:error, :invalid_tactical_effect_callback}
     end
   end
 
   defp require_undocked(session, opts) do
     registry = Keyword.get(opts, :registry, Core.World.Registry)
+
     case MapServer.docking_status(registry, session.map_id, session.id, session.entity_id) do
       {:ok, %{docked: true}} -> {:error, :ship_docked}
       {:ok, %{docked: false}} -> :ok
@@ -413,16 +587,20 @@ defmodule Core.World do
   defp require_at_docked_station(session, opts) do
     registry = Keyword.get(opts, :registry, Core.World.Registry)
 
-    case MapServer.docking_status(registry, session.map_id, session.id,
-           session.entity_id) do
+    case MapServer.docking_status(registry, session.map_id, session.id, session.entity_id) do
       {:ok, %{docked: true, station_id: station_id}} when is_binary(station_id) ->
         if station_id == Stations.green_id(),
           do: require_at_green_starbase(session, opts),
           else: :ok
 
-      {:ok, %{docked: true}} -> require_at_green_starbase(session, opts)
-      {:ok, %{docked: false}} -> {:error, :not_docked}
-      error -> error
+      {:ok, %{docked: true}} ->
+        require_at_green_starbase(session, opts)
+
+      {:ok, %{docked: false}} ->
+        {:error, :not_docked}
+
+      error ->
+        error
     end
   end
 
@@ -431,16 +609,22 @@ defmodule Core.World do
       {:error, :not_at_starbase}
     else
       case SolarNavigation.snapshot(solar_navigation_server(opts), session.player_id) do
-        {:ok, %{green_starbase_nearby: true, status: :idle,
-                location_id: nil, tactical_encounter: nil}} -> :ok
-        _ -> {:error, :not_at_starbase}
+        {:ok,
+         %{green_starbase_nearby: true, status: :idle, location_id: nil, tactical_encounter: nil}} ->
+          :ok
+
+        _ ->
+          {:error, :not_at_starbase}
       end
     end
   end
 
   defp solar_navigation_server(opts) do
-    Keyword.get(opts, :solar_navigation_server,
-      Module.concat(Keyword.get(opts, :sessions, SessionManager), SolarNavigation))
+    Keyword.get(
+      opts,
+      :solar_navigation_server,
+      Module.concat(Keyword.get(opts, :sessions, SessionManager), SolarNavigation)
+    )
   end
 
   @doc "Server-only encounter cleanup, not a client command."
@@ -471,8 +655,10 @@ defmodule Core.World do
       if is_integer(session.player_id) and session.player_id > 0 and
            session.map_id == FreeFlightRegion.map_id(session.player_id) do
         FreeFlightRegion.stop_started(session.player_id,
-          registry: registry, supervisor: Keyword.get(opts, :free_flight_maps,
-            Module.concat(sessions, FreeFlightMaps)))
+          registry: registry,
+          supervisor:
+            Keyword.get(opts, :free_flight_maps, Module.concat(sessions, FreeFlightMaps))
+        )
       else
         :ok
       end
@@ -638,12 +824,20 @@ defmodule Core.World do
     MapServer.tick(registry, map_id)
   end
 
-  defp free_flight_entry_allowed(%{status: :traveling, free_flight: false,
-        pending_encounter: nil, tactical_encounter: nil}), do: :ok
+  defp free_flight_entry_allowed(%{
+         status: :traveling,
+         free_flight: false,
+         pending_encounter: nil,
+         tactical_encounter: nil
+       }),
+       do: :ok
+
   defp free_flight_entry_allowed(%{status: :traveling, free_flight: true}),
     do: {:error, :already_in_free_flight}
+
   defp free_flight_entry_allowed(%{status: :traveling}),
     do: {:error, :encounter_decision_required}
+
   defp free_flight_entry_allowed(_), do: {:error, :no_active_course}
 
   defp require_tactical_closed(%Session{player_id: player_id}, opts)
@@ -660,19 +854,32 @@ defmodule Core.World do
   # Enforce the propulsion boundary at the authoritative game API, not
   # solely in browser controls or Phoenix. Test worlds also support
   # symbolic player IDs for deterministic combat fixtures.
-    defp require_conventional(%Session{player_id: player_id, map_id: map_id}, opts)
-        when is_integer(player_id) and player_id > 0 do
+  defp require_conventional(%Session{player_id: player_id, map_id: map_id}, opts)
+       when is_integer(player_id) and player_id > 0 do
     case SolarNavigation.snapshot(solar_navigation_server(opts), player_id) do
-      {:ok, %{status: :traveling, tactical_encounter: %{}}} -> :ok
+      {:ok, %{status: :traveling, tactical_encounter: %{}}} ->
+        :ok
+
       {:ok, %{status: :traveling, free_flight: true}} ->
         if(map_id == FreeFlightRegion.map_id(player_id),
-          do: :ok, else: {:error, :wrong_flight_region})
-      {:ok, %{status: :traveling}} -> {:error, :interplanetary_cruise_active}
+          do: :ok,
+          else: {:error, :wrong_flight_region}
+        )
+
+      {:ok, %{status: :traveling}} ->
+        {:error, :interplanetary_cruise_active}
+
       {:ok, %{status: :idle, location_id: nil}} ->
         if(map_id == FreeFlightRegion.map_id(player_id),
-          do: :ok, else: {:error, :wrong_flight_region})
-      {:ok, _navigation} -> :ok
-      error -> error
+          do: :ok,
+          else: {:error, :wrong_flight_region}
+        )
+
+      {:ok, _navigation} ->
+        :ok
+
+      error ->
+        error
     end
   end
 

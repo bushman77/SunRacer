@@ -22,7 +22,9 @@ defmodule Core.World.PlanetaryProximityTest do
     {:ok, entry} = OrbitalEntry.entry("earth", "venus", 41, 1)
     assert PlanetaryProximity.warning(entry.position, map) == nil
     assert PlanetaryProximity.level(nil) == :clear
-    assert PlanetaryProximity.warning(entry.position, Core.World.MapDefinition.starting_map()) == nil
+
+    assert PlanetaryProximity.warning(entry.position, Core.World.MapDefinition.starting_map()) ==
+             nil
   end
 
   test "warnings escalate by actual 3D distance to the server-owned lethal sphere" do
@@ -47,6 +49,7 @@ defmodule Core.World.PlanetaryProximityTest do
       y: map.planet.center.y,
       z: boundary * 1.70
     }
+
     assert PlanetaryProximity.warning(elevated, map) == nil
   end
 
@@ -57,16 +60,20 @@ defmodule Core.World.PlanetaryProximityTest do
     still_caution = PlanetaryProximity.warning(at_radius(map.planet, boundary * 1.3), map)
     critical = PlanetaryProximity.warning(at_radius(map.planet, boundary * 1.1), map)
 
-    assert %{level: :caution, previous_level: :clear, tick: 2,
-             entity_id: 12, planet_id: "venus"} =
-      PlanetaryProximity.transition(12, nil, caution, 2)
+    assert %{level: :caution, previous_level: :clear, tick: 2, entity_id: 12, planet_id: "venus"} =
+             PlanetaryProximity.transition(12, nil, caution, 2)
+
     assert PlanetaryProximity.transition(12, caution, still_caution, 3) == nil
+
     assert %{level: :critical, previous_level: :caution} =
-      PlanetaryProximity.transition(12, caution, critical, 4)
+             PlanetaryProximity.transition(12, caution, critical, 4)
+
     assert %{level: :caution, previous_level: :critical} =
-      PlanetaryProximity.transition(12, critical, caution, 5)
+             PlanetaryProximity.transition(12, critical, caution, 5)
+
     assert %{level: :clear, previous_level: :caution, clearance_km: nil} =
-      PlanetaryProximity.transition(12, caution, nil, 6)
+             PlanetaryProximity.transition(12, caution, nil, 6)
+
     assert PlanetaryProximity.transition(12, nil, nil, 7) == nil
   end
 end

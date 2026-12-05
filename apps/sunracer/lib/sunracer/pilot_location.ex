@@ -14,7 +14,18 @@ defmodule Sunracer.PilotLocation do
   """
   alias Core.Universe.Navigation.Checkpoint, as: VoyageCheckpoint
   alias Core.Universe.{FreeFlightRegion, GreenStarbase, OrbitalEntry, Stations}
-  alias Core.World.{ForwardBaseDocking, GreenStarbaseDocking, GreenStarbaseSafety, Movement, PlanetaryCollision, Position, StationSafety, StationInterior}
+
+  alias Core.World.{
+    ForwardBaseDocking,
+    GreenStarbaseDocking,
+    GreenStarbaseSafety,
+    Movement,
+    PlanetaryCollision,
+    Position,
+    StationSafety,
+    StationInterior
+  }
+
   alias Sunracer.PilotLocation.Checkpoint
   alias Sunracer.Repo
 
@@ -34,55 +45,91 @@ defmodule Sunracer.PilotLocation do
       # later must never reuse old spatial coordinates.
       fields =
         if data["status"] == "traveling" and data["free_flight"] == false do
-          [navigation: data, updated_at: now,
-           pose_map_id: nil, pose_voyage_number: nil,
-           pose_ship_instance_id: nil, pose_position: nil, pose_attitude: nil]
+          [
+            navigation: data,
+            updated_at: now,
+            pose_map_id: nil,
+            pose_voyage_number: nil,
+            pose_ship_instance_id: nil,
+            pose_position: nil,
+            pose_attitude: nil
+          ]
         else
           [navigation: data, updated_at: now]
         end
 
       case Repo.insert(%Checkpoint{player_id: player_id, navigation: data},
              on_conflict: [set: fields],
-             conflict_target: [:player_id]) do
+             conflict_target: [:player_id]
+           ) do
         {:ok, _} -> :ok
         {:error, error} -> {:error, error}
       end
     end
   end
 
-  def save_pose(player_id, map_id,
-                %{status: :idle, location_id: body_id,
-                  voyage_number: voyage_number} = navigation,
-                %{ship_instance_id: ship_id, position: position, attitude: attitude} = report)
+  def save_pose(
+        player_id,
+        map_id,
+        %{status: :idle, location_id: body_id, voyage_number: voyage_number} = navigation,
+        %{ship_instance_id: ship_id, position: position, attitude: attitude} = report
+      )
       when is_integer(player_id) and player_id > 0 and
-           is_integer(ship_id) and ship_id > 0 and
-           is_integer(voyage_number) and voyage_number >= 0 and is_binary(body_id) do
+             is_integer(ship_id) and ship_id > 0 and
+             is_integer(voyage_number) and voyage_number >= 0 and is_binary(body_id) do
     if map_id == OrbitalEntry.map_id(body_id) and
          valid_pose?(player_id, map_id, position, attitude) do
-      save_pose_row(player_id, map_id, navigation, voyage_number, ship_id,
-        position, attitude, Map.get(report, :docked, false) == true,
-        Map.get(report, :station_position), Map.get(report, :station_id))
+      save_pose_row(
+        player_id,
+        map_id,
+        navigation,
+        voyage_number,
+        ship_id,
+        position,
+        attitude,
+        Map.get(report, :docked, false) == true,
+        Map.get(report, :station_position),
+        Map.get(report, :station_id)
+      )
     else
       :ok
     end
   end
+
   # A suspended conventional cockpit in free space has a local pose too.
   # Its authoritative SOL position is stored independently in navigation.
-  def save_pose(player_id, map_id,
-                %{status: status, location_id: location_id, free_flight: free_flight,
-                  voyage_number: voyage_number, tactical_encounter: nil} = navigation,
-                %{ship_instance_id: ship_id, position: position, attitude: attitude} = report)
+  def save_pose(
+        player_id,
+        map_id,
+        %{
+          status: status,
+          location_id: location_id,
+          free_flight: free_flight,
+          voyage_number: voyage_number,
+          tactical_encounter: nil
+        } = navigation,
+        %{ship_instance_id: ship_id, position: position, attitude: attitude} = report
+      )
       when is_integer(player_id) and player_id > 0 and
-           is_integer(ship_id) and ship_id > 0 and
-           is_integer(voyage_number) and voyage_number >= 0 and
-           ((status == :traveling and free_flight == true) or
-              (status == :idle and is_nil(location_id))) do
+             is_integer(ship_id) and ship_id > 0 and
+             is_integer(voyage_number) and voyage_number >= 0 and
+             ((status == :traveling and free_flight == true) or
+                (status == :idle and is_nil(location_id))) do
     if map_id == FreeFlightRegion.map_id(player_id) and
          valid_pose?(player_id, map_id, position, attitude) and
          not (GreenStarbase.nearby?(navigation) and GreenStarbaseSafety.inside?(position)) do
-      save_pose_row(player_id, map_id, navigation, voyage_number, ship_id,
-        position, attitude, Map.get(report, :docked, false) == true,
-        Map.get(report, :station_position), Map.get(report, :station_id))
+      save_pose_row(
+        player_id,
+        map_id,
+        navigation,
+        voyage_number,
+        ship_id,
+        position,
+        attitude,
+        Map.get(report, :docked, false) == true,
+        Map.get(report, :station_position),
+        Map.get(report, :station_id)
+      )
     else
       :ok
     end
@@ -93,18 +140,38 @@ defmodule Sunracer.PilotLocation do
   def save_pose(_player_id, _map_id, _navigation, _report), do: :ok
 
   @doc "Strict checkpoint for a verified passenger transfer; never silently ignore it."
-  def save_passenger_pose(player_id, "sol:earth", %{status: :idle, location_id: "earth",
-      voyage_number: voyage} = navigation, %{ship_instance_id: ship_id,
-      position: position, attitude: attitude, station_id: station,
-      docked: true, station_position: pose})
-      when is_integer(player_id) and player_id > 0 and is_integer(ship_id) and ship_id > 0
-      and is_integer(voyage) and voyage >= 0 do
+  def save_passenger_pose(
+        player_id,
+        "sol:earth",
+        %{status: :idle, location_id: "earth", voyage_number: voyage} = navigation,
+        %{
+          ship_instance_id: ship_id,
+          position: position,
+          attitude: attitude,
+          station_id: station,
+          docked: true,
+          station_position: pose
+        }
+      )
+      when is_integer(player_id) and player_id > 0 and is_integer(ship_id) and ship_id > 0 and
+             is_integer(voyage) and voyage >= 0 do
     with true <- station == Core.World.EarthArrival.station_id(),
          true <- valid_pose?(player_id, "sol:earth", position, attitude),
          ^station <- berth_station(player_id, "sol:earth", station, position),
-         true <- StationInterior.valid_pose?(pose, Core.World.EarthArrival.location(station, pose)) do
-      save_pose_row(player_id, "sol:earth", navigation, voyage, ship_id,
-        position, attitude, true, pose, station)
+         true <-
+           StationInterior.valid_pose?(pose, Core.World.EarthArrival.location(station, pose)) do
+      save_pose_row(
+        player_id,
+        "sol:earth",
+        navigation,
+        voyage,
+        ship_id,
+        position,
+        attitude,
+        true,
+        pose,
+        station
+      )
     else
       _ -> {:error, :invalid_passenger_checkpoint}
     end
@@ -112,8 +179,18 @@ defmodule Sunracer.PilotLocation do
 
   def save_passenger_pose(_, _, _, _), do: {:error, :invalid_passenger_checkpoint}
 
-  defp save_pose_row(player_id, map_id, navigation, voyage_number, ship_id,
-         position, attitude, docked?, station_position, station_id) do
+  defp save_pose_row(
+         player_id,
+         map_id,
+         navigation,
+         voyage_number,
+         ship_id,
+         position,
+         attitude,
+         docked?,
+         station_position,
+         station_id
+       ) do
     now = DateTime.utc_now()
     location = xyz(position)
     berth = if docked?, do: berth_station(player_id, map_id, station_id, position)
@@ -121,10 +198,14 @@ defmodule Sunracer.PilotLocation do
     location =
       if berth do
         location = location |> Map.put("docked", true) |> Map.put("station_id", berth)
+
         if Core.World.EarthArrival.surface?(berth, station_position) do
           case StationInterior.dump(station_position, Core.World.EarthArrival.region_id()) do
-            nil -> location
-            room -> location
+            nil ->
+              location
+
+            room ->
+              location
               |> Map.put("surface_region_id", Core.World.EarthArrival.region_id())
               |> Map.put("surface_revision", 1)
               |> Map.put("surface_room", room)
@@ -138,18 +219,32 @@ defmodule Sunracer.PilotLocation do
       else
         location
       end
+
     heading = angles(attitude)
+
     fields = [
-      pose_map_id: map_id, pose_voyage_number: voyage_number,
-      pose_ship_instance_id: ship_id, pose_position: location,
-      pose_attitude: heading, updated_at: now
+      pose_map_id: map_id,
+      pose_voyage_number: voyage_number,
+      pose_ship_instance_id: ship_id,
+      pose_position: location,
+      pose_attitude: heading,
+      updated_at: now
     ]
-    record = %Checkpoint{player_id: player_id,
-      navigation: VoyageCheckpoint.dump(navigation), pose_map_id: map_id,
-      pose_voyage_number: voyage_number, pose_ship_instance_id: ship_id,
-      pose_position: location, pose_attitude: heading}
-    case Repo.insert(record, on_conflict: [set: fields],
-           conflict_target: [:player_id]) do
+
+    record = %Checkpoint{
+      player_id: player_id,
+      navigation: VoyageCheckpoint.dump(navigation),
+      pose_map_id: map_id,
+      pose_voyage_number: voyage_number,
+      pose_ship_instance_id: ship_id,
+      pose_position: location,
+      pose_attitude: heading
+    }
+
+    case Repo.insert(record,
+           on_conflict: [set: fields],
+           conflict_target: [:player_id]
+         ) do
       {:ok, _} -> :ok
       {:error, error} -> {:error, error}
     end
@@ -157,24 +252,26 @@ defmodule Sunracer.PilotLocation do
 
   def restore_entry(player_id, ship_id, %{map_id: "sol:" <> _} = entry, voyage_number)
       when is_integer(player_id) and player_id > 0 and
-           is_integer(ship_id) and ship_id > 0 and is_integer(voyage_number) do
+             is_integer(ship_id) and ship_id > 0 and is_integer(voyage_number) do
     case Repo.get_by(Checkpoint, player_id: player_id) do
       %Checkpoint{
-        pose_map_id: map_id, pose_voyage_number: ^voyage_number,
+        pose_map_id: map_id,
+        pose_voyage_number: ^voyage_number,
         pose_ship_instance_id: ^ship_id,
-        pose_position: position_data, pose_attitude: attitude
-      } when map_id == entry.map_id ->
+        pose_position: position_data,
+        pose_attitude: attitude
+      }
+      when map_id == entry.map_id ->
         case parse_pose(position_data, attitude) do
           {:ok, position, attitude} ->
             if valid_pose?(player_id, map_id, position, attitude) and
                  not (Map.get(entry, :green_starbase_approach, false) and
-                      GreenStarbaseSafety.inside?(position)) do
+                        GreenStarbaseSafety.inside?(position)) do
               updated = %{entry | position: position, attitude: attitude}
 
               berth =
                 if Map.get(position_data, "docked") == true do
-                  berth_station(player_id, map_id,
-                    Map.get(position_data, "station_id"), position)
+                  berth_station(player_id, map_id, Map.get(position_data, "station_id"), position)
                 end
 
               if berth do
@@ -185,8 +282,10 @@ defmodule Sunracer.PilotLocation do
                   if berth == Core.World.EarthArrival.station_id() and
                        position_data["surface_region_id"] == Core.World.EarthArrival.region_id() and
                        position_data["surface_revision"] == 1 do
-                    StationInterior.from_saved(Map.get(position_data, "surface_room"),
-                      Core.World.EarthArrival.region_id())
+                    StationInterior.from_saved(
+                      Map.get(position_data, "surface_room"),
+                      Core.World.EarthArrival.region_id()
+                    )
                   else
                     StationInterior.from_saved(Map.get(position_data, "station_room"), berth)
                   end
@@ -201,11 +300,16 @@ defmodule Sunracer.PilotLocation do
             else
               entry
             end
-          :error -> entry
+
+          :error ->
+            entry
         end
-      _ -> entry
+
+      _ ->
+        entry
     end
   end
+
   def restore_entry(_player_id, _ship_id, entry, _voyage), do: entry
 
   # A berth is only written, and only read back, where the server's own
@@ -234,21 +338,30 @@ defmodule Sunracer.PilotLocation do
     if map_id == FreeFlightRegion.map_id(player_id) do
       # The private SOL cockpit has no planetary collision sphere. Validate
       # its exact server-owned XYZ bounds including altitude.
-      match?({:ok, _},
-        Movement.destination(FreeFlightRegion.definition(player_id), position)) and
+      match?(
+        {:ok, _},
+        Movement.destination(FreeFlightRegion.definition(player_id), position)
+      ) and
         valid_angles?(attitude)
     else
       case Enum.find(OrbitalEntry.planet_maps(), &(&1.id == map_id)) do
         %{planet: planet} = map ->
           match?({:ok, _}, Movement.destination(map, position)) and
             valid_angles?(attitude) and
-            PlanetaryCollision.first_contact(position, position, planet.center,
-              planet.exclusion_radius) == :clear and
+            PlanetaryCollision.first_contact(
+              position,
+              position,
+              planet.center,
+              planet.exclusion_radius
+            ) == :clear and
             not inside_station?(position, map)
-        _ -> false
+
+        _ ->
+          false
       end
     end
   end
+
   defp valid_pose?(_, _, _, _), do: false
 
   defp inside_station?(position, map) do
@@ -261,22 +374,26 @@ defmodule Sunracer.PilotLocation do
   defp valid_angles?(%{yaw: yaw, pitch: pitch, roll: roll}) do
     Enum.all?([yaw, pitch, roll], fn a -> finite?(a) and abs(a) < 10 end)
   end
+
   defp valid_angles?(_), do: false
   defp finite?(n) when is_number(n), do: n == n and abs(n) < 1.0e12
   defp finite?(_), do: false
 
   defp xyz(%Position{x: x, y: y, z: z}), do: %{"x" => x, "y" => y, "z" => z}
+
   defp angles(%{yaw: yaw, pitch: pitch, roll: roll}),
     do: %{"yaw" => yaw, "pitch" => pitch, "roll" => roll}
 
-  defp parse_pose(%{"x" => x, "y" => y, "z" => z},
-                  %{"yaw" => yaw, "pitch" => pitch, "roll" => roll}) do
+  defp parse_pose(
+         %{"x" => x, "y" => y, "z" => z},
+         %{"yaw" => yaw, "pitch" => pitch, "roll" => roll}
+       ) do
     if Enum.all?([x, y, z, yaw, pitch, roll], &finite?/1) do
-      {:ok, %Position{x: x, y: y, z: z},
-       %{yaw: yaw, pitch: pitch, roll: roll}}
+      {:ok, %Position{x: x, y: y, z: z}, %{yaw: yaw, pitch: pitch, roll: roll}}
     else
       :error
     end
   end
+
   defp parse_pose(_, _), do: :error
 end

@@ -139,10 +139,10 @@ test("compact SBS geometry reduces telemetry and preserves gaze hit testing", ()
 test("phone has one main VR action; local link tests automatically after QR pairing", () => {
   assert.match(phone, /ENTER VR/)
   assert.doesNotMatch(phone, /TEST LOCAL RELAY|PASTE LINK FROM TAURI/)
-  assert.match(phone, /id="helmet-relay-result" hidden/)
+  assert.match(phone, /id="helmet-relay-result"\s+hidden\b/)
   assert.match(helmet, /relayInvitationFromQR\(window\.location\.href\)/)
   assert.match(helmet, /this\.localLink\.prove\(relayInvitation\)/)
-  assert.match(phone, /id="helmet-windowed" hidden/)
+  assert.match(phone, /id="helmet-windowed"\s+hidden\b/)
   assert.doesNotMatch(phone, /ENABLE HEAD TRACKING|RECENTER VIEW|NET · BANDWIDTH/)
   assert.doesNotMatch(phone, /Lens calibration uses|In the cockpit, look right/)
   const controls = helmet.slice(helmet.indexOf("setupImmersiveControls() {"),
@@ -185,7 +185,7 @@ test("a destroyed pilot can recover by gaze alone", () => {
   assert.match(helmet, /if \(this\.respawnPending \|\| this\.channel\?\.state !== "joined"/)
 
   // Server: scoped to the authenticated viewer, taking nothing from the phone.
-  assert.match(channel, /def handle_in\("respawn", _payload,/)
+  assert.match(channel, /def handle_in\(\s*"respawn",\s*_payload,/)
   assert.match(channel, /helmet_role: :viewer, helmet_player_id: player_id/)
   assert.match(channel, /SessionManager\.fetch_player\(SessionManager, player_id\)/)
   assert.match(channel, /World\.respawn\(session\.id\)/)
@@ -222,8 +222,8 @@ test("a surrendered captain can be released or robbed by gaze", () => {
   assert.match(helmet, /old\.push\(event, \{\}, 5_000\)/)
 
   // Server: the phone names no encounter. The session does.
-  assert.match(channel, /def handle_in\("solar_accept_surrender", _payload,/)
-  assert.match(channel, /def handle_in\("solar_seize_cargo", _payload,/)
+  assert.match(channel, /def handle_in\(\s*"solar_accept_surrender",\s*_payload,/)
+  assert.match(channel, /def handle_in\(\s*"solar_seize_cargo",\s*_payload,/)
   assert.match(channel, /settle_surrender\(socket, player_id, claim_cargo: true\)/)
   assert.match(world, /def settle_surrender_for_player\(player_id, opts/)
   assert.match(world, /SessionManager\.fetch_player\(SessionManager, player_id\)/)
@@ -247,7 +247,7 @@ test("the flight mode icon is an intent relayed to the laptop, not a command", (
   assert.match(helmet, /nextFlightMode\(this\.entities\.get\(this\.selfId\)\?\.flightMode\)/)
 
   // The server relays a name from an allowlist, only while in the cockpit.
-  assert.match(channel, /def handle_in\("helmet_action", %\{"action" => action\}/)
+  assert.match(channel, /def handle_in\(\s*"helmet_action",\s*%\{"action" => action\}/)
   assert.match(manager, /@gaze_actions ~w\(toggle_flight_mode select_cruise_mode select_newtonian_mode\)/)
   assert.match(manager, /def gaze_action\(_player_id, _action\), do: \{:error, :unknown_action\}/)
   assert.match(manager, /Map\.get\(state\.modes, player_id\) == :combat/)

@@ -6,7 +6,9 @@ defmodule SunracerWeb.PartyManager do
   @invite_ms 60_000
   @reconnect_ms 300_000
 
-  def start_link(opts), do: GenServer.start_link(__MODULE__, nil, name: Keyword.get(opts, :name, __MODULE__))
+  def start_link(opts),
+    do: GenServer.start_link(__MODULE__, nil, name: Keyword.get(opts, :name, __MODULE__))
+
   def register(id, name, server \\ __MODULE__), do: GenServer.call(server, {:register, id, name})
   def action(action, server \\ __MODULE__), do: GenServer.call(server, {:action, action})
 
@@ -27,8 +29,13 @@ defmodule SunracerWeb.PartyManager do
       ref = Process.monitor(pid)
       pilot = Map.get(state.pilots, id, %{name: name, pids: MapSet.new(), offline_at: nil})
       pilot = %{pilot | name: name, pids: MapSet.put(pilot.pids, pid), offline_at: nil}
-      next = %{state | pilots: Map.put(state.pilots, id, pilot),
-                       connections: Map.put(state.connections, pid, {id, ref})}
+
+      next = %{
+        state
+        | pilots: Map.put(state.pilots, id, pilot),
+          connections: Map.put(state.connections, pid, {id, ref})
+      }
+
       notify(state, next, pid)
       {:reply, {:ok, snapshot(next, id)}, next}
     end
@@ -37,10 +44,13 @@ defmodule SunracerWeb.PartyManager do
   def handle_call({:member_ids, id}, _from, state) do
     cleaned = prune(state)
     notify(state, cleaned)
-    ids = case party_for(cleaned, id) do
-      nil -> []
-      party -> party.members
-    end
+
+    ids =
+      case party_for(cleaned, id) do
+        nil -> []
+        party -> party.members
+      end
+
     {:reply, ids, cleaned}
   end
 
@@ -51,7 +61,9 @@ defmodule SunracerWeb.PartyManager do
         {reply, next} = perform(action, id, cleaned)
         notify(state, next)
         {:reply, reply, next}
-      nil -> {:reply, {:error, "unauthorized"}, state}
+
+      nil ->
+        {:reply, {:error, "unauthorized"}, state}
     end
   end
 
@@ -61,12 +73,24 @@ defmodule SunracerWeb.PartyManager do
       {id, ^ref} ->
         pilot = Map.fetch!(state.pilots, id)
         pids = MapSet.delete(pilot.pids, pid)
-        pilot = %{pilot | pids: pids, offline_at: if(MapSet.size(pids) == 0, do: now(), else: nil)}
-        next = %{state | pilots: Map.put(state.pilots, id, pilot),
-                         connections: Map.delete(state.connections, pid)}
+
+        pilot = %{
+          pilot
+          | pids: pids,
+            offline_at: if(MapSet.size(pids) == 0, do: now(), else: nil)
+        }
+
+        next = %{
+          state
+          | pilots: Map.put(state.pilots, id, pilot),
+            connections: Map.delete(state.connections, pid)
+        }
+
         notify(state, next)
         {:noreply, next}
-      _ -> {:noreply, state}
+
+      _ ->
+        {:noreply, state}
     end
   end
 
@@ -78,6 +102,7 @@ defmodule SunracerWeb.PartyManager do
   end
 
   defp now, do: System.monotonic_time(:millisecond)
+
   defp online?(state, id) do
     case Map.get(state.pilots, id) do
       %{pids: pids} -> MapSet.size(pids) > 0
@@ -90,19 +115,32 @@ defmodule SunracerWeb.PartyManager do
   end
 
   defp snapshot(state, id) do
-    party = case party_for(state, id) do
-      nil -> nil
-      party ->
-        %{id: party.id, leader_id: party.leader_id,
-          members: Enum.map(party.members, fn member ->
-            %{pilot_id: member, pilot_name: Map.fetch!(state.pilots, member).name,
-              online: online?(state, member)}
-          end)}
-    end
-    invitation = case Map.get(state.invites, id) do
-      nil -> nil
-      invite -> Map.take(invite, [:id, :inviter_id, :inviter_name])
-    end
+    party =
+      case party_for(state, id) do
+        nil ->
+          nil
+
+        party ->
+          %{
+            id: party.id,
+            leader_id: party.leader_id,
+            members:
+              Enum.map(party.members, fn member ->
+                %{
+                  pilot_id: member,
+                  pilot_name: Map.fetch!(state.pilots, member).name,
+                  online: online?(state, member)
+                }
+              end)
+          }
+      end
+
+    invitation =
+      case Map.get(state.invites, id) do
+        nil -> nil
+        invite -> Map.take(invite, [:id, :inviter_id, :inviter_name])
+      end
+
     %{party: party, invitation: invitation}
   end
 
@@ -111,18 +149,28 @@ defmodule SunracerWeb.PartyManager do
       for {id, pilot} <- next.pilots,
           current = snapshot(next, id),
           current != snapshot(old, id),
-          pid <- pilot.pids, pid != except do
+          pid <- pilot.pids,
+          pid != except do
         send(pid, {:party_state, current})
       end
     end
+
     :ok
   end
 
   defp prune(state) do
     time = now()
-    state = %{state | invites: Map.reject(state.invites, fn {_, invite} -> invite.expires <= time end)}
-    expired = for {id, %{offline_at: at}} <- state.pilots,
-      is_integer(at) and time - at >= @reconnect_ms, do: id
+
+    state = %{
+      state
+      | invites: Map.reject(state.invites, fn {_, invite} -> invite.expires <= time end)
+    }
+
+    expired =
+      for {id, %{offline_at: at}} <- state.pilots,
+          is_integer(at) and time - at >= @reconnect_ms,
+          do: id
+
     Enum.reduce(expired, state, fn id, acc ->
       acc = remove_member(acc, id)
       %{acc | pilots: Map.delete(acc.pilots, id), invites: Map.delete(acc.invites, id)}
@@ -133,25 +181,44 @@ defmodule SunracerWeb.PartyManager do
 
   defp perform({:invite, target}, id, state) do
     party = party_for(state, id)
+
     cond do
       target == id or not online?(state, target) or party_for(state, target) != nil ->
         {{:error, "recipient_unavailable"}, state}
+
       party != nil and party.leader_id != id ->
         {{:error, "leader_required"}, state}
+
       party != nil and length(party.members) >= @capacity ->
         {{:error, "party_full"}, state}
+
       Map.has_key?(state.invites, target) ->
         {{:error, "recipient_unavailable"}, state}
+
       true ->
-        party = party || %{id: System.unique_integer([:positive, :monotonic]), leader_id: id, members: [id]}
+        party =
+          party ||
+            %{id: System.unique_integer([:positive, :monotonic]), leader_id: id, members: [id]}
+
         outstanding = Enum.count(state.invites, fn {_, inv} -> inv.party_id == party.id end)
+
         if outstanding >= @capacity - length(party.members) do
           {{:error, "party_full"}, state}
         else
-          invite = %{id: System.unique_integer([:positive, :monotonic]), party_id: party.id,
-            inviter_id: id, inviter_name: Map.fetch!(state.pilots, id).name, expires: now() + @invite_ms}
-          next = %{state | parties: Map.put(state.parties, party.id, party),
-                           invites: Map.put(Map.delete(state.invites, id), target, invite)}
+          invite = %{
+            id: System.unique_integer([:positive, :monotonic]),
+            party_id: party.id,
+            inviter_id: id,
+            inviter_name: Map.fetch!(state.pilots, id).name,
+            expires: now() + @invite_ms
+          }
+
+          next = %{
+            state
+            | parties: Map.put(state.parties, party.id, party),
+              invites: Map.put(Map.delete(state.invites, id), target, invite)
+          }
+
           {:ok, next}
         end
     end
@@ -162,8 +229,12 @@ defmodule SunracerWeb.PartyManager do
          %{leader_id: ^inviter_id, members: members} = party <- Map.get(state.parties, party_id),
          true <- length(members) < @capacity,
          nil <- party_for(state, id) do
-      {:ok, %{state | parties: Map.put(state.parties, party_id, %{party | members: members ++ [id]}),
-                       invites: Map.delete(state.invites, id)}}
+      {:ok,
+       %{
+         state
+         | parties: Map.put(state.parties, party_id, %{party | members: members ++ [id]}),
+           invites: Map.delete(state.invites, id)
+       }}
     else
       _ -> {{:error, "invitation_unavailable"}, state}
     end
@@ -181,8 +252,12 @@ defmodule SunracerWeb.PartyManager do
   defp perform({:remove, target}, id, state) do
     case party_for(state, id) do
       %{leader_id: ^id, members: members} when id != target ->
-        if target in members, do: {:ok, remove_member(state, target)}, else: {{:error, "not_a_member"}, state}
-      _ -> {{:error, "leader_required"}, state}
+        if target in members,
+          do: {:ok, remove_member(state, target)},
+          else: {{:error, "not_a_member"}, state}
+
+      _ ->
+        {{:error, "leader_required"}, state}
     end
   end
 
@@ -190,44 +265,74 @@ defmodule SunracerWeb.PartyManager do
     case party_for(state, id) do
       %{leader_id: ^id, members: members} = party when id != target ->
         if target in members and online?(state, target) do
-          {:ok, %{state | parties: Map.put(state.parties, party.id, %{party | leader_id: target}),
-                           invites: cancel_invites(state, party.id)}}
+          {:ok,
+           %{
+             state
+             | parties: Map.put(state.parties, party.id, %{party | leader_id: target}),
+               invites: cancel_invites(state, party.id)
+           }}
         else
           {{:error, "not_a_member"}, state}
         end
-      _ -> {{:error, "leader_required"}, state}
+
+      _ ->
+        {{:error, "leader_required"}, state}
     end
   end
 
   defp perform({:message, text}, id, state) do
     case party_for(state, id) do
-      nil -> {{:error, "not_in_party"}, state}
+      nil ->
+        {{:error, "not_in_party"}, state}
+
       party ->
-        message = %{party_id: party.id, pilot_id: id, pilot_name: Map.fetch!(state.pilots, id).name,
-          text: text, sent_at: DateTime.utc_now() |> DateTime.to_iso8601()}
+        message = %{
+          party_id: party.id,
+          pilot_id: id,
+          pilot_name: Map.fetch!(state.pilots, id).name,
+          text: text,
+          sent_at: DateTime.utc_now() |> DateTime.to_iso8601()
+        }
+
         for member <- party.members, pid <- Map.fetch!(state.pilots, member).pids do
           send(pid, {:party_message, message})
         end
+
         {:ok, state}
     end
   end
 
   defp perform(_, _, state), do: {{:error, "invalid_action"}, state}
 
-  defp cancel_invites(state, party_id), do: Map.reject(state.invites, fn {_, inv} -> inv.party_id == party_id end)
+  defp cancel_invites(state, party_id),
+    do: Map.reject(state.invites, fn {_, inv} -> inv.party_id == party_id end)
 
   defp remove_member(state, id) do
     case party_for(state, id) do
-      nil -> state
+      nil ->
+        state
+
       party ->
         members = List.delete(party.members, id)
+
         cond do
           members == [] ->
-            %{state | parties: Map.delete(state.parties, party.id), invites: cancel_invites(state, party.id)}
+            %{
+              state
+              | parties: Map.delete(state.parties, party.id),
+                invites: cancel_invites(state, party.id)
+            }
+
           party.leader_id == id ->
             leader = Enum.find(members, &online?(state, &1)) || hd(members)
-            %{state | parties: Map.put(state.parties, party.id, %{party | members: members, leader_id: leader}),
-                      invites: cancel_invites(state, party.id)}
+
+            %{
+              state
+              | parties:
+                  Map.put(state.parties, party.id, %{party | members: members, leader_id: leader}),
+                invites: cancel_invites(state, party.id)
+            }
+
           true ->
             %{state | parties: Map.put(state.parties, party.id, %{party | members: members})}
         end

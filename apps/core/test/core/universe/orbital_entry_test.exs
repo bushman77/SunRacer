@@ -29,6 +29,7 @@ defmodule Core.Universe.OrbitalEntryTest do
       assert map.altitude_min < 0
       assert map.altitude_max > 0
     end
+
     earth_station = OrbitalEntry.space_base("earth")
     assert earth_station.collision_radius_km == 600.0
     earth_map = Enum.find(maps, &(&1.id == "sol:earth"))
@@ -53,11 +54,13 @@ defmodule Core.Universe.OrbitalEntryTest do
       logistics = Map.fetch!(bases, id)
       center = map.planet.center
       position = site.position_3d
-      radial = :math.sqrt(
-        :math.pow(position.x - center.x, 2) +
-        :math.pow(position.y - center.y, 2) +
-        :math.pow(position.z - center.z, 2)
-      )
+
+      radial =
+        :math.sqrt(
+          :math.pow(position.x - center.x, 2) +
+            :math.pow(position.y - center.y, 2) +
+            :math.pow(position.z - center.z, 2)
+        )
 
       assert site.id == logistics.id
       assert site.refinery_id == logistics.refinery_id
@@ -84,11 +87,15 @@ defmodule Core.Universe.OrbitalEntryTest do
     assert earth
     assert earth.planet.radius_km == 6_371.0
     assert Core.World.PlanetaryProximity.warning(entry.position, earth) == nil
+
     assert :clear ==
-      Core.World.PlanetaryCollision.first_contact(
-        entry.position, entry.position,
-        earth.planet.center, earth.planet.exclusion_radius
-      )
+             Core.World.PlanetaryCollision.first_contact(
+               entry.position,
+               entry.position,
+               earth.planet.center,
+               earth.planet.exclusion_radius
+             )
+
     assert entry.position.x >= 0 and entry.position.x <= earth.width
     assert entry.position.y >= 0 and entry.position.y <= earth.height
   end
@@ -125,14 +132,18 @@ defmodule Core.Universe.OrbitalEntryTest do
 
     # Local outward direction tracks the SOL origin minus the destination.
     {:ok, venus_sol} = Sol.game_position_km("venus")
+
     for {origin, entry} <- [{"earth", from_earth}, {"mars", from_mars}] do
       {:ok, origin_sol} = Sol.game_position_km(origin)
       expected_x = origin_sol.x - venus_sol.x
       expected_y = origin_sol.y - venus_sol.y
       expected_length = :math.sqrt(expected_x * expected_x + expected_y * expected_y)
       actual = entry.entry_direction
-      cosine = actual.x * expected_x / expected_length +
-        actual.y * expected_y / expected_length
+
+      cosine =
+        actual.x * expected_x / expected_length +
+          actual.y * expected_y / expected_length
+
       assert cosine > 0.99
     end
   end
@@ -154,4 +165,3 @@ defmodule Core.Universe.OrbitalEntryTest do
     assert {:error, :invalid_planet} = OrbitalEntry.entry("earth", "unknown", 42)
   end
 end
-

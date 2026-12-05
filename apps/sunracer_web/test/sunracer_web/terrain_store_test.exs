@@ -23,11 +23,13 @@ defmodule SunracerWeb.TerrainStoreTest do
 
   test "info and tile data are versioned and encoded for JSON transport" do
     snapshot = store()
+
     assert {:ok, %{revision: "fixture", side: 33, max_tiles: 8}} =
              TerrainStore.response(snapshot, %{"op" => "info"})
 
     key = ["px", 0, 0, 0]
     payload = %{"op" => "tiles", "revision" => "fixture", "keys" => [key]}
+
     assert {:ok, %{revision: "fixture", tiles: [%{key: ^key, samples: encoded}]}} =
              TerrainStore.response(snapshot, payload)
 
@@ -38,16 +40,35 @@ defmodule SunracerWeb.TerrainStoreTest do
     snapshot = store()
     key = ["px", 0, 0, 0]
 
-    for keys <- [[], List.duplicate(key, 9), [key, key], [["px", 0, 1, 0]], [["bad", 0, 0, 0]],
-                 [["px", 999, 0, 0]], [nil]] do
+    for keys <- [
+          [],
+          List.duplicate(key, 9),
+          [key, key],
+          [["px", 0, 1, 0]],
+          [["bad", 0, 0, 0]],
+          [["px", 999, 0, 0]],
+          [nil]
+        ] do
       assert {:error, :invalid_terrain_request} =
-               TerrainStore.response(snapshot, %{"op" => "tiles", "revision" => "fixture", "keys" => keys})
+               TerrainStore.response(snapshot, %{
+                 "op" => "tiles",
+                 "revision" => "fixture",
+                 "keys" => keys
+               })
     end
 
     assert {:error, :terrain_revision_mismatch} =
-             TerrainStore.response(snapshot, %{"op" => "tiles", "revision" => "old", "keys" => [key]})
+             TerrainStore.response(snapshot, %{
+               "op" => "tiles",
+               "revision" => "old",
+               "keys" => [key]
+             })
 
     assert {:error, :terrain_unavailable} =
-             TerrainStore.response(snapshot, %{"op" => "tiles", "revision" => "fixture", "keys" => [["nx", 0, 0, 0]]})
+             TerrainStore.response(snapshot, %{
+               "op" => "tiles",
+               "revision" => "fixture",
+               "keys" => [["nx", 0, 0, 0]]
+             })
   end
 end

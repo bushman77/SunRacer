@@ -15,7 +15,8 @@ defmodule Sunracer.Application do
       if Application.get_env(:sunracer, :persist_pilot_locations, true) do
         Keyword.merge(world_options,
           voyage_loader: &Sunracer.PilotLocation.load_navigation/1,
-          voyage_saver: &Sunracer.PilotLocation.save_navigation/2)
+          voyage_saver: &Sunracer.PilotLocation.save_navigation/2
+        )
       else
         world_options
       end

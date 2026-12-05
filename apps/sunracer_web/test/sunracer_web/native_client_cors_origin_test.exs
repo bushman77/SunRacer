@@ -26,21 +26,35 @@ defmodule SunracerWeb.NativeClientCorsOriginTest do
 
     Application.put_env(:sunracer_web, :allow_hmd_lan_socket_origin, true)
     assert NativeClientCors.socket_origin_allowed?(origin, [], hosts)
+
     assert NativeClientCors.socket_origin_allowed?(
-             URI.parse("http://10.0.0.4:4000"), [], hosts
+             URI.parse("http://10.0.0.4:4000"),
+             [],
+             hosts
            )
 
     refute NativeClientCors.socket_origin_allowed?(
-             URI.parse("http://192.168.0.49:4000"), [], hosts
+             URI.parse("http://192.168.0.49:4000"),
+             [],
+             hosts
            )
+
     refute NativeClientCors.socket_origin_allowed?(
-             URI.parse("http://192.168.0.48:4443"), [], hosts
+             URI.parse("http://192.168.0.48:4443"),
+             [],
+             hosts
            )
+
     refute NativeClientCors.socket_origin_allowed?(
-             URI.parse("https://192.168.0.48:4000"), [], hosts
+             URI.parse("https://192.168.0.48:4000"),
+             [],
+             hosts
            )
+
     refute NativeClientCors.socket_origin_allowed?(
-             URI.parse("http://8.8.8.8:4000"), [], hosts
+             URI.parse("http://8.8.8.8:4000"),
+             [],
+             hosts
            )
   end
 
@@ -48,13 +62,21 @@ defmodule SunracerWeb.NativeClientCorsOriginTest do
     Application.put_env(:sunracer_web, :allow_hmd_lan_socket_origin, false)
 
     assert NativeClientCors.socket_origin_allowed?(
-             URI.parse("http://127.0.0.1:4000"), [], []
+             URI.parse("http://127.0.0.1:4000"),
+             [],
+             []
            )
+
     assert NativeClientCors.socket_origin_allowed?(
-             URI.parse("tauri://localhost"), [], []
+             URI.parse("tauri://localhost"),
+             [],
+             []
            )
+
     assert NativeClientCors.socket_origin_allowed?(
-             URI.parse("http://127.0.0.1:1430"), ["http://127.0.0.1:1430"], []
+             URI.parse("http://127.0.0.1:1430"),
+             ["http://127.0.0.1:1430"],
+             []
            )
   end
 end

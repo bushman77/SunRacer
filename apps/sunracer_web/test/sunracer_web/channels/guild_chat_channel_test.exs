@@ -28,11 +28,21 @@ defmodule SunracerWeb.GuildChatChannelTest do
     sender = join_pilot(a)
     _receiver = join_pilot(b)
     outsider = join_pilot(c)
-    for id <- [a.id,b.id,c.id], do: Phoenix.PubSub.subscribe(Sunracer.PubSub, "guild_comms:#{id}")
+
+    for id <- [a.id, b.id, c.id],
+        do: Phoenix.PubSub.subscribe(Sunracer.PubSub, "guild_comms:#{id}")
+
     aid = a.id
     bid = b.id
     cid = c.id
-    ref = push(sender, "send_message", %{"text" => "Private guild", "pilot_id" => cid, "guild_id" => 0})
+
+    ref =
+      push(sender, "send_message", %{
+        "text" => "Private guild",
+        "pilot_id" => cid,
+        "guild_id" => 0
+      })
+
     assert_reply ref, :ok
     assert_receive {:guild_message, ^aid, _, %{pilot_id: ^aid, text: "Private guild"}}
     assert_receive {:guild_message, ^bid, _, %{pilot_id: ^aid, text: "Private guild"}}
@@ -49,6 +59,8 @@ defmodule SunracerWeb.GuildChatChannelTest do
 
   test "helmet cannot join guild chat" do
     helmet = socket(UserSocket, "helmet", %{socket_role: :helmet, helmet_player_id: 1})
-    assert {:error, %{reason: "unauthorized"}} = subscribe_and_join(helmet, GuildChatChannel, "chat:guild")
+
+    assert {:error, %{reason: "unauthorized"}} =
+             subscribe_and_join(helmet, GuildChatChannel, "chat:guild")
   end
 end

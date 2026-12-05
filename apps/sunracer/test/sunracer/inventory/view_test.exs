@@ -25,16 +25,20 @@ defmodule Sunracer.Inventory.ViewTest do
     assert {:ok, _} = Inventory.add_cargo(other.id, "titanium", 1)
     assert {:ok, _} = Inventory.add_equipment(other.id, "lf4", 1)
     account = Repo.get!(PlayerAccount, pilot.id)
-    assert {:ok, _} = account
-      |> Ecto.Changeset.change(credits: 71_000)
-      |> Repo.update()
+
+    assert {:ok, _} =
+             account
+             |> Ecto.Changeset.change(credits: 71_000)
+             |> Repo.update()
 
     assert {:ok, view} = View.snapshot(pilot.id, 2)
     assert view.credits == 71_000
     assert view.cargo.used_tonnes == 3
     assert view.cargo.capacity_tonnes == 4
-    assert [%{id: "medical_supplies", name: "Medical supplies",
-              quantity: 3, total_tonnes: 3}] = view.cargo.items
+
+    assert [%{id: "medical_supplies", name: "Medical supplies", quantity: 3, total_tonnes: 3}] =
+             view.cargo.items
+
     refute Enum.any?(view.cargo.items, &(&1.id == "titanium"))
     assert Enum.any?(view.equipment, &(&1.id == "beryl" and &1.quantity == 2))
     refute Enum.any?(view.equipment, &(&1.id == "lf4"))

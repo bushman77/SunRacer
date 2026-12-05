@@ -4,8 +4,12 @@ defmodule SunracerWeb.GlobalChatChannel do
   alias SunracerWeb.{ChatLimiter, ChatMessage}
 
   @impl true
-  def join("chat:global", _payload, %{assigns: %{socket_role: :pilot,
-      current_player_id: id, current_pilot_name: name}} = socket)
+  def join(
+        "chat:global",
+        _payload,
+        %{assigns: %{socket_role: :pilot, current_player_id: id, current_pilot_name: name}} =
+          socket
+      )
       when not is_nil(id) and is_binary(name) do
     {:ok, socket}
   end
@@ -28,5 +32,4 @@ defmodule SunracerWeb.GlobalChatChannel do
 
   def handle_in(_event, _payload, socket),
     do: {:reply, {:error, %{reason: "invalid_message"}}, socket}
-
 end

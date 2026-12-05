@@ -22,14 +22,17 @@ defmodule Sunracer.Quest.Dialogue do
       )
       when is_binary(station) and is_binary(npc) do
     with {true, :scope_mismatch} <- {in_scope?(state.scope, station), :scope_mismatch},
-         {{:ok, %{name: ^name}}, :roster_mismatch} <- {Registry.fetch(registry, station, npc), :roster_mismatch} do
+         {{:ok, %{name: ^name}}, :roster_mismatch} <-
+           {Registry.fetch(registry, station, npc), :roster_mismatch} do
       mission
       |> bindings(state, facts, previous)
       |> Enum.flat_map(fn
         {kind, %{station: ^station, npc: ^npc, topic: topic}} ->
           case Registry.topic(registry, station, npc, topic) do
             {:ok, definition} ->
-              label = if kind == :review_fee, do: "Review completed record", else: definition.label
+              label =
+                if kind == :review_fee, do: "Review completed record", else: definition.label
+
               [%{id: topic, label: label, kind: kind}]
 
             :error ->
@@ -54,8 +57,10 @@ defmodule Sunracer.Quest.Dialogue do
 
   @doc "Resolve a visible choice to its authored response. Mutation responses must wait for commit."
   def resolve(mission, state, registry, reply, facts, previous, topic) do
-    with %{} = option <- Enum.find(options(mission, state, registry, reply, facts, previous), &(&1.id == topic)),
-         {:ok, definition} <- Registry.topic(registry, reply.station_id, reply.attendant_id, topic) do
+    with %{} = option <-
+           Enum.find(options(mission, state, registry, reply, facts, previous), &(&1.id == topic)),
+         {:ok, definition} <-
+           Registry.topic(registry, reply.station_id, reply.attendant_id, topic) do
       {:ok, Map.put(option, :response, definition.response)}
     else
       _ ->
@@ -68,8 +73,13 @@ defmodule Sunracer.Quest.Dialogue do
     if Sunracer.Quest.Station.enabled?() do
       pilot_id = if is_map(facts), do: Map.get(facts, :pilot_id)
       mission_id = if is_map(mission), do: Map.get(mission, :id)
+
       Logger.debug("Quest dialogue declined: #{reason}",
-        quest_reason: reason, pilot_id: pilot_id, mission_id: mission_id, event_kind: :dialogue)
+        quest_reason: reason,
+        pilot_id: pilot_id,
+        mission_id: mission_id,
+        event_kind: :dialogue
+      )
     end
   end
 

@@ -8,16 +8,21 @@ defmodule Sunracer.Story.LeakedRoutesTest do
     assert :ignore = Chapter.apply(initial, :report_distribution)
     assert {:ok, active, []} = Chapter.apply(initial, :accept_station_records)
     assert :ignore = Chapter.apply(active, :accept_station_records)
-    for {first, second} <- [{:station_distribution, :exchange_reference},
-                            {:exchange_reference, :station_distribution}] do
+
+    for {first, second} <- [
+          {:station_distribution, :exchange_reference},
+          {:exchange_reference, :station_distribution}
+        ] do
       assert {:ok, partial, []} = Chapter.apply(active, first)
       assert partial.step == 2
       assert :ignore = Chapter.apply(partial, first)
       assert :ignore = Chapter.apply(partial, :report_distribution)
       assert {:ok, ready, []} = Chapter.apply(partial, second)
       assert ready.step == 3
+
       assert {:ok, next, [{:story_credits, "sol.leaked_routes.station_records", 200}]} =
-        Chapter.apply(ready, :report_distribution)
+               Chapter.apply(ready, :report_distribution)
+
       assert next.step == 4
       refute Chapter.public(next).complete
       assert :ignore = Chapter.apply(next, :report_distribution)
@@ -26,8 +31,16 @@ defmodule Sunracer.Story.LeakedRoutesTest do
   end
 
   test "Follow the Copy is ordered, location-gated, and pays once" do
-    p = Map.merge(Chapter.new(), %{step: 4, flags: %{"station_records_complete" => true,
-      "station_distribution" => true, "exchange_reference" => true}})
+    p =
+      Map.merge(Chapter.new(), %{
+        step: 4,
+        flags: %{
+          "station_records_complete" => true,
+          "station_distribution" => true,
+          "exchange_reference" => true
+        }
+      })
+
     assert :ignore = Chapter.apply(p, :dispatch_original)
     assert {:ok, earth, []} = Chapter.apply(p, :accept_follow_copy)
     assert earth.step == 5
@@ -35,24 +48,46 @@ defmodule Sunracer.Story.LeakedRoutesTest do
     assert :error = Chapter.dialogue(earth, "venus_auditor", "leaked_routes.clearing_audit")
     contact = Chapter.local_contact(earth)
     assert %{location_id: "earth"} = contact
-    nav = %{system_id: "sol", status: :idle, location_id: "earth", pending_encounter: nil,
-      tactical_encounter: nil, free_flight: false, logout_paused: false}
+
+    nav = %{
+      system_id: "sol",
+      status: :idle,
+      location_id: "earth",
+      pending_encounter: nil,
+      tactical_encounter: nil,
+      free_flight: false,
+      logout_paused: false
+    }
+
     assert Chapter.local_contact_available?(contact, nav)
-    for invalid <- [%{location_id: "venus"}, %{status: :traveling}, %{system_id: "other"},
-                    %{pending_encounter: %{}}, %{tactical_encounter: %{}},
-                    %{free_flight: true}, %{logout_paused: true}] do
+
+    for invalid <- [
+          %{location_id: "venus"},
+          %{status: :traveling},
+          %{system_id: "other"},
+          %{pending_encounter: %{}},
+          %{tactical_encounter: %{}},
+          %{free_flight: true},
+          %{logout_paused: true}
+        ] do
       refute Chapter.local_contact_available?(contact, Map.merge(nav, invalid))
     end
+
     assert {:ok, venus, []} = Chapter.apply(earth, :dispatch_original)
     assert venus.step == 6
     assert :ignore = Chapter.apply(venus, :dispatch_original)
     assert %{location_id: "venus"} = Chapter.local_contact(venus)
+
     assert {:ok, done, [{:story_credits, "sol.leaked_routes.follow_the_copy", 400}]} =
-      Chapter.apply(venus, :clearing_audit)
+             Chapter.apply(venus, :clearing_audit)
+
     assert done.step == 7
     assert done.flags["clearing_audit"]
     refute Chapter.public(done).complete
-    assert %{location_id: "venus", topic: "leaked_routes.accept_secure_record"} = Chapter.local_contact(done)
+
+    assert %{location_id: "venus", topic: "leaked_routes.accept_secure_record"} =
+             Chapter.local_contact(done)
+
     assert :ignore = Chapter.apply(done, :clearing_audit)
     assert {:ok, active, []} = Chapter.apply(done, :accept_secure_record)
     assert active.step == 8
@@ -61,9 +96,18 @@ defmodule Sunracer.Story.LeakedRoutesTest do
   end
 
   test "Secure the Record requires a bound attempt, supports retries and pays only at Juno" do
-    p = Map.merge(Chapter.new(), %{step: 7, flags: %{"follow_copy_complete" => true,
-      "clearing_audit" => true, "dispatch_original" => true, "station_distribution" => true,
-      "exchange_reference" => true}})
+    p =
+      Map.merge(Chapter.new(), %{
+        step: 7,
+        flags: %{
+          "follow_copy_complete" => true,
+          "clearing_audit" => true,
+          "dispatch_original" => true,
+          "station_distribution" => true,
+          "exchange_reference" => true
+        }
+      })
+
     assert :ignore = Chapter.apply(p, :deliver_case)
     assert {:ok, active, []} = Chapter.apply(p, :accept_secure_record)
     assert :ignore = Chapter.apply(active, {:intercept_finished, "wrong", 1, :victory})
@@ -81,12 +125,17 @@ defmodule Sunracer.Story.LeakedRoutesTest do
     next_id = Core.Universe.StoryTraffic.intercept_id(41, 3)
     assert {:ok, retry, []} = Chapter.apply(failed, {:arm_intercept, next_id, 3})
     assert :ignore = Chapter.apply(retry, {:intercept_finished, id, 2, :surrender})
+
     for outcome <- [:surrender, :victory] do
       assert {:ok, hand_in, []} = Chapter.apply(retry, {:intercept_finished, next_id, 3, outcome})
       assert hand_in.step == 9
-      assert {:ok, _, :deliver_case} = Chapter.dialogue(hand_in, "missions", "leaked_routes.deliver_case")
+
+      assert {:ok, _, :deliver_case} =
+               Chapter.dialogue(hand_in, "missions", "leaked_routes.deliver_case")
+
       assert {:ok, complete, [{:story_credits, "sol.leaked_routes.secure_record", 600}]} =
-        Chapter.apply(hand_in, :deliver_case)
+               Chapter.apply(hand_in, :deliver_case)
+
       assert complete.step == 10
       assert Chapter.public(complete).complete
       assert Chapter.juno_message(complete, "greeting") =~ "investigation is complete"
@@ -100,8 +149,17 @@ defmodule Sunracer.Story.LeakedRoutesTest do
   end
 
   test "eligibility requires all First Run evidence and completion" do
-    p = %{step: 10, skipped: false, flags: %{"data_chip" => true, "talked_mara" => true,
-      "talked_juno" => true, "helios_license" => true}}
+    p = %{
+      step: 10,
+      skipped: false,
+      flags: %{
+        "data_chip" => true,
+        "talked_mara" => true,
+        "talked_juno" => true,
+        "helios_license" => true
+      }
+    }
+
     assert Chapter.eligible?(p)
     refute Chapter.eligible?(%{p | step: 9})
     refute Chapter.eligible?(%{p | skipped: true})
@@ -169,8 +227,10 @@ defmodule Sunracer.Story.LeakedRoutesTest do
     test "the topic belongs to operations alone and opens no Chapter 2" do
       for contact <- ~w(missions comms trade repair resupply outfitting
                         helios_dispatch venus_auditor) do
-        refute Enum.any?(Chapter.topics(@complete, contact),
-                 &(&1.id == "leaked_routes.access_charge"))
+        refute Enum.any?(
+                 Chapter.topics(@complete, contact),
+                 &(&1.id == "leaked_routes.access_charge")
+               )
       end
 
       # Juno still holds the next assignment, and it is still not playable.

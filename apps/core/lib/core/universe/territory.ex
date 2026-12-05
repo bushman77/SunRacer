@@ -173,8 +173,7 @@ defmodule Core.Universe.Territory do
 
       # Fraction is a scalar, not a one-element tuple. Tuple braces here
       # previously caused an arithmetic error when a route entered a ZOC.
-      [{(-b - root) / (2.0 * a), :entered},
-       {(-b + root) / (2.0 * a), :exited}]
+      [{(-b - root) / (2.0 * a), :entered}, {(-b + root) / (2.0 * a), :exited}]
       |> Enum.flat_map(fn {fraction, kind} ->
         if fraction > 0.0 and fraction < 1.0 do
           [
@@ -247,14 +246,17 @@ defmodule Core.Universe.Territory do
   defp normalize_point(_), do: {:error, :invalid_position}
 
   defp finite_number?(value) when is_integer(value), do: abs(value) < @max_coordinate
+
   defp finite_number?(value) when is_float(value),
     do: value == value and abs(value) < @max_coordinate
+
   defp finite_number?(_), do: false
 
   defp subtract(a, b), do: %{x: a.x - b.x, y: a.y - b.y, z: a.z - b.z}
   defp add(a, b), do: %{x: a.x + b.x, y: a.y + b.y, z: a.z + b.z}
   defp scale(a, t), do: %{x: a.x * t, y: a.y * t, z: a.z * t}
   defp dot(a, b), do: a.x * b.x + a.y * b.y + a.z * b.z
+
   defp distance(a, b) do
     delta = subtract(a, b)
     :math.sqrt(dot(delta, delta))

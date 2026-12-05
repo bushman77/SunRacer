@@ -11,12 +11,24 @@ defmodule Sunracer.Quest.PresentationTest do
     assert {:ok, mission} = Loader.read_campaign(@mission, registry)
     [first, second] = mission.objectives
 
-    third = %{id: "third", evidence: "third_evidence", requires: [], event: "dialogue",
-      contact: %{station: "sol:base:mercury", npc: "operations", topic: "refinery"}}
+    third = %{
+      id: "third",
+      evidence: "third_evidence",
+      requires: [],
+      event: "dialogue",
+      contact: %{station: "sol:base:mercury", npc: "operations", topic: "refinery"}
+    }
 
-    mission = %{mission | objectives: [first, second, third],
-      presentation: %{mission.presentation | speaker: "New speaker",
-        station: "New station", chapter_title: "New chapter"}}
+    mission = %{
+      mission
+      | objectives: [first, second, third],
+        presentation: %{
+          mission.presentation
+          | speaker: "New speaker",
+            station: "New station",
+            chapter_title: "New chapter"
+        }
+    }
 
     assert :ok = Campaign.validate(mission, registry)
     assert {:ok, state} = State.new(mission, 42)

@@ -62,12 +62,14 @@ config :esbuild,
 # A standalone client entrypoint bundles only Phoenix Channels and game code;
 # no LiveView/cookie or server-rendered page assets are required at runtime.
 config :esbuild, :sunracer_native,
-  args: ~w(js/native_game.js --bundle --target=es2022 --outfile=../priv/static/assets/native_game.js --external:/fonts/* --external:/images/* --alias:@=.),
+  args:
+    ~w(js/native_game.js --bundle --target=es2022 --outfile=../priv/static/assets/native_game.js --external:/fonts/* --external:/images/* --alias:@=.),
   cd: Path.expand("../apps/sunracer_web/assets", __DIR__),
   env: %{"NODE_PATH" => [Path.expand("../deps", __DIR__), Mix.Project.build_path()]}
 
 config :esbuild, :sunracer_helmet_gateway,
-  args: ~w(js/helmet_gateway.js --bundle --target=es2022 --outfile=../priv/static/assets/helmet_gateway.js --external:/fonts/* --external:/images/* --alias:@=.),
+  args:
+    ~w(js/helmet_gateway.js --bundle --target=es2022 --outfile=../priv/static/assets/helmet_gateway.js --external:/fonts/* --external:/images/* --alias:@=.),
   cd: Path.expand("../apps/sunracer_web/assets", __DIR__),
   env: %{"NODE_PATH" => [Path.expand("../deps", __DIR__), Mix.Project.build_path()]}
 

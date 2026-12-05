@@ -52,7 +52,9 @@ defmodule Sunracer.Quest.Station do
       case {topic, greeting} do
         {topic, {mission, state, _facts}} when topic in ["greeting", "contracts"] ->
           %{reply | message: Presentation.greeting(mission, state)}
-        _ -> reply
+
+        _ ->
+          reply
       end
     else
       reply
@@ -68,14 +70,20 @@ defmodule Sunracer.Quest.Station do
   # assignment. The catalog is sorted by stable ID for deterministic ties.
   # Explicit campaign sequencing is a separate content contract.
   defp preferred(entries) do
-    Enum.min_by(entries, fn {mission, state, _facts} ->
-      priority = case state.status do
-        :active -> 0
-        :available -> 1
-        :completed -> 2
-      end
-      {priority, mission.id}
-    end, fn -> nil end)
+    Enum.min_by(
+      entries,
+      fn {mission, state, _facts} ->
+        priority =
+          case state.status do
+            :active -> 0
+            :available -> 1
+            :completed -> 2
+          end
+
+        {priority, mission.id}
+      end,
+      fn -> nil end
+    )
   end
 
   defp entries(catalog, pilot_id, override, filter) do
@@ -84,7 +92,9 @@ defmodule Sunracer.Quest.Station do
     |> Enum.flat_map(fn mission ->
       loaded =
         case override do
-          {id, state, facts} when id == mission.id -> {:ok, state, facts}
+          {id, state, facts} when id == mission.id ->
+            {:ok, state, facts}
+
           _ ->
             case Persistence.load(mission, pilot_id) do
               {:ok, state} -> {:ok, state, facts(mission, pilot_id, state)}
@@ -100,6 +110,7 @@ defmodule Sunracer.Quest.Station do
             debug_decline(:unmet_prerequisite, pilot_id, mission.id, :projection)
             []
           end
+
         {:error, reason} ->
           warn_load(reason, pilot_id, mission.id, :projection)
           []
@@ -109,7 +120,9 @@ defmodule Sunracer.Quest.Station do
 
   defp project_story(catalog, pilot_id, override) do
     case preferred(entries(catalog, pilot_id, override, fn _ -> true end)) do
-      nil -> nil
+      nil ->
+        nil
+
       {mission, state, _facts} ->
         receipt = if state.status == :completed, do: Persistence.reward_receipt(mission, pilot_id)
 
@@ -124,13 +137,21 @@ defmodule Sunracer.Quest.Station do
 
   defp warn_load(reason, pilot_id, mission_id, event_kind) do
     Logger.warning("Quest projection unavailable: #{reason}",
-      quest_reason: reason, pilot_id: pilot_id, mission_id: mission_id, event_kind: event_kind)
+      quest_reason: reason,
+      pilot_id: pilot_id,
+      mission_id: mission_id,
+      event_kind: event_kind
+    )
   end
 
   defp debug_decline(reason, pilot_id, mission_id, event_kind) do
     if enabled?() do
       Logger.debug("Quest interaction declined: #{reason}",
-        quest_reason: reason, pilot_id: pilot_id, mission_id: mission_id, event_kind: event_kind)
+        quest_reason: reason,
+        pilot_id: pilot_id,
+        mission_id: mission_id,
+        event_kind: event_kind
+      )
     end
   end
 
@@ -160,8 +181,11 @@ defmodule Sunracer.Quest.Station do
   # client endpoint: the reply and identities must have been verified.
   def handle(catalog, session_id, pilot_id, reply, topic, previous) do
     case Map.fetch(catalog.topics, topic) do
-      {:ok, mission} -> handle_mission(catalog, mission, session_id, pilot_id, reply, topic, previous)
-      :error -> {:error, :invalid_station_topic}
+      {:ok, mission} ->
+        handle_mission(catalog, mission, session_id, pilot_id, reply, topic, previous)
+
+      :error ->
+        {:error, :invalid_station_topic}
     end
   end
 
@@ -208,18 +232,26 @@ defmodule Sunracer.Quest.Station do
         # would otherwise be eligible. Never authorize using an expired token.
         expected =
           cond do
-            topic == mission.accept.topic -> {:offer, mission.offer}
+            topic == mission.accept.topic ->
+              {:offer, mission.offer}
+
             true ->
               Enum.find_value(mission.objectives, fn
                 %{event: "fee_confirmed", contact: %{topic: ^topic}, fee: %{preview: preview}} ->
                   {:fee_preview, preview}
-                _ -> nil
+
+                _ ->
+                  nil
               end)
           end
 
         if expected && current != expected &&
-             match?({:ok, _}, Dialogue.resolve(mission, state, catalog.registry, reply, facts, expected, topic)) do
+             match?(
+               {:ok, _},
+               Dialogue.resolve(mission, state, catalog.registry, reply, facts, expected, topic)
+             ) do
           {kind, _} = expected
+
           expired? =
             case binding do
               {^expected, expires_at} -> expires_at <= now
@@ -240,7 +272,8 @@ defmodule Sunracer.Quest.Station do
           error
         end
 
-      result -> result
+      result ->
+        result
     end
   end
 
@@ -274,9 +307,15 @@ defmodule Sunracer.Quest.Station do
 
   defp context_for(%{kind: kind, id: topic}, session_id, pilot_id, mission, reply)
        when kind in [:offer, :fee_preview] do
-    %{session_id: session_id, pilot_id: pilot_id, mission_id: mission.id,
-      revision: mission.revision, kind: kind, contact: contact(reply, topic),
-      expires_at: System.monotonic_time(:second) + @context_seconds}
+    %{
+      session_id: session_id,
+      pilot_id: pilot_id,
+      mission_id: mission.id,
+      revision: mission.revision,
+      kind: kind,
+      contact: contact(reply, topic),
+      expires_at: System.monotonic_time(:second) + @context_seconds
+    }
   end
 
   defp context_for(_, _, _, _, _), do: nil
@@ -291,10 +330,18 @@ defmodule Sunracer.Quest.Station do
   defp live_contact(_, _), do: nil
 
   defp context_binding(
-         %{session_id: session_id, pilot_id: pilot_id, mission_id: id,
-           revision: revision, kind: kind, contact: %{station: station, npc: npc} = contact,
-           expires_at: expires_at},
-         session_id, pilot_id, %{id: id, revision: revision},
+         %{
+           session_id: session_id,
+           pilot_id: pilot_id,
+           mission_id: id,
+           revision: revision,
+           kind: kind,
+           contact: %{station: station, npc: npc} = contact,
+           expires_at: expires_at
+         },
+         session_id,
+         pilot_id,
+         %{id: id, revision: revision},
          %{station_id: station, attendant_id: npc}
        )
        when kind in [:offer, :fee_preview] and is_integer(expires_at) do
@@ -307,8 +354,9 @@ defmodule Sunracer.Quest.Station do
     do: %{station: reply.station_id, npc: reply.attendant_id, topic: topic}
 
   defp mission_contact?(mission, %{station_id: station, attendant_id: npc}) do
-    contacts = [mission.offer, mission.accept, mission.turn_in] ++
-      Enum.map(mission.objectives, & &1.contact)
+    contacts =
+      [mission.offer, mission.accept, mission.turn_in] ++
+        Enum.map(mission.objectives, & &1.contact)
 
     Enum.any?(contacts, &(&1.station == station and &1.npc == npc))
   end
@@ -318,9 +366,13 @@ defmodule Sunracer.Quest.Station do
   defp public_options(options), do: Enum.map(options, &Map.take(&1, [:id, :label]))
 
   defp snapshot(mission, state) do
-    %{id: mission.id, title: mission.title, status: state.status,
+    %{
+      id: mission.id,
+      title: mission.title,
+      status: state.status,
       completed: Enum.sort(state.completed),
-      objectives: Enum.map(mission.objectives, & &1.id)}
+      objectives: Enum.map(mission.objectives, & &1.id)
+    }
   end
 
   defp message(text, effects) do
@@ -331,8 +383,10 @@ defmodule Sunracer.Quest.Station do
       %{kind: :fee, mode: :advance, credits: credits}, acc ->
         acc <> "\n\nHelios advanced #{credits} credits; this will be deducted from your reward."
 
-      %{kind: :reward, gross_credits: gross, advance_offset: offset, credited_credits: credited}, acc ->
-        acc <> "\n\nAssignment complete. Gross reward: #{gross}; advance offset: #{offset}; credited: #{credited}."
+      %{kind: :reward, gross_credits: gross, advance_offset: offset, credited_credits: credited},
+      acc ->
+        acc <>
+          "\n\nAssignment complete. Gross reward: #{gross}; advance offset: #{offset}; credited: #{credited}."
 
       _, acc ->
         acc

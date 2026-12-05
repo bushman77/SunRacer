@@ -46,15 +46,18 @@ defmodule Sunracer.World do
       else
         if @legacy_test_earth_sector and navigation.location_id == "earth" and
              navigation.arrival_origin_id == nil do
-          {:ok, %{
-            map_id: "1-1",
-            position: MapDefinition.starting_map().spawn,
-            attitude: %{yaw: 0.0, pitch: 0.0, roll: 0.0}
-          }}
+          {:ok,
+           %{
+             map_id: "1-1",
+             position: MapDefinition.starting_map().spawn,
+             attitude: %{yaw: 0.0, pitch: 0.0, roll: 0.0}
+           }}
         else
           OrbitalEntry.entry(
-            navigation.arrival_origin_id, navigation.location_id,
-            user_id, navigation.voyage_number
+            navigation.arrival_origin_id,
+            navigation.location_id,
+            user_id,
+            navigation.voyage_number
           )
         end
       end
@@ -78,8 +81,11 @@ defmodule Sunracer.World do
          {:ok, condition} <-
            ShipCondition.load_or_initialize(user_id, player_ship.id, stats),
          {:ok, entry} <- region_for_player(user_id),
-         {:ok, navigation} <- SolarNavigation.snapshot(
-           Module.concat(SessionManager, SolarNavigation), user_id) do
+         {:ok, navigation} <-
+           SolarNavigation.snapshot(
+             Module.concat(SessionManager, SolarNavigation),
+             user_id
+           ) do
       # While automated cruise is active, the saved strategic position is
       # authoritative; a previous manual cockpit pose must not override it.
       entry =
@@ -87,22 +93,39 @@ defmodule Sunracer.World do
           entry
         else
           PilotLocation.restore_entry(
-            user_id, player_ship.id, entry, navigation.voyage_number)
+            user_id,
+            player_ship.id,
+            entry,
+            navigation.voyage_number
+          )
         end
+
       requested_map = Keyword.get(opts, :map_id, entry.map_id)
 
       if requested_map == entry.map_id do
-        case Simulation.connect(user_id, stats, map_id: requested_map, entry: entry,
-               ship_instance_id: player_ship.id, combat_condition: condition) do
+        case Simulation.connect(user_id, stats,
+               map_id: requested_map,
+               entry: entry,
+               ship_instance_id: player_ship.id,
+               combat_condition: condition
+             ) do
           {:ok, _session} = success ->
             # Refresh the policy cache from durable faction standings on every
             # authenticated reconnection. No DB queries run in the map tick.
             server = Module.concat(SessionManager, SolarNavigation)
+
             Enum.each(Piracy.reputations(user_id), fn {faction, standing} ->
-              :ok = SolarNavigation.set_faction_standing(
-                server, user_id, faction, standing)
+              :ok =
+                SolarNavigation.set_faction_standing(
+                  server,
+                  user_id,
+                  faction,
+                  standing
+                )
             end)
+
             session_id = elem(success, 1).id
+
             with :ok <- maybe_restore_docked(session_id, entry),
                  :ok <- maybe_restore_station_position(session_id, entry),
                  :ok <- SolarNavigation.resume_after_login(server, user_id) do
@@ -126,14 +149,19 @@ defmodule Sunracer.World do
   # the map happens to own. A record with no identifier predates station
   # identity and can only be Green Starbase.
   defp maybe_restore_docked(session_id, %{docked: true} = entry),
-    do: Simulation.restore_dock(session_id,
-      station_id: Map.get(entry, :station_id))
+    do:
+      Simulation.restore_dock(session_id,
+        station_id: Map.get(entry, :station_id)
+      )
 
   defp maybe_restore_docked(_session_id, _entry), do: :ok
 
-  defp maybe_restore_station_position(session_id,
-       %{docked: true, station_position: position}),
-    do: Simulation.restore_station_position(session_id, position)
+  defp maybe_restore_station_position(
+         session_id,
+         %{docked: true, station_position: position}
+       ),
+       do: Simulation.restore_station_position(session_id, position)
+
   defp maybe_restore_station_position(_session_id, _entry), do: :ok
 
   @doc """
@@ -144,12 +172,16 @@ defmodule Sunracer.World do
     case Simulation.dock(session_id) do
       {:ok, status} ->
         case checkpoint_location(session_id) do
-          :ok -> {:ok, status}
+          :ok ->
+            {:ok, status}
+
           {:error, reason} ->
             _ = Simulation.launch(session_id)
             {:error, {:docking_checkpoint_failed, reason}}
         end
-      error -> error
+
+      error ->
+        error
     end
   end
 
@@ -158,13 +190,18 @@ defmodule Sunracer.World do
     case Simulation.launch(session_id) do
       {:ok, _status} = result ->
         case checkpoint_location(session_id) do
-          :ok -> :ok
+          :ok ->
+            :ok
+
           {:error, reason} ->
             require Logger
             Logger.warning("Green Starbase launch checkpoint: #{inspect(reason)}")
         end
+
         result
-      error -> error
+
+      error ->
+        error
     end
   end
 
@@ -193,18 +230,26 @@ defmodule Sunracer.World do
   def station_repair(session_id) do
     with {:ok, session} <- SessionManager.fetch(SessionManager, session_id),
          {:ok, dialogue} <- Simulation.station_talk(session_id, "repair", "greeting"),
-         {:ok, %{docked: true, ship_instance_id: ship_id,
-                 combat: %{status: :alive}}} <- Simulation.ship_condition(session_id),
+         {:ok, %{docked: true, ship_instance_id: ship_id, combat: %{status: :alive}}} <-
+           Simulation.ship_condition(session_id),
          {:ok, _durable} <- ShipCondition.story_patch(session.player_id, ship_id),
          {:ok, %{combat: repaired}} <- Simulation.station_patch_hull(session_id) do
       reply =
         dialogue
-        |> Map.put(:message,
+        |> Map.put(
+          :message,
           "Repairs complete: hull #{repaired.hull}/#{repaired.max_hull}, " <>
-          "shields #{repaired.shields}/#{repaired.max_shields}. No credits charged.")
-        |> Map.put(:repair, Map.take(repaired,
-          [:hull, :max_hull, :shields, :max_shields]))
+            "shields #{repaired.shields}/#{repaired.max_shields}. No credits charged."
+        )
+        |> Map.put(
+          :repair,
+          Map.take(
+            repaired,
+            [:hull, :max_hull, :shields, :max_shields]
+          )
+        )
         |> with_story_topics(session.player_id)
+
       {:ok, reply}
     else
       :error -> {:error, :session_not_found}
@@ -232,9 +277,13 @@ defmodule Sunracer.World do
   """
   def trade(session_id, action, cargo_id, amount) when action in [:sell, :buy] do
     with {:ok, session} <- SessionManager.fetch(SessionManager, session_id) do
-      Simulation.station_purchase(session_id, fn _ship_report ->
-        apply(Sunracer.Trade, action, [session.player_id, cargo_id, amount])
-      end, attendant: "trade")
+      Simulation.station_purchase(
+        session_id,
+        fn _ship_report ->
+          apply(Sunracer.Trade, action, [session.player_id, cargo_id, amount])
+        end,
+        attendant: "trade"
+      )
     else
       :error -> {:error, :session_not_found}
       error -> error
@@ -247,8 +296,11 @@ defmodule Sunracer.World do
          {:ok, _} <- Simulation.station_talk(session_id, "outfitting", "greeting"),
          {:ok, %{docked: true, ship_instance_id: ship_id}} <-
            Simulation.ship_condition(session_id) do
-      Sunracer.Outfitting.snapshot(session.player_id, ship_id,
-        active_configuration(session.player_id))
+      Sunracer.Outfitting.snapshot(
+        session.player_id,
+        ship_id,
+        active_configuration(session.player_id)
+      )
     else
       :error -> {:error, :session_not_found}
       error -> error
@@ -261,8 +313,7 @@ defmodule Sunracer.World do
          {:ok, _} <- Simulation.station_talk(session_id, "outfitting", "greeting"),
          {:ok, %{docked: true, ship_instance_id: ship_id}} <-
            Simulation.ship_condition(session_id) do
-      Sunracer.Outfitting.preview(session.player_id, ship_id, config,
-        kind, slot, item_id)
+      Sunracer.Outfitting.preview(session.player_id, ship_id, config, kind, slot, item_id)
     else
       :error -> {:error, :session_not_found}
       error -> error
@@ -273,6 +324,7 @@ defmodule Sunracer.World do
   def outfitting_purchase(session_id, item_id) do
     with {:ok, session} <- SessionManager.fetch(SessionManager, session_id) do
       active = active_configuration(session.player_id)
+
       Simulation.station_purchase(session_id, fn %{ship_instance_id: ship_id} ->
         Sunracer.Outfitting.purchase(session.player_id, ship_id, active, item_id)
       end)
@@ -286,9 +338,17 @@ defmodule Sunracer.World do
   def outfitting_fit(session_id, config, kind, slot, item_id) do
     with {:ok, session} <- SessionManager.fetch(SessionManager, session_id) do
       active = active_configuration(session.player_id)
+
       Simulation.station_refit(session_id, fn ship_report ->
-        Sunracer.Outfitting.fit(session.player_id, ship_report, active,
-          config, kind, slot, item_id)
+        Sunracer.Outfitting.fit(
+          session.player_id,
+          ship_report,
+          active,
+          config,
+          kind,
+          slot,
+          item_id
+        )
       end)
     else
       :error -> {:error, :session_not_found}
@@ -307,8 +367,7 @@ defmodule Sunracer.World do
       when is_binary(attendant_id) do
     with {:ok, session} <- SessionManager.fetch(SessionManager, session_id),
          {:ok, reply} <- Simulation.station_talk(session_id, attendant_id, "greeting"),
-         {:ok, message} <- Story.talk(session.player_id, attendant_id,
-           session_id: session_id) do
+         {:ok, message} <- Story.talk(session.player_id, attendant_id, session_id: session_id) do
       {:ok, with_story_topics(%{reply | message: message}, session.player_id)}
     else
       :error -> {:error, :session_not_found}
@@ -325,10 +384,15 @@ defmodule Sunracer.World do
       when is_binary(attendant_id) do
     with {:ok, session} <- SessionManager.fetch(SessionManager, session_id),
          {:ok, reply} <- Simulation.station_talk(session_id, attendant_id, "greeting"),
-         {:ok, message, offer_topics} <- Story.leaked_routes_talk(session.player_id, attendant_id, topic) do
+         {:ok, message, offer_topics} <-
+           Story.leaked_routes_talk(session.player_id, attendant_id, topic) do
       reply = %{reply | message: message}
-      {:ok, if(is_list(offer_topics), do: %{reply | topics: offer_topics},
-        else: with_story_topics(reply, session.player_id))}
+
+      {:ok,
+       if(is_list(offer_topics),
+         do: %{reply | topics: offer_topics},
+         else: with_story_topics(reply, session.player_id)
+       )}
     else
       :error -> {:error, :session_not_found}
       error -> error
@@ -349,8 +413,11 @@ defmodule Sunracer.World do
             else
               reply
             end
+
           {:ok, with_story_topics(reply, session.player_id, topic)}
-        _ -> {:ok, reply}
+
+        _ ->
+          {:ok, reply}
       end
     end
   end
@@ -370,6 +437,7 @@ defmodule Sunracer.World do
       error -> error
     end
   end
+
   def accept_station_story(_, _, _), do: {:error, :invalid_station_topic}
 
   defp with_story_topics(%{attendant_id: id, topics: topics} = reply, player_id, topic \\ nil) do
@@ -408,6 +476,7 @@ defmodule Sunracer.World do
 
   defp local_story_topic(player_id, "venus_auditor", "leaked_routes.accept_secure_record"),
     do: Story.accept_leaked_routes(player_id, :accept_secure_record)
+
   defp local_story_topic(player_id, npc_id, topic) do
     case Story.leaked_routes_talk(player_id, npc_id, topic) do
       {:ok, message, nil} -> {:ok, message}
@@ -418,16 +487,20 @@ defmodule Sunracer.World do
   @doc "Stage a private interception only on the active, verified Earth-bound voyage."
   def advance_intercept(session_id) do
     with {:ok, session} <- SessionManager.fetch(SessionManager, session_id),
-         %{chapter: "sol.leaked_routes", step: 8, skipped: false} = progress <- Story.progress(session.player_id),
+         %{chapter: "sol.leaked_routes", step: 8, skipped: false} = progress <-
+           Story.progress(session.player_id),
          {:ok, navigation} <- Simulation.solar_snapshot(session_id),
          true <- StoryTraffic.intercept_route?(navigation),
          voyage <- navigation.voyage_number,
          id <- StoryTraffic.intercept_id(session.player_id, voyage),
          {:ok, armed} <- arm_intercept(session.player_id, progress, id, voyage),
-         true <- armed.flags["intercept_staged"] != true and is_nil(armed.flags["intercept_failed"]),
+         true <-
+           armed.flags["intercept_staged"] != true and is_nil(armed.flags["intercept_failed"]),
          {:ok, %{pending_encounter: %{id: ^id}}} <-
-           GenServer.call(Module.concat(SessionManager, SolarNavigation),
-             {:stage_story_contact, session.player_id, :leaked_routes_intercept, voyage}) do
+           GenServer.call(
+             Module.concat(SessionManager, SolarNavigation),
+             {:stage_story_contact, session.player_id, :leaked_routes_intercept, voyage}
+           ) do
       Story.record(session.player_id, {:leaked_routes, {:intercept_staged, id, voyage}})
     else
       _ -> :ignored
@@ -448,8 +521,12 @@ defmodule Sunracer.World do
   @doc "Reconcile an orphaned interception at the authenticated join boundary."
   def recover_intercept(session_id) do
     with {:ok, session} <- SessionManager.fetch(SessionManager, session_id),
-         %{chapter: "sol.leaked_routes", step: 8, skipped: false,
-           flags: %{"intercept_id" => id, "intercept_voyage" => voyage}} <- Story.progress(session.player_id),
+         %{
+           chapter: "sol.leaked_routes",
+           step: 8,
+           skipped: false,
+           flags: %{"intercept_id" => id, "intercept_voyage" => voyage}
+         } <- Story.progress(session.player_id),
          {:ok, nil} <- Simulation.pending_tactical_cleanup(session_id),
          {:ok, navigation} <- Simulation.solar_snapshot(session_id) do
       case navigation do
@@ -458,15 +535,21 @@ defmodule Sunracer.World do
 
         %{tactical_encounter: nil, pending_encounter: nil} ->
           server = Module.concat(SessionManager, SolarNavigation)
+
           outcome =
             case GenServer.call(server, {:story_settlement, session.player_id, id}) do
               %{outcome: result, report: %{encounter_id: ^id, voyage_number: ^voyage}}
-                  when result in [:surrender, :victory, :retreat, :defeat, :escaped] -> result
-              _ -> :encounter_lost
+              when result in [:surrender, :victory, :retreat, :defeat, :escaped] ->
+                result
+
+              _ ->
+                :encounter_lost
             end
+
           finish_intercept(session.player_id, id, voyage, outcome)
 
-        _ -> :ignored
+        _ ->
+          :ignored
       end
     else
       _ -> :ignored
@@ -475,7 +558,9 @@ defmodule Sunracer.World do
 
   defp finish_intercept(player_id, id, voyage, outcome) do
     if id == StoryTraffic.intercept_id(player_id, voyage) do
-      result = Story.record(player_id, {:leaked_routes, {:intercept_finished, id, voyage, outcome}})
+      result =
+        Story.record(player_id, {:leaked_routes, {:intercept_finished, id, voyage, outcome}})
+
       if match?({:ok, _}, result), do: Simulation.solar_clear_story_contacts(player_id)
       result
     else
@@ -529,10 +614,11 @@ defmodule Sunracer.World do
   @doc "Skip/resume are HUD controls. Assignment acceptance belongs to its NPC."
   def story_action(session_id, action) when action in ["skip", "resume"] do
     with {:ok, session} <- SessionManager.fetch(SessionManager, session_id) do
-      event = case action do
-        "skip" -> :skip
-        "resume" -> :resume
-      end
+      event =
+        case action do
+          "skip" -> :skip
+          "resume" -> :resume
+        end
 
       case Story.record(session.player_id, event, session_id: session_id) do
         {:ok, %{story: story}} -> {:ok, story}
@@ -598,12 +684,15 @@ defmodule Sunracer.World do
   @doc "Settle any live combat and persist map-owned damage before disconnecting."
   def disconnect(session_id) do
     with :ok <- settle_on_disconnect(session_id),
-         {:ok, %{player_id: player_id, ship_instance_id: ship_id,
-                  combat: condition} = report} <- Simulation.prepare_disconnect(session_id),
+         {:ok, %{player_id: player_id, ship_instance_id: ship_id, combat: condition} = report} <-
+           Simulation.prepare_disconnect(session_id),
          :ok <- ShipCondition.save_verified(player_id, ship_id, condition),
          :ok <- persist_verified_pose(session_id, report),
-         :ok <- SolarNavigation.pause_for_logout(
-           Module.concat(SessionManager, SolarNavigation), player_id) do
+         :ok <-
+           SolarNavigation.pause_for_logout(
+             Module.concat(SessionManager, SolarNavigation),
+             player_id
+           ) do
       Simulation.disconnect(session_id)
     end
   end
@@ -611,8 +700,11 @@ defmodule Sunracer.World do
   @doc "Periodic server-only pose checkpoint, independent of client input."
   def checkpoint_location(session_id) do
     with {:ok, session} <- SessionManager.fetch(SessionManager, session_id),
-         {:ok, navigation} <- SolarNavigation.snapshot(
-           Module.concat(SessionManager, SolarNavigation), session.player_id) do
+         {:ok, navigation} <-
+           SolarNavigation.snapshot(
+             Module.concat(SessionManager, SolarNavigation),
+             session.player_id
+           ) do
       if session.map_id == "sol:earth" do
         Simulation.checkpoint_pose(session_id, fn report ->
           PilotLocation.save_pose(session.player_id, session.map_id, navigation, report)
@@ -633,7 +725,10 @@ defmodule Sunracer.World do
     with {:ok, session} <- SessionManager.fetch(SessionManager, session_id),
          true <- session.map_id == "sol:earth",
          {:ok, %{status: :idle, location_id: "earth", tactical_encounter: nil} = navigation} <-
-           SolarNavigation.snapshot(Module.concat(SessionManager, SolarNavigation), session.player_id) do
+           SolarNavigation.snapshot(
+             Module.concat(SessionManager, SolarNavigation),
+             session.player_id
+           ) do
       Simulation.surface_transfer(session_id, attendant_id, topic, fn report ->
         PilotLocation.save_passenger_pose(session.player_id, session.map_id, navigation, report)
       end)
@@ -647,8 +742,11 @@ defmodule Sunracer.World do
 
   defp persist_verified_pose(session_id, report) do
     with {:ok, session} <- SessionManager.fetch(SessionManager, session_id),
-         {:ok, navigation} <- SolarNavigation.snapshot(
-           Module.concat(SessionManager, SolarNavigation), session.player_id) do
+         {:ok, navigation} <-
+           SolarNavigation.snapshot(
+             Module.concat(SessionManager, SolarNavigation),
+             session.player_id
+           ) do
       PilotLocation.save_pose(session.player_id, session.map_id, navigation, report)
     else
       :error -> {:error, :session_not_found}
@@ -711,8 +809,11 @@ defmodule Sunracer.World do
               :ok
             end
 
-          {:ok, nil} -> :ok
-          error -> error
+          {:ok, nil} ->
+            :ok
+
+          error ->
+            error
         end
 
       error ->
@@ -754,16 +855,24 @@ defmodule Sunracer.World do
     with {:ok, session} <- SessionManager.fetch(SessionManager, session_id),
          {:ok, report} <- Simulation.ship_condition(session_id),
          :ok <- require_destroyed_for_respawn(report),
-         {:ok, stats} <- ShipStats.calculate(session.player_id,
-           session.ship_instance_id, active_configuration(session.player_id)),
+         {:ok, stats} <-
+           ShipStats.calculate(
+             session.player_id,
+             session.ship_instance_id,
+             active_configuration(session.player_id)
+           ),
          :ok <- settle_respawn_encounter(session_id),
          :ok <- reconcile_respawn_story(session_id),
-         :ok <- ShipCondition.save_verified(session.player_id,
-           session.ship_instance_id, report.combat),
+         :ok <-
+           ShipCondition.save_verified(session.player_id, session.ship_instance_id, report.combat),
          {:ok, _navigation} <- SolarNavigation.respawn_at_earth(server, session.player_id),
          :ok <- Simulation.disconnect(session_id),
-         {:ok, _restored} <- ShipCondition.repair_for_respawn(
-           session.player_id, session.ship_instance_id, stats),
+         {:ok, _restored} <-
+           ShipCondition.repair_for_respawn(
+             session.player_id,
+             session.ship_instance_id,
+             stats
+           ),
          {:ok, region} <- region_for_player(session.player_id) do
       {:ok, region}
     else
@@ -781,6 +890,7 @@ defmodule Sunracer.World do
 
   defp require_destroyed_for_respawn(%{combat: %{status: :destroyed, hull: 0}}),
     do: :ok
+
   defp require_destroyed_for_respawn(_report), do: {:error, :ship_not_destroyed}
 
   defp settle_respawn_encounter(session_id) do
@@ -791,8 +901,11 @@ defmodule Sunracer.World do
           {:error, _} = error -> error
         end
 
-      {:ok, _} -> :ok
-      {:error, _} = error -> error
+      {:ok, _} ->
+        :ok
+
+      {:error, _} = error ->
+        error
     end
   end
 
@@ -804,6 +917,7 @@ defmodule Sunracer.World do
   defdelegate solar_cancel_course(session_id), to: Simulation
   defdelegate solar_enter_free_flight(session_id), to: Simulation
   defdelegate solar_resume_cruise(session_id), to: Simulation
+
   def solar_hail(session_id, contact_id) do
     with {:ok, _communication} = result <- Simulation.solar_hail(session_id, contact_id) do
       _ = story_event(session_id, {:hail, contact_id})
@@ -814,13 +928,18 @@ defmodule Sunracer.World do
   def solar_resolve_encounter(session_id, encounter_id, choice) do
     with {:ok, navigation} = result <-
            Simulation.solar_resolve_encounter(session_id, encounter_id, choice) do
-      _ = story_event(session_id,
-        {:encounter_resolved, encounter_id, navigation.voyage_number})
+      _ =
+        story_event(
+          session_id,
+          {:encounter_resolved, encounter_id, navigation.voyage_number}
+        )
+
       if StoryTraffic.script_of(encounter_id) == :leaked_routes_intercept do
         with {:ok, session} <- SessionManager.fetch(SessionManager, session_id) do
           finish_intercept(session.player_id, encounter_id, navigation.voyage_number, :ignored)
         end
       end
+
       result
     end
   end
@@ -831,6 +950,7 @@ defmodule Sunracer.World do
       result
     end
   end
+
   @doc """
   Settle the map-verified encounter and optionally seize cargo. Cargo cannot
   be claimed from a browser-supplied manifest. The DB receipt is idempotent.
@@ -838,13 +958,18 @@ defmodule Sunracer.World do
   def solar_finish_tactical(session_id, encounter_id, outcome, opts \\ []) do
     with {:ok, navigation} = result <-
            settle_tactical(session_id, encounter_id, outcome, opts) do
-      _ = story_event(session_id,
-        {:tactical_finished, encounter_id, outcome, navigation.voyage_number})
+      _ =
+        story_event(
+          session_id,
+          {:tactical_finished, encounter_id, outcome, navigation.voyage_number}
+        )
+
       if StoryTraffic.script_of(encounter_id) == :leaked_routes_intercept do
         with {:ok, session} <- SessionManager.fetch(SessionManager, session_id) do
           finish_intercept(session.player_id, encounter_id, navigation.voyage_number, outcome)
         end
       end
+
       result
     end
   end
@@ -862,8 +987,11 @@ defmodule Sunracer.World do
 
   defp settle_tactical_verified(session_id, encounter_id, outcome, claim_cargo?, server) do
     Simulation.solar_finish_tactical(session_id, encounter_id, outcome,
-      persist_player_condition: fn %{player_id: player_id,
-                                     ship_instance_id: ship_id, combat: combat} ->
+      persist_player_condition: fn %{
+                                     player_id: player_id,
+                                     ship_instance_id: ship_id,
+                                     combat: combat
+                                   } ->
         ShipCondition.save_verified(player_id, ship_id, combat)
       end,
       persist_tactical_effect: fn player_id, id, verified_outcome, npc_report ->
@@ -873,13 +1001,15 @@ defmodule Sunracer.World do
           # cargo again, including if the player chooses Release on retry.
           receipt =
             case Piracy.claim_receipt(player_id, id) do
-              {:ok, previous} -> {:ok, previous}
+              {:ok, previous} ->
+                {:ok, previous}
 
               {:error, :claim_not_found} when claim_cargo? ->
                 with {:ok, source} <- SolarNavigation.tactical_contact(server, player_id, id),
-                     true <- source.contact_id == npc_report.contact_id and
-                       source.voyage_number == npc_report.voyage_number and
-                       source.encounter_id == npc_report.encounter_id do
+                     true <-
+                       source.contact_id == npc_report.contact_id and
+                         source.voyage_number == npc_report.voyage_number and
+                         source.encounter_id == npc_report.encounter_id do
                   Piracy.seize_surrender(player_id, source)
                 else
                   false -> {:error, :tactical_claim_mismatch}
@@ -892,8 +1022,13 @@ defmodule Sunracer.World do
 
           with {:ok, effect} <- receipt do
             if Map.has_key?(effect, :faction_id) do
-              with :ok <- SolarNavigation.set_faction_standing(
-                server, player_id, effect.faction_id, effect.standing) do
+              with :ok <-
+                     SolarNavigation.set_faction_standing(
+                       server,
+                       player_id,
+                       effect.faction_id,
+                       effect.standing
+                     ) do
                 {:ok, effect}
               end
             else
@@ -903,7 +1038,8 @@ defmodule Sunracer.World do
         else
           {:ok, %{}}
         end
-      end)
+      end
+    )
   end
 
   @doc "Read-only receipt for an authenticated pilot after cargo seizure."
@@ -916,24 +1052,41 @@ defmodule Sunracer.World do
   pilot's claimed strategic vessel, then assess a one-time civilian attack hit.
   Never accept this event type directly from a Phoenix client.
   """
-  def record_tactical_hit(session_id, %{attacker_id: attacker_id,
-                                         target_id: target_id, hit: true}) do
+  def record_tactical_hit(session_id, %{attacker_id: attacker_id, target_id: target_id, hit: true}) do
     server = Module.concat(SessionManager, SolarNavigation)
 
     with {:ok, session} <- SessionManager.fetch(SessionManager, session_id),
          true <- session.player_id == attacker_id,
          {:ok, navigation} <- Simulation.solar_snapshot(session_id),
          %{id: encounter_id} <- navigation.tactical_encounter,
-         {:ok, source} <- SolarNavigation.tactical_contact(
-           server, session.player_id, encounter_id),
-         {:ok, proof} <- MapServer.tactical_target_identity(
-           Core.World.Registry, session.map_id, session.id, session.entity_id, target_id),
-         true <- proof == %{contact_id: source.contact_id,
-                            voyage_number: source.voyage_number,
-                            encounter_id: source.encounter_id},
+         {:ok, source} <-
+           SolarNavigation.tactical_contact(
+             server,
+             session.player_id,
+             encounter_id
+           ),
+         {:ok, proof} <-
+           MapServer.tactical_target_identity(
+             Core.World.Registry,
+             session.map_id,
+             session.id,
+             session.entity_id,
+             target_id
+           ),
+         true <-
+           proof == %{
+             contact_id: source.contact_id,
+             voyage_number: source.voyage_number,
+             encounter_id: source.encounter_id
+           },
          {:ok, consequence} <- Piracy.record_attack(session.player_id, source),
-         :ok <- SolarNavigation.set_faction_standing(server, session.player_id,
-           consequence.faction_id, consequence.standing) do
+         :ok <-
+           SolarNavigation.set_faction_standing(
+             server,
+             session.player_id,
+             consequence.faction_id,
+             consequence.standing
+           ) do
       {:ok, consequence}
     else
       false -> {:error, :unrelated_attack}
@@ -954,6 +1107,7 @@ defmodule Sunracer.World do
   defdelegate activate_action(session_id, slot), to: Simulation
   defdelegate attack(session_id), to: Simulation
   defdelegate fire_ready_weapon(session_id), to: Simulation
+
   def fire_ready_weapon(session_id, input) when is_map(input),
     do: Simulation.fire_ready_weapon(session_id, input, [])
 
