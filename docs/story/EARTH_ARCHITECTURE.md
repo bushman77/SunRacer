@@ -110,3 +110,11 @@ All three are 1.685 × 1.400 × 3.631 units, mounted at the same height, which k
 Width and height follow the source model's own proportions from that fixed depth, so fitting the prop never stretches it. The model is embedded in the same pack as the surfaces and cloned once per building, with all three clones sharing one geometry and material set that is disposed exactly once on scene exit. If the pack carries no model, or it fails to parse, each building still shows a panel built from simple geometry — the acceptance requirement holds with or without the asset.
 
 Re-run `setup_earth_architecture_materials.py` to embed the model; a pack generated before this pass contains surfaces only and will render the stand-in panels.
+
+## Exterior cladding and floors — follow-up
+
+All commissioned facility wall and roof meshes now use the shared corrugated iron PBR material with physical-repeat UVs. Existing trim, glazing, signs and sealed shutter remain; industrial infill and shutter panels use the same material. All three facilities receive a concrete slab derived from matching wall foundations and roof footprints (0.06 units thick). The office's previous flat floor is replaced, not overlaid. No change to authoritative boxes, movement, closed depot access, terrain or mission state. The existing three-panel plan is retained and the GLB fit preserves imported root transforms.
+
+The material installer neutralizes the fallback albedo tint when the actual texture decodes, uses a unity roughness multiplier when a map is present, and accepts 512 packs. Tests no longer require the locally generated pack to be empty. Pad instance buffers are explicitly disposed.
+
+Re-run the setup script (without --check) after pulling, then rebuild the browser and native/SBS assets. No new downloads or conversions are required if the existing cached 1K manifest is valid. Verify actual GLB front orientation, the three panel positions and textured walls/floors in-game. The generated payload remains local-only; automated releases still require a separate reproducible asset distribution step. Runtime rendering and regression results pending owner verification.

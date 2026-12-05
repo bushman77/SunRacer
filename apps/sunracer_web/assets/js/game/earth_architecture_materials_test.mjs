@@ -3,7 +3,6 @@ import assert from "node:assert/strict"
 import * as THREE from "three"
 import {architectureTexturePlan, scaleBoxUvs, installArchitectureMaterials,
   SURFACE_TILE_M, SURFACE_FALLBACK} from "./earth_architecture_materials.mjs"
-import {EARTH_ARCHITECTURE_DATA} from "./earth_architecture_data.mjs"
 
 const uri = "data:image/jpeg;base64," + "A".repeat(64)
 const png = "data:image/png;base64," + "B".repeat(64)
@@ -14,9 +13,12 @@ const full = () => pack({
   corrugated_iron: {albedo: {uri}, normal: {uri: png}, roughness: {uri}, metalness: {uri}},
 })
 
-test("a fresh checkout ships no payload and therefore no load plan", () => {
-  assert.equal(EARTH_ARCHITECTURE_DATA, null)
-  assert.deepEqual(architectureTexturePlan(EARTH_ARCHITECTURE_DATA), [])
+test("an empty pack has no load plan regardless of locally installed assets", () => {
+  assert.deepEqual(architectureTexturePlan(null), [])
+})
+
+test("512-pixel packs produced by the preparation script are supported", () => {
+  assert.equal(architectureTexturePlan(pack({concrete: {albedo: {uri}}}, "512")).length, 1)
 })
 
 test("a valid pack flattens into one entry per declared map", () => {
@@ -101,4 +103,27 @@ test("a pack is ignored without a document to decode it", async () => {
   assert.equal(await installed.ready, false)
   assert.equal(installed.material("concrete").map, null)
   installed.dispose()
+})
+
+test("decoded base color and roughness are not multiplied by fallback swatches", async () => {
+  const previous = globalThis.document
+  globalThis.document = {}
+  class Loader {
+    load(_uri, success) { success(new THREE.Texture()) }
+  }
+  try {
+    const installed = installArchitectureMaterials({...THREE, TextureLoader:Loader}, {
+      data:pack({concrete:{albedo:{uri}, roughness:{uri}}})
+    })
+    assert.equal(await installed.ready,true)
+    const surface = installed.material("concrete")
+    assert.equal(surface.color.getHex(),0xffffff)
+    assert.equal(surface.roughness,1)
+    assert.equal(surface.map.colorSpace,THREE.SRGBColorSpace)
+    assert.equal(surface.roughnessMap.colorSpace,THREE.NoColorSpace)
+    installed.dispose()
+  } finally {
+    if (previous === undefined) delete globalThis.document
+    else globalThis.document = previous
+  }
 })

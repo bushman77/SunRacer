@@ -27,7 +27,7 @@ export const SURFACE_FALLBACK = Object.freeze({
 
 const COLOR_ROLES = new Set(["albedo"])
 const OPTIONAL_ROLES = ["normal", "roughness", "ao", "metalness"]
-const SUPPORTED_RESOLUTIONS = new Set(["1k", "2k"])
+const SUPPORTED_RESOLUTIONS = new Set(["512", "1k", "2k"])
 const MAX_URI_BYTES = 6 * 1024 * 1024
 
 function mapUri(value) {
@@ -183,8 +183,13 @@ export function installArchitectureMaterials(T, {
       const entry = material(surface)
       if (!entry) continue
       entry.map = maps.albedo
+      // The fallback swatch is not a tint for an authored base-colour map.
+      entry.color.setHex(0xffffff)
       if (maps.normal) entry.normalMap = maps.normal
-      if (maps.roughness) entry.roughnessMap = maps.roughness
+      if (maps.roughness) {
+        entry.roughnessMap = maps.roughness
+        entry.roughness = 1
+      }
       if (maps.ao) entry.aoMap = maps.ao
       if (maps.metalness) {
         entry.metalnessMap = maps.metalness

@@ -11,6 +11,7 @@ import {surfaceOfficeArt} from "./surface_office_art.mjs"
 import {installEarthMaterials} from "./earth_materials.mjs"
 import {installArchitectureMaterials,architectureModel,scaleBoxUvs,SURFACE_TILE_M} from "./earth_architecture_materials.mjs"
 import {utilityPanelPlan,PANEL} from "./surface_utility_panels.mjs"
+import {buildingFloorPlan} from "./surface_building_art.mjs"
 import {surfacePadPlan,padInstanceGroups,siteSurfaceMaterial,PAD_HALF_M,PAD_THICKNESS_M} from "./surface_pad_art.mjs"
 export const SURFACE_ID = "sol:surface:earth:arrival_site"
 export const SURFACE_HALF_M = TERRAIN_COVERAGE_HALF_M
@@ -96,6 +97,7 @@ export function buildEarthSurface(interior) {
   const blue = material(0x357ea5)
   const ground = -4.75
   const pool = []
+  const padInstances = []
   const addSlot = () => {
     const geometry = new T.BufferGeometry()
     const mesh = new T.Mesh(geometry,terrainMaterial)
@@ -111,6 +113,8 @@ export function buildEarthSurface(interior) {
     surfaceMaterials.dispose()
     architecture.dispose()
     vegetation.dispose()
+    for (const mesh of padInstances) mesh.dispose()
+    padInstances.length = 0
     for (const slot of pool) slot.mesh.geometry.dispose()
     pool.length = 0
   }
@@ -176,11 +180,17 @@ export function buildEarthSurface(interior) {
     if (!(size.x > 0 && size.y > 0 && size.z > 0)) throw Error("Empty utility panel model")
     const scale = Math.min(PANEL.width_m/size.x, PANEL.height_m/size.y, PANEL.depth_m/size.z)
     const centre = bounds.getCenter(new T.Vector3())
+    // Preserve the source scene's own root transform. Centre in a separate
+    // wrapper before scaling, rather than overwriting imported transforms.
     const holder = new T.Group()
-    root.scale.setScalar(scale)
-    root.position.set(-centre.x*scale, -bounds.min.y*scale, -centre.z*scale)
-    holder.add(root)
-    return holder
+    const offset = new T.Group()
+    offset.position.set(-centre.x, -bounds.min.y, -centre.z)
+    offset.add(root)
+    holder.add(offset)
+    holder.scale.setScalar(scale)
+    const mount = new T.Group()
+    mount.add(holder)
+    return mount
   }
   const fallbackPanel = plan => {
     const holder = new T.Group()
@@ -201,6 +211,15 @@ export function buildEarthSurface(interior) {
     disposePanelModel()
     disposeTerrain()
   }
+  const texturedBox = (b, name) => {
+    const geometry = new T.BoxGeometry(b.width_m,b.height_m,b.depth_m)
+    if (name) {
+      const uv = geometry.getAttribute("uv")
+      scaleBoxUvs(uv.array,b.width_m,b.height_m,b.depth_m,SURFACE_TILE_M[name])
+      uv.needsUpdate = true
+    }
+    return geometry
+  }
   const applyStructures = input => {
     const boxes = surfaceStructureBoxes(input)
     const key = JSON.stringify(boxes) + "|" + (panelModel.root ? "model" : "fallback")
@@ -208,13 +227,22 @@ export function buildEarthSurface(interior) {
     structureKey = key
     clearStructures()
     for (const b of boxes) {
-      const geometry = new T.BoxGeometry(b.width_m,b.height_m,b.depth_m)
       const style = facadeStyle(b.facility_id)
-      const surface = b.kind === "roof" ? structureRoof :
+      const name = style && (b.kind === "wall" || b.kind === "roof") ? "corrugated_iron" : null
+      const surface = surfaceMaterial(name) ?? (b.kind === "roof" ? structureRoof :
         b.kind === "counter" || b.kind === "workstation" ? facadeMaterial(0x344e54) :
-        style ? facadeMaterial(style.shell) : structureWall
-      const mesh = new T.Mesh(geometry,surface)
+        style ? facadeMaterial(style.shell) : structureWall)
+      const mesh = new T.Mesh(texturedBox(b,name),surface)
+      mesh.userData.facilityId = b.facility_id
+      mesh.userData.structureKind = b.kind
       mesh.position.set(b.x,ground+b.base_m+b.height_m/2,b.z)
+      structureGroup.add(mesh)
+    }
+    for (const p of buildingFloorPlan(boxes)) {
+      const mesh = new T.Mesh(texturedBox(p,"concrete"),surfaceMaterial("concrete"))
+      mesh.userData.facilityId = p.facility_id
+      mesh.userData.structureKind = "floor"
+      mesh.position.set(p.x,ground+p.base_m+p.height_m/2,p.z)
       structureGroup.add(mesh)
     }
     for (const p of surfaceSitePlan(boxes)) {
@@ -232,6 +260,8 @@ export function buildEarthSurface(interior) {
       structureGroup.add(mesh)
     }
     for (const p of surfaceOfficeArt(boxes)) {
+      // Shared footprint floor replaces the older office-only flat slab.
+      if (p.role === "floor") continue
       const geometry = new T.BoxGeometry(p.width_m,p.height_m,p.depth_m)
       const mesh = new T.Mesh(geometry,facadeMaterial(p.color,p.basic))
       mesh.position.set(p.x,ground+p.base_m+p.height_m/2,p.z)
@@ -242,8 +272,9 @@ export function buildEarthSurface(interior) {
       const style = facadeStyle(p.facility_id)
       const color = p.color ?? (p.role === "glazing" ? 0x315968 :
         p.role === "industrial" ? 0x59615e : style.trim)
-      const geometry = new T.BoxGeometry(p.width_m,p.height_m,p.depth_m)
-      const mesh = new T.Mesh(geometry,facadeMaterial(color,p.basic ?? false))
+      const name = ["industrial","loading_bay_panel"].includes(p.role) ? "corrugated_iron" : null
+      const mesh = new T.Mesh(texturedBox(p,name),
+        surfaceMaterial(name) ?? facadeMaterial(color,p.basic ?? false))
       mesh.position.set(p.x,ground+p.base_m+p.height_m/2,p.z)
       structureGroup.add(mesh)
     }
@@ -346,6 +377,7 @@ export function buildEarthSurface(interior) {
         mesh.setMatrixAt(index,matrix)
       })
       mesh.instanceMatrix.needsUpdate = true
+      padInstances.push(mesh)
       group.add(mesh)
       continue
     }
