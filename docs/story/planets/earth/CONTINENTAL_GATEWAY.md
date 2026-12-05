@@ -88,3 +88,7 @@ The depot receives a visible sealed loading bay on its pad-facing wall: segmente
 ## Proposed environmental safety — 2026-12-04
 
 Treat the developed public arrival site as a protected starting location during initial commissioning; environmental dangers belong in the surrounding wilderness and later authored hazardous regions. Preserve the free return shuttle and the mandatory Chapter 3 inspection-office route. See [planetary environment danger proposal](../../PLANETARY_ENVIRONMENT.md#proposed-planetary-danger-model--2026-12-04). This does not create a runtime safe-zone or hazards.
+
+## Atlas navigation
+
+Continental Gateway is marked on the continuous Earth atlas only when its commissioned public geometry is present. At close scale the map draws actual facility footprints and identifies public and restricted facilities. No new settlement, route or quest unlock; geographic projection remains approximate and global overview is not playable terrain. Local verification pending.

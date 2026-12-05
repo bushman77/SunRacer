@@ -1,3 +1,7 @@
+## 2026-12-04 — Continuous planetary atlas and commissioned settlement markers
+
+- Owner requested removal of the square atlas navigation limit and settlement markers. Unified the live atlas around a single 2:1 geographic viewport, wrapping longitude, clamping at poles, cursor-anchored wheel zoom from settlement scale to whole Earth, with a single cached L1 overview and reprojected local terrain overlay. Crop raster draws at close zoom; outside verified coverage is coarse overview only. Continental Gateway appears when commissioned public facility roofs exist; close zoom displays actual roof footprints and public/restricted labels, with a settlement shortcut. Future uncommissioned settlements not advertised. Existing minimap, movement, terrain stream, quests and server authority unchanged. Global raster is still low-resolution L1; higher-resolution regional streaming and additional settlements are separate milestones. Five JS tests authored; local Node/Mix and manual verification pending.
+
 ## 2026-12-04 — Planetary danger design proposal
 
 - Owner requested planetary dangers alongside depot shutter work. Documented protected public arrival routes, terrain warnings, later weather/exposure and region-specific wildlife, planet-specific protection research and recoverable progression. First suggested runtime slice is read-only warning telemetry; damage, player health, gear, rescue and hostile spawns require separate approval. No runtime changes in this documentation commit.
