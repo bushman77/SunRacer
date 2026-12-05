@@ -121,25 +121,26 @@ defmodule Sunracer.Quest.Campaign do
   def validate_sequence(missions) do
     by_id = Enum.group_by(missions, & &1.id)
 
-    with :ok <- Enum.reduce_while(missions, :ok, fn mission, :ok ->
-           case mission.prerequisite do
-             %{mission_id: id, chapter: chapter, flags: flags} ->
-               case Map.get(by_id, id) do
-                 [%{chapter: ^chapter} = previous] ->
-                   evidence = MapSet.new(previous.objectives, & &1.evidence)
+    with :ok <-
+           Enum.reduce_while(missions, :ok, fn mission, :ok ->
+             case mission.prerequisite do
+               %{mission_id: id, chapter: chapter, flags: flags} ->
+                 case Map.get(by_id, id) do
+                   [%{chapter: ^chapter} = previous] ->
+                     evidence = MapSet.new(previous.objectives, & &1.evidence)
 
-                   if MapSet.subset?(MapSet.new(flags), evidence),
-                     do: {:cont, :ok},
-                     else: {:halt, {:error, {:unknown_mission_evidence, mission.id}}}
+                     if MapSet.subset?(MapSet.new(flags), evidence),
+                       do: {:cont, :ok},
+                       else: {:halt, {:error, {:unknown_mission_evidence, mission.id}}}
 
-                 _ ->
-                   {:halt, {:error, {:unknown_or_ambiguous_mission_dependency, mission.id}}}
-               end
+                   _ ->
+                     {:halt, {:error, {:unknown_or_ambiguous_mission_dependency, mission.id}}}
+                 end
 
-             _ ->
-               {:cont, :ok}
-           end
-         end) do
+               _ ->
+                 {:cont, :ok}
+             end
+           end) do
       if sequence_acyclic?(missions, MapSet.new()),
         do: :ok,
         else: {:error, :cyclic_mission_dependency}

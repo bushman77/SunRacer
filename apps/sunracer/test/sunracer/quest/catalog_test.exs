@@ -100,7 +100,11 @@ defmodule Sunracer.Quest.CatalogTest do
     write.(%{second | prerequisite: %{requirement | mission_id: missing, receipts: [missing]}})
     assert {:error, {:unknown_or_ambiguous_mission_dependency, _}} = Catalog.build(root)
 
-    write.(%{second | prerequisite: %{requirement | mission_id: second.id, receipts: [second.id]}})
+    write.(%{
+      second
+      | prerequisite: %{requirement | mission_id: second.id, receipts: [second.id]}
+    })
+
     assert {:error, :cyclic_mission_dependency} = Catalog.build(root)
 
     write.(%{second | id: mission.id})

@@ -144,6 +144,7 @@ defmodule Sunracer.Quest.PersistenceTest do
 
   test "successor unlocks only after the same pilot's committed predecessor and receipt", ctx do
     qualify(ctx, 500)
+
     requirement = %{
       mission_id: ctx.mission.id,
       chapter: ctx.mission.chapter,
@@ -153,10 +154,16 @@ defmodule Sunracer.Quest.PersistenceTest do
 
     # Synthetic successor tests the persistence seam without publishing
     # unfinished Mercury Ledger content or introducing a new station topic.
-    second = %{ctx.mission | id: ctx.mission.chapter <> ".test_successor", prerequisite: requirement}
+    second = %{
+      ctx.mission
+      | id: ctx.mission.chapter <> ".test_successor",
+        prerequisite: requirement
+    }
+
     assert {:ok, registry} = Loader.load(@root)
     assert {:ok, index} = Router.new([ctx.mission, second], registry)
     successor = %{ctx | mission: second, index: index}
+
     eligible = fn ->
       Engine.eligible?(requirement, Persistence.prerequisite(second, ctx.pilot, index))
     end
@@ -180,9 +187,15 @@ defmodule Sunracer.Quest.PersistenceTest do
     assert :ignored = record(successor, :accept, second.accept, "missing-receipt")
     refute row(successor)
 
-    Repo.insert!(%Reward{user_id: ctx.pilot, reward_id: receipt.reward_id,
-      credits: receipt.credits, details: receipt.details})
+    Repo.insert!(%Reward{
+      user_id: ctx.pilot,
+      reward_id: receipt.reward_id,
+      credits: receipt.credits,
+      details: receipt.details
+    })
+
     assert eligible.()
+
     assert {:ok, %State{status: :active}, []} =
              record(successor, :accept, second.accept, "eligible")
 

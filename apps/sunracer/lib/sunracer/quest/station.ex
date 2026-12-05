@@ -10,7 +10,17 @@ defmodule Sunracer.Quest.Station do
 
   alias Core.World, as: Simulation
   alias Core.World.SessionManager
-  alias Sunracer.Quest.{Campaign, Catalog, Dialogue, Engine, Event, Persistence, Presentation, State}
+
+  alias Sunracer.Quest.{
+    Campaign,
+    Catalog,
+    Dialogue,
+    Engine,
+    Event,
+    Persistence,
+    Presentation,
+    State
+  }
 
   @context_seconds 300
   @mutation_kinds [:accept, :dialogue, :fee_confirmed, :turn_in]
@@ -80,7 +90,11 @@ defmodule Sunracer.Quest.Station do
             :completed -> 2
           end
 
-        depth = if state.status == :completed, do: Campaign.sequence_depth(mission, catalog.missions), else: 0
+        depth =
+          if state.status == :completed,
+            do: Campaign.sequence_depth(mission, catalog.missions),
+            else: 0
+
         {priority, -depth, mission.id}
       end,
       fn -> nil end
@@ -302,7 +316,10 @@ defmodule Sunracer.Quest.Station do
   defp execute(_catalog, _mission, _pilot_id, _reply, state, _option), do: {:ok, state, []}
 
   defp facts(catalog, mission, pilot_id, %State{status: :available}),
-    do: %{pilot_id: pilot_id, prerequisite: Persistence.prerequisite(mission, pilot_id, catalog.index)}
+    do: %{
+      pilot_id: pilot_id,
+      prerequisite: Persistence.prerequisite(mission, pilot_id, catalog.index)
+    }
 
   defp facts(_catalog, _mission, pilot_id, _state), do: %{pilot_id: pilot_id}
 
