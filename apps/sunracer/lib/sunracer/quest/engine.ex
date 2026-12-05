@@ -11,7 +11,7 @@ defmodule Sunracer.Quest.Engine do
   import Kernel, except: [apply: 3]
   require Logger
 
-  alias Sunracer.Quest.{Effect, Event, State}
+  alias Sunracer.Quest.{Campaign, Effect, Event, State}
 
   def apply(mission, state, event, facts \\ %{})
 
@@ -62,10 +62,16 @@ defmodule Sunracer.Quest.Engine do
       event.contact != mission.turn_in ->
         ignore(:wrong_contact, event)
 
-      not Enum.all?(mission.objectives, &done?(state, &1.id)) ->
+      not ready_to_settle?(mission, state) ->
         ignore(:outstanding_objectives, event)
 
       true ->
+        state =
+          case Campaign.settlement_objective(mission) do
+            nil -> state
+            objective -> mark(state, objective)
+          end
+
         reward = Effect.reward(mission.id, mission.reward_credits, state.funding)
         commit(%{state | status: :completed}, event, [reward])
     end
@@ -137,6 +143,13 @@ defmodule Sunracer.Quest.Engine do
 
   defp commit(state, event, effects),
     do: {:ok, %{state | processed: MapSet.put(state.processed, event.id)}, effects}
+
+  @doc "True when every objective other than the atomic hand-in objective is complete."
+  def ready_to_settle?(mission, state) do
+    Enum.all?(mission.objectives, fn objective ->
+      objective.event == "settlement" or done?(state, objective.id)
+    end)
+  end
 
   defp done?(state, id), do: MapSet.member?(state.completed, id)
 

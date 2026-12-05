@@ -58,11 +58,16 @@ defmodule Sunracer.Quest.Campaign do
       not acyclic?(objectives, MapSet.new()) ->
         {:error, :cyclic_dependency}
 
+      not valid_settlement?(mission) ->
+        {:error, :invalid_settlement_objective}
+
       total_fees(objectives) > reward ->
         {:error, :fee_exceeds_reward}
 
       true ->
-        contacts = [offer, accept, turn_in] ++ Enum.flat_map(objectives, &objective_contacts/1)
+        contacts =
+          [offer, accept, turn_in] ++
+            Enum.flat_map(objectives, &objective_contacts/1)
 
         cond do
           not unique?(contacts) -> {:error, :duplicate_binding}
@@ -170,10 +175,10 @@ defmodule Sunracer.Quest.Campaign do
   def sequence_depth(_, _), do: 0
 
   defp objective?(
-         %{id: id, evidence: evidence, requires: requires, event: "dialogue", contact: contact} =
+         %{id: id, evidence: evidence, requires: requires, event: event, contact: contact} =
            objective
        )
-       when map_size(objective) == 5 do
+       when map_size(objective) == 5 and event in ["dialogue", "settlement"] do
     text?(id) and text?(evidence) and ids?(requires) and contact?(contact)
   end
 
@@ -203,6 +208,29 @@ defmodule Sunracer.Quest.Campaign do
   defp contact?(_), do: false
   defp contact_identity(contact), do: {contact.station, contact.npc}
 
+  @doc "An optional final objective is collected by the mission's turn-in event itself."
+  def settlement_objective(mission),
+    do: Enum.find(mission.objectives, &(&1.event == "settlement"))
+
+  defp valid_settlement?(mission) do
+    case Enum.filter(mission.objectives, &(&1.event == "settlement")) do
+      [] ->
+        true
+
+      [final] ->
+        others = mission.objectives |> Enum.reject(&(&1.id == final.id)) |> Enum.map(& &1.id)
+
+        final.contact == mission.turn_in and
+          MapSet.new(final.requires) == MapSet.new(others)
+
+      _ ->
+        false
+    end
+  end
+
+  # The settlement contact is already indexed by turn_in, not by a second
+  # distinct binding. All other duplicate contacts remain invalid.
+  defp objective_contacts(%{event: "settlement"}), do: []
   defp objective_contacts(%{contact: contact, fee: %{preview: preview}}), do: [preview, contact]
   defp objective_contacts(%{contact: contact}), do: [contact]
 

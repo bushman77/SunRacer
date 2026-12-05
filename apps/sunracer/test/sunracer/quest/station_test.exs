@@ -4,7 +4,7 @@ defmodule Sunracer.Quest.StationTest do
   import Sunracer.AccountsFixtures
   alias Core.World.StationAttendants
   alias Sunracer.Accounts.PlayerAccount
-  alias Sunracer.Quest.{Catalog, Persistence, State, Station}
+  alias Sunracer.Quest.{Catalog, LocalContact, Persistence, State, Station}
   alias Sunracer.Story.{Progress, Prologue, Reward}
 
   @green "sol:starbase:green"
@@ -87,8 +87,8 @@ defmodule Sunracer.Quest.StationTest do
   test "supervised catalog has reviewed mission and real NPC identities", ctx do
     assert ctx.mission.id == "sol.following_money.account_holder"
     assert ctx.catalog.topics[ctx.mission.offer.topic] == ctx.mission
-    assert map_size(ctx.catalog.registry) == 4
-    assert map_size(ctx.catalog.index) == 4
+    assert map_size(ctx.catalog.registry) == 5
+    assert map_size(ctx.catalog.index) == 7
   end
 
   test "unqualified pilot cannot open the offer", ctx do
@@ -147,8 +147,9 @@ defmodule Sunracer.Quest.StationTest do
 
     assert {:ok, complete, nil} = talk(ctx, ctx.mission.turn_in)
     assert complete.quest.status == :completed
-    assert complete.story.complete == true
-    assert complete.story.reward.credits == 300
+    assert complete.story.mission_id == "sol.following_money.mercury_ledger"
+    assert complete.story.complete == false
+    assert complete.story.step == 1
     assert complete.message =~ "credited: 300"
     assert %Reward{credits: 300} = reward(ctx)
     assert {:error, :invalid_station_topic} = talk(ctx, ctx.mission.turn_in)
@@ -228,15 +229,76 @@ defmodule Sunracer.Quest.StationTest do
 
     assert {:ok, _, nil} = talk(ctx, ctx.mission.turn_in)
 
-    assert %{complete: true, reward: %{credits: 260}, prompt: %{action: nil}} =
-             Station.story_snapshot(ctx.pilot)
+    assert %{mission_id: "sol.following_money.mercury_ledger", step: 1, complete: false,
+             prompt: %{action: nil}} = Station.story_snapshot(ctx.pilot)
+    assert %Reward{credits: 260} = reward(ctx)
 
     final = Station.attach_topics(greeting, ctx.pilot, "contracts")
-    assert final.message =~ "payment is settled"
+    assert final.message =~ "Mercury ledger"
+    assert Enum.any?(final.topics, &(&1.id == "following_money.offer_mercury_ledger"))
     refute Enum.any?(final.topics, &(&1.id == ctx.mission.offer.topic))
     assert credits(ctx) == 299
     Application.put_env(:sunracer, :scripted_quests_enabled, false)
     assert Station.story_snapshot(ctx.pilot) == nil
+  end
+
+  test "Mercury Ledger requires the paid predecessor and Venus before atomic settlement at Orin", ctx do
+    previous = Application.get_env(:sunracer, :scripted_quests_enabled)
+    Application.put_env(:sunracer, :scripted_quests_enabled, true)
+    on_exit(fn -> Application.put_env(:sunracer, :scripted_quests_enabled, previous) end)
+
+    ledger = Enum.find(ctx.catalog.missions, &(&1.id == "sol.following_money.mercury_ledger"))
+    [nadia, orin] = ledger.objectives
+
+    qualify(ctx, 500)
+    assert {:error, :invalid_station_topic} = talk(ctx, ledger.offer)
+    accept(ctx)
+    assert {:ok, _, nil} = talk(ctx, ctx.tarek.contact)
+    assert {:ok, _, fee_context} = talk(ctx, ctx.sera.fee.preview)
+    assert {:ok, _, nil} = talk(ctx, ctx.sera.contact, fee_context)
+    assert {:ok, _, nil} = talk(ctx, ctx.mission.turn_in)
+    assert credits(ctx) == 760
+
+    assert {:ok, _, offer_context} = talk(ctx, ledger.offer)
+    refute Station.local_contact(ctx.pilot)
+    assert {:ok, response, nil} = talk(ctx, ledger.accept, offer_context)
+    assert response.story.prompt.action.id == "contact_story"
+    assert {:error, :invalid_station_topic} = talk(ctx, orin.contact)
+    assert credits(ctx) == 760
+
+    assert %{topic: topic} = contact = Station.local_contact(ctx.pilot)
+    assert topic == nadia.contact.topic
+    assert {:error, :local_story_contact_required} =
+             Station.local_talk(@session, ctx.pilot, %{contact | npc_id: "wrong"})
+
+    assert {:ok, %{story: %{prompt: %{action: nil, objective: objective}}}} =
+             Station.local_talk(@session, ctx.pilot, contact)
+    assert objective =~ "Mercurial Forward Base"
+    assert {:ok, %State{status: :active, evidence: evidence}} =
+             Persistence.load(ledger, ctx.pilot)
+    assert evidence == MapSet.new(["account_confirmed"])
+    assert {:error, :local_story_contact_required} = Station.local_talk(@session, ctx.pilot, contact)
+    refute Station.local_contact(ctx.pilot)
+
+    {:ok, entry} = LocalContact.lookup(nadia.contact.station, nadia.contact.npc)
+    wrong = LocalContact.reply(nadia.contact, entry)
+    assert {:error, :invalid_station_topic} =
+             Station.handle(ctx.catalog, @session, ctx.pilot, wrong, orin.contact.topic, nil)
+
+    assert {:ok, complete, nil} = talk(ctx, orin.contact)
+    assert complete.quest.status == :completed
+    assert complete.story.complete
+    assert complete.story.reward.credits == 500
+    assert credits(ctx) == 1260
+    assert {:ok, %State{status: :completed, evidence: evidence, processed: processed}} =
+             Persistence.load(ledger, ctx.pilot)
+    assert evidence == MapSet.new(["account_confirmed", "refinery_access_log"])
+    assert MapSet.size(processed) == 3
+    assert %Reward{credits: 500} = Persistence.reward_receipt(ledger, ctx.pilot)
+
+    assert {:ok, review, nil} = talk(ctx, orin.contact)
+    refute review.message =~ "Assignment complete."
+    assert credits(ctx) == 1260
   end
 
   test "wrong station or contact cannot obtain evidence", ctx do

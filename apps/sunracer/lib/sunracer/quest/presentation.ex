@@ -4,7 +4,7 @@ defmodule Sunracer.Quest.Presentation do
   protocol is reused; completion refers to the mission, not the whole chapter.
   """
 
-  alias Sunracer.Quest.{LocalContact, Registry, State}
+  alias Sunracer.Quest.{Campaign, Engine, LocalContact, Registry, State}
 
   def story(mission, %State{} = state, registry, receipt) do
     checks =
@@ -26,7 +26,7 @@ defmodule Sunracer.Quest.Presentation do
       end)
 
     count = Enum.count(checks, & &1.done)
-    total = length(checks) + 2
+    total = length(checks) + if(Campaign.settlement_objective(mission), do: 1, else: 2)
     completed? = state.status == :completed
 
     step =
@@ -75,7 +75,7 @@ defmodule Sunracer.Quest.Presentation do
   defp remote_action(nil), do: nil
 
   defp prompt(mission, %State{status: :active} = state) do
-    if Enum.all?(mission.objectives, &MapSet.member?(state.completed, &1.id)),
+    if Engine.ready_to_settle?(mission, state),
       do: mission.presentation.ready,
       else: mission.presentation.active
   end

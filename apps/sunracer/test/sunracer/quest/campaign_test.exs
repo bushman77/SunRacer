@@ -14,12 +14,26 @@ defmodule Sunracer.Quest.CampaignTest do
 
   test "loads the authored mission without treating campaign files as NPCs", context do
     %{registry: registry, mission: mission} = context
-    assert map_size(registry) == 4
+    assert map_size(registry) == 5
     assert mission.id == "sol.following_money.account_holder"
     assert mission.reward_credits == 300
     assert mission.prerequisite.chapter == "sol.leaked_routes"
     assert length(mission.prerequisite.receipts) == 3
     assert Enum.all?(mission.objectives, &(&1.requires == []))
+  end
+
+  test "settlement objective must be the unique final hand-in and depend on every earlier objective", ctx do
+    path = Path.join(@root, "campaign/sol/following_money/mercury_ledger.exs")
+    assert {:ok, mission} = Loader.read_campaign(path, ctx.registry)
+    [first, final] = mission.objectives
+    assert Campaign.settlement_objective(mission) == final
+    assert :ok = Campaign.validate(mission, ctx.registry)
+
+    assert {:error, :invalid_settlement_objective} =
+             Campaign.validate(%{mission | objectives: [first, %{final | requires: []}]}, ctx.registry)
+
+    assert {:error, :invalid_settlement_objective} =
+             Campaign.validate(%{mission | turn_in: first.contact}, ctx.registry)
   end
 
   test "offer, acceptance and hand-in resolve to distinct NPC topics", context do

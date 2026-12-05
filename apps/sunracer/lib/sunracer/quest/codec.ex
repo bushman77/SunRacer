@@ -2,7 +2,7 @@ defmodule Sunracer.Quest.Codec do
   @moduledoc "Explicit JSON-compatible encoding; rejects inconsistent or incompatible saved state."
 
   require Logger
-  alias Sunracer.Quest.{Instance, State}
+  alias Sunracer.Quest.{Campaign, Instance, State}
 
   def encode(%State{} = state) do
     {scope_kind, scope_id} = encode_scope(state.scope)
@@ -140,11 +140,15 @@ defmodule Sunracer.Quest.Codec do
     expected_ids = MapSet.new(Enum.map(objectives, & &1.id))
     expected_evidence = MapSet.new(Enum.map(objectives, & &1.evidence))
     fees = for %{id: id, fee: %{credits: credits}} <- objectives, into: %{}, do: {id, credits}
-    expected_events = 1 + length(objectives) + if(status == :completed, do: 1, else: 0)
+    settlement = Campaign.settlement_objective(mission)
+    separate_turn_in = status == :completed and is_nil(settlement)
+    expected_events = 1 + length(objectives) + if(separate_turn_in, do: 1, else: 0)
 
     completed == expected_ids and evidence == expected_evidence and
       Enum.all?(objectives, &MapSet.subset?(MapSet.new(&1.requires), completed)) and
       (status != :completed or length(objectives) == length(mission.objectives)) and
+      (status == :completed or is_nil(settlement) or
+         not MapSet.member?(completed, settlement.id)) and
       MapSet.size(processed) >= expected_events and
       Map.new(funding, fn {id, fee} -> {id, fee.credits} end) == fees
   end

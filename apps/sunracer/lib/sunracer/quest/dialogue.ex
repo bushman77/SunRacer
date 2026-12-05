@@ -99,7 +99,7 @@ defmodule Sunracer.Quest.Dialogue do
        when status in [:active, :completed] do
     objectives = Enum.flat_map(mission.objectives, &objective_bindings(&1, state, previous))
 
-    if status == :active and Enum.all?(mission.objectives, &done?(state, &1.id)) do
+    if status == :active and Engine.ready_to_settle?(mission, state) do
       objectives ++ [{:turn_in, mission.turn_in}]
     else
       objectives
@@ -107,6 +107,14 @@ defmodule Sunracer.Quest.Dialogue do
   end
 
   defp bindings(_, _, _, _), do: []
+
+  # The final evidence and payout are one turn-in action, never a separate
+  # dialogue mutation. A completed handover can still be reviewed read-only.
+  defp objective_bindings(%{event: "settlement"} = objective, state, _previous) do
+    if state.status == :completed and done?(state, objective.id),
+      do: [{:review, objective.contact}],
+      else: []
+  end
 
   defp objective_bindings(objective, state, previous) do
     cond do

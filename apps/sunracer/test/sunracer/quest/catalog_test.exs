@@ -35,15 +35,7 @@ defmodule Sunracer.Quest.CatalogTest do
     path = Path.join(root, "sol/venus/nadia_pell.exs")
     File.mkdir_p!(Path.dirname(path))
 
-    definition = %{
-      npc: "venus_auditor",
-      station: "sol:remote:venus",
-      name: "Nadia Pell",
-      revision: 1,
-      topics: [%{id: "quest.test.remote", label: "Confirm", response: "Confirmed"}]
-    }
-
-    File.write!(path, inspect(definition, limit: :infinity))
+    assert {:ok, definition} = Loader.read(path)
     assert {:ok, catalog} = Catalog.build(root)
     assert Map.has_key?(catalog.registry, {definition.station, definition.npc})
 
@@ -54,7 +46,8 @@ defmodule Sunracer.Quest.CatalogTest do
   test "discovers distinct missions and rejects topic reuse or duplicate identity", %{root: root} do
     File.cp_r!(@root, root)
     assert {:ok, original} = Catalog.build(root)
-    [mission] = original.missions
+    [mission, _ledger] = original.missions
+    File.rm!(Path.join(root, "campaign/sol/following_money/mercury_ledger.exs"))
 
     # Make a second valid mission using separate topic IDs at the same posts.
     for path <- Path.wildcard(Path.join(root, "sol/**/*.exs")) do
