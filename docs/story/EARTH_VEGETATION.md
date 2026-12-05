@@ -25,3 +25,7 @@ Low-power: <=65 m near (6), <=250 m middle (180), <=950 m far (1000).
 Overflow drops to lower tier; far overflow culled. Near uses optimized GLB when loaded, otherwise same layered tree geometry as middle; far is low-poly silhouette, not a textured billboard yet. Candidate positions fixed; LOD recomputed after 12 m movement or tile change. No tree collision, logging or harvest.
 
 Run npm test --prefix apps/sunracer_web/assets and mix precommit, rebuild native assets and test desktop/SBS. Check forest distribution, model scale, alpha foliage, LOD transitions, frame time and memory. No real asset imports or GPU tests run in editing environment.
+
+## Original Blender archives
+
+If the 4K Poly Haven archives are already in Downloads, run `python3 scripts/inspect_earth_tree_sources.py`. The tool caches extracted sources under ~/.cache/sunracer/tree-sources and uses Blender with autoexec disabled to inventory objects and textures. Allow sufficient disk space for extracted files. The output is diagnostic only; use it to identify complete tree specimens before generating LODs. No originals modified. Use --pine/--fir to override archive paths.
