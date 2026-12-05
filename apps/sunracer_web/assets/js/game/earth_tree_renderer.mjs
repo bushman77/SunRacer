@@ -120,7 +120,7 @@ export function createEarthTreeRenderer(T,group,{lowPower=false,ground=-4.75,par
       triangles+=(o.geometry.index?.count??o.geometry.getAttribute("position").count)/3
       parts.push(o)
     })
-    if(!parts.length||parts.length>8||triangles>(tier==="mid"?2000:15000))throw Error("Tree geometry budget exceeded")
+    if(!parts.length||parts.length>8||triangles>(tier==="mid"?6000:15000))throw Error("Tree geometry budget exceeded")
     const meshes=[]
     const tuned=new Set()
     try{

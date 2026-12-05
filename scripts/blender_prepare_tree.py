@@ -185,6 +185,9 @@ def render_impostor(obj, output):
         print(f"Impostor: {output.name}; visible coverage {visible:.1%}", flush=True)
     finally:
         bpy.data.images.remove(image)
+        # The temporary render scene must never participate in GLB export.
+        scene.collection.objects.unlink(obj)
+        bpy.data.scenes.remove(scene)
 
 
 def main():
@@ -268,10 +271,10 @@ def main():
     after = triangles(obj)
     if not 0 < after <= 15000 or not obj.data.uv_layers:
         raise RuntimeError(f"Invalid optimized mesh: {after} triangles")
-    print(f"{args.object}: {before:,} -> {after:,} triangles; textures <= {args.texture_size}px", flush=True)
+    print(f"{args.object}: {before:,} -> {after:,} triangles (requested {args.target:,}); textures <= {args.texture_size}px", flush=True)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     bpy.ops.export_scene.gltf(filepath=str(args.output), export_format="GLB",
-        use_selection=True, export_texcoords=True, export_normals=True,
+        use_selection=True, use_active_scene=True, export_texcoords=True, export_normals=True,
         export_materials="EXPORT", export_cameras=False, export_lights=False,
         export_animations=False, export_skins=False, export_morph=False,
         export_draco_mesh_compression_enable=False, export_keep_originals=False)

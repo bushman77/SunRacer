@@ -7,7 +7,8 @@ from setup_earth_tree_models import inspect_glb
 from pathlib import Path
 
 from prepare_earth_tree_models import command, SPECIMENS
-from prepare_earth_tree_lods import impostor_record
+from prepare_earth_tree_lods import impostor_record, mid_record, MID_LIMIT
+from unittest.mock import patch
 
 
 class TreePreparationTests(unittest.TestCase):
@@ -83,6 +84,17 @@ class TreeImpostorTests(unittest.TestCase):
                        width, 512, 8, color, 0, 0, 0, 0)
             with self.assertRaisesRegex(ValueError, "RGBA impostor"):
                 impostor_record(data)
+
+
+class MiddleBudgetTests(unittest.TestCase):
+    def test_observed_pine_collapse_floor_is_accepted(self):
+        with patch("prepare_earth_tree_lods.validate_tree", return_value=4986):
+            self.assertEqual(mid_record(b"fixture")["triangles"], 4986)
+
+    def test_actual_export_remains_bounded(self):
+        with patch("prepare_earth_tree_lods.validate_tree", return_value=MID_LIMIT + 1):
+            with self.assertRaisesRegex(ValueError, "Mid model budget exceeded"):
+                mid_record(b"fixture")
 
 
 if __name__ == "__main__":

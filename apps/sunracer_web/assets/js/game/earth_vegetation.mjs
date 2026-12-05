@@ -51,8 +51,8 @@ export function geographicTrees(tile,{classAt=vegetationClass,hasData=Boolean(ce
 }
 export function treeLodProfile(lowPower=false){
   // Actual mesh tiers have hard caps independent of view distance.
-  return lowPower?{near:110,mid:300,cross:600,far:1450,nearCap:12,midCap:72,crossCap:420,farCap:1400}:
-    {near:250,mid:700,cross:1200,far:4000,nearCap:96,midCap:384,crossCap:1400,farCap:6500}
+  return lowPower?{near:110,mid:300,cross:600,far:1450,nearCap:12,midCap:48,crossCap:420,farCap:1400}:
+    {near:250,mid:700,cross:1200,far:4000,nearCap:96,midCap:256,crossCap:1400,farCap:6500}
 }
 function stableRank(id){
   let h=2166136261

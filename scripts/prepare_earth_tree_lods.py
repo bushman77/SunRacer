@@ -20,7 +20,9 @@ from prepare_earth_tree_models import command, validate_tree, SPECIMENS
 from setup_earth_tree_models import OUTPUT
 from setup_earth_materials import atomic_write
 
-MID_LIMIT = 2000
+# Disconnected foliage geometry may reach a collapse floor above the
+# requested target. Validate the actual export, not the requested ratio.
+MID_LIMIT = 6000
 MID_BYTES = 3 * 1024 * 1024
 PNG_BYTES = 2 * 1024 * 1024
 
@@ -98,11 +100,11 @@ def main():
                 png = Path(temp)/(name+"-impostor.png")
                 subprocess.run(command(blender, source, specimen, mid, 256,
                                        target=1900, impostor=png), check=True)
-                middle[name] = mid_record(mid.read_bytes())
                 impostors[name] = impostor_record(png.read_bytes())
+                shutil.copy2(png, cache/png.name)
+                middle[name] = mid_record(mid.read_bytes())
                 print(f"Verified {name} middle: {middle[name]['triangles']} triangles; impostor {png.stat().st_size} bytes", flush=True)
                 shutil.copy2(mid, cache/mid.name)
-                shutil.copy2(png, cache/png.name)
             pack = {"source": "Poly Haven / CC0", "models": models,
                     "middle": middle, "impostors": impostors}
             atomic_write(OUTPUT, ("// Generated locally; do not commit payload.\n"
