@@ -30,7 +30,7 @@ defmodule Sunracer.Quest.Event do
 
   def valid?(%__MODULE__{
         id: id,
-        kind: :combat_resolved,
+        kind: kind,
         pilot_id: pilot_id,
         mission_id: mission_id,
         revision: revision,
@@ -39,7 +39,7 @@ defmodule Sunracer.Quest.Event do
         combat: result
       }) do
     text?(mission_id) and is_integer(revision) and revision > 0 and
-      Sunracer.Quest.CombatObjective.valid_result?(binding, pilot_id, system_id, id, result)
+      Sunracer.Quest.CombatObjective.valid_event?(kind, binding, pilot_id, system_id, id, result)
   end
 
   def valid?(_), do: false

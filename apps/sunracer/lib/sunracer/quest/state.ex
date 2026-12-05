@@ -14,6 +14,7 @@ defmodule Sunracer.Quest.State do
                 completed: MapSet.new(),
                 evidence: MapSet.new(),
                 funding: %{},
+                attempts: %{},
                 processed: MapSet.new()
               ]
 

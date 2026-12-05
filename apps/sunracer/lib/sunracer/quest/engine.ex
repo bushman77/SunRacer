@@ -78,7 +78,7 @@ defmodule Sunracer.Quest.Engine do
   end
 
   defp transition(mission, %State{status: :active} = state, %Event{kind: kind} = event, facts)
-       when kind in [:dialogue, :fee_confirmed, :combat_resolved] do
+       when kind in [:dialogue, :fee_confirmed, :combat_armed, :combat_failed, :combat_resolved] do
     objective = Enum.find(mission.objectives, &matches_objective?(&1, event))
 
     cond do
@@ -99,9 +99,40 @@ defmodule Sunracer.Quest.Engine do
   # Offers, previews, declines and all completed instances are read-only.
   defp transition(_, _, event, _), do: ignore(:status_or_read_only_action, event)
 
-  defp complete_objective(state, event, %{event: kind} = objective, _facts)
-       when kind in ["dialogue", "combat_resolved"] do
+  defp complete_objective(state, event, %{event: "dialogue"} = objective, _facts) do
     commit(mark(state, objective), event, [])
+  end
+
+  # Persist the exact authorized voyage before staging. Failure closes that
+  # attempt, but never removes earlier evidence. A later voyage can rearm.
+  # Lifecycle events are not added to the objective completion event history.
+  defp complete_objective(state, event, %{event: "combat_resolved"} = objective, _facts) do
+    voyage = event.combat.voyage_number
+    id = event.id
+    attempt = Map.get(state.attempts, objective.id)
+
+    case {event.kind, attempt} do
+      {:combat_armed, nil} ->
+        store_attempt(state, objective.id, id, voyage, :armed)
+
+      {:combat_armed, %{status: :failed, voyage_number: previous}} when voyage > previous ->
+        store_attempt(state, objective.id, id, voyage, :armed)
+
+      {:combat_failed, %{status: :armed, encounter_id: ^id, voyage_number: ^voyage}} ->
+        store_attempt(state, objective.id, id, voyage, :failed)
+
+      {:combat_resolved, %{status: :armed, encounter_id: ^id, voyage_number: ^voyage}} ->
+        {:ok, next, []} = store_attempt(state, objective.id, id, voyage, :resolved)
+        commit(mark(next, objective), event, [])
+
+      _ ->
+        ignore(:combat_attempt_mismatch, event)
+    end
+  end
+
+  defp store_attempt(state, objective_id, encounter_id, voyage, status) do
+    attempt = %{encounter_id: encounter_id, voyage_number: voyage, status: status}
+    {:ok, %{state | attempts: Map.put(state.attempts, objective_id, attempt)}, []}
   end
 
   defp complete_objective(state, event, %{event: "fee_confirmed"} = objective, facts) do
@@ -152,9 +183,10 @@ defmodule Sunracer.Quest.Engine do
   defp done?(state, id), do: MapSet.member?(state.completed, id)
 
   defp matches_objective?(%{event: "combat_resolved", combat: binding}, %Event{
-         kind: :combat_resolved,
+         kind: kind,
          contact: binding
-       }),
+       })
+       when kind in [:combat_armed, :combat_failed, :combat_resolved],
        do: true
 
   defp matches_objective?(%{event: kind, contact: contact}, %Event{

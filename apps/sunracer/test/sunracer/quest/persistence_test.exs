@@ -233,9 +233,39 @@ defmodule Sunracer.Quest.PersistenceTest do
     assert :ignored =
              Persistence.record(index, %{verified | combat: %{verified.combat | outcome: :retreat}})
 
+    assert :ignored = Persistence.record(index, verified)
+
+    armed_event = %{verified | kind: :combat_armed, combat: %{voyage_number: 7, outcome: :armed}}
+    assert {:ok, armed, []} = Persistence.record(index, armed_event)
+    assert {:ok, ^armed} = Persistence.load(mission, ctx.pilot)
+    assert armed.attempts[objective.id].status == :armed
+    assert :ignored = Persistence.record(index, armed_event)
+
+    failure = %{verified | kind: :combat_failed, combat: %{voyage_number: 7, outcome: :defeat}}
+    assert {:ok, failed, []} = Persistence.record(index, failure)
+    assert {:ok, ^failed} = Persistence.load(mission, ctx.pilot)
+    assert failed.evidence == MapSet.new()
+    assert :ignored = Persistence.record(index, verified)
+    assert :ignored = Persistence.record(index, armed_event)
+
+    id = Core.Universe.StoryTraffic.intercept_id(ctx.pilot, :following_money_intercept, 8)
+    verified = %{verified | id: id, combat: %{voyage_number: 8, outcome: :surrender}}
+    armed_event = %{verified | kind: :combat_armed, combat: %{voyage_number: 8, outcome: :armed}}
+    assert {:ok, armed, []} = Persistence.record(index, armed_event)
+    assert {:ok, ^armed} = Persistence.load(mission, ctx.pilot)
+    assert :ignored = Persistence.record(index, failure)
+
     assert {:ok, next, []} = Persistence.record(index, verified)
     assert next.status == :active
+    assert next.attempts[objective.id].status == :resolved
     assert next.evidence == MapSet.new(["transit_secured"])
+
+    saved = row(combat_ctx)
+    corrupt = Map.delete(saved.data, "attempts")
+    assert {:error, :invalid_saved_state} = Codec.decode(%{saved | data: corrupt}, mission)
+
+    bad_id = put_in(saved.data, ["attempts", objective.id, "encounter_id"], "forged")
+    assert {:error, :invalid_saved_state} = Codec.decode(%{saved | data: bad_id}, mission)
     assert {:ok, ^next} = Persistence.load(mission, ctx.pilot)
     assert :ignored = Persistence.record(index, verified)
     assert credits(ctx) == 500

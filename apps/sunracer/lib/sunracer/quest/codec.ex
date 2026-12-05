@@ -2,7 +2,7 @@ defmodule Sunracer.Quest.Codec do
   @moduledoc "Explicit JSON-compatible encoding; rejects inconsistent or incompatible saved state."
 
   require Logger
-  alias Sunracer.Quest.{Campaign, Instance, State}
+  alias Sunracer.Quest.{Campaign, CombatObjective, Instance, State}
 
   def encode(%State{} = state) do
     {scope_kind, scope_id} = encode_scope(state.scope)
@@ -14,7 +14,7 @@ defmodule Sunracer.Quest.Codec do
       status: Atom.to_string(state.status),
       scope_kind: scope_kind,
       scope_id: scope_id,
-      data: %{
+      data: encode_attempts(%{
         "completed" => Enum.sort(state.completed),
         "evidence" => Enum.sort(state.evidence),
         "processed" => Enum.sort(state.processed),
@@ -22,8 +22,21 @@ defmodule Sunracer.Quest.Codec do
           Map.new(state.funding, fn {id, fee} ->
             {id, %{"mode" => Atom.to_string(fee.mode), "credits" => fee.credits}}
           end)
-      }
+      }, state.attempts)
     }
+  end
+
+  # Leave non-combat instances in their original four-key representation.
+  defp encode_attempts(data, attempts) when map_size(attempts) == 0, do: data
+
+  defp encode_attempts(data, attempts) do
+    Map.put(data, "attempts", Map.new(attempts, fn {objective, attempt} ->
+      {objective, %{
+        "encounter_id" => attempt.encounter_id,
+        "voyage_number" => attempt.voyage_number,
+        "status" => Atom.to_string(attempt.status)
+      }}
+    end))
   end
 
   @doc """
@@ -38,8 +51,9 @@ defmodule Sunracer.Quest.Codec do
          {:ok, scope} <- decode_scope(row.scope_kind, row.scope_id),
          {:ok, state} <- State.new(mission, row.user_id, scope),
          {:ok, status} <- decode_status(row),
-         {:ok, completed, evidence, processed, funding} <- decode_data(row.data),
-         true <- consistent?(mission, status, completed, evidence, processed, funding) do
+         {:ok, completed, evidence, processed, funding, attempts} <- decode_data(row.data),
+         true <- consistent?(mission, status, completed, evidence, processed, funding),
+         true <- consistent_attempts?(mission, row.user_id, completed, processed, attempts) do
       {:ok,
        %{
          state
@@ -47,7 +61,8 @@ defmodule Sunracer.Quest.Codec do
            completed: completed,
            evidence: evidence,
            processed: processed,
-           funding: funding
+           funding: funding,
+           attempts: attempts
        }}
     else
       _ ->
@@ -102,11 +117,65 @@ defmodule Sunracer.Quest.Codec do
          {:ok, evidence} <- decode_set(evidence),
          {:ok, processed} <- decode_set(processed),
          {:ok, funding} <- decode_funding(funding) do
-      {:ok, completed, evidence, processed, funding}
+      {:ok, completed, evidence, processed, funding, %{}}
+    end
+  end
+
+  defp decode_data(%{"attempts" => raw} = data) when map_size(data) == 5 and is_map(raw) do
+    with {:ok, completed, evidence, processed, funding, %{}} <-
+           decode_data(Map.delete(data, "attempts")),
+         {:ok, attempts} <- decode_attempts(raw) do
+      {:ok, completed, evidence, processed, funding, attempts}
     end
   end
 
   defp decode_data(_), do: :error
+
+  defp decode_attempts(raw) do
+    Enum.reduce_while(raw, {:ok, %{}}, fn
+      {id, %{"encounter_id" => encounter_id, "voyage_number" => voyage, "status" => status} = attempt},
+      {:ok, acc}
+      when map_size(attempt) == 3 and is_integer(voyage) and voyage > 0 and
+             status in ["armed", "failed", "resolved"] ->
+        if text?(id) and text?(encounter_id) do
+          status = case status do
+            "armed" -> :armed
+            "failed" -> :failed
+            "resolved" -> :resolved
+          end
+
+          decoded = %{encounter_id: encounter_id, voyage_number: voyage, status: status}
+          {:cont, {:ok, Map.put(acc, id, decoded)}}
+        else
+          {:halt, :error}
+        end
+
+      _, _ ->
+        {:halt, :error}
+    end)
+  end
+
+  defp consistent_attempts?(mission, pilot_id, completed, processed, attempts) do
+    objectives = for %{event: "combat_resolved"} = objective <- mission.objectives,
+      into: %{}, do: {objective.id, objective}
+
+    Enum.all?(attempts, fn {id, attempt} ->
+      case Map.get(objectives, id) do
+        nil ->
+          false
+
+        objective ->
+          CombatObjective.valid_identity?(objective.combat, pilot_id,
+            attempt.encounter_id, attempt.voyage_number) and
+            Enum.all?(objective.requires, &MapSet.member?(completed, &1)) and
+            (attempt.status == :resolved) == MapSet.member?(completed, id) and
+            (attempt.status == :resolved) == MapSet.member?(processed, attempt.encounter_id)
+      end
+    end) and
+      Enum.all?(objectives, fn {id, _} ->
+        not MapSet.member?(completed, id) or match?(%{status: :resolved}, Map.get(attempts, id))
+      end)
+  end
 
   defp decode_set(values) when is_list(values) do
     set = MapSet.new(values)

@@ -53,7 +53,7 @@ defmodule Sunracer.Quest.CombatObjectiveTest do
   test "authored combat objective is validated and routed without an NPC topic", ctx do
     assert :ok = Campaign.validate(ctx.mission, ctx.registry)
     assert {:ok, index} = Router.new([ctx.mission], ctx.registry)
-    assert map_size(index) == 4
+    assert map_size(index) == 6
     assert {:ok, ctx.mission, ctx.active} ==
              Router.route(index, ctx.event, %{State.key(ctx.active) => ctx.active})
 
@@ -72,11 +72,19 @@ defmodule Sunracer.Quest.CombatObjectiveTest do
     assert {:ok, ctx.mission} == Loader.read_campaign(path, ctx.registry)
   end
 
+  defp arm(ctx, state, event) do
+    armed = %{event | kind: :combat_armed, combat: %{event.combat | outcome: :armed}}
+    assert {:ok, next, []} = Engine.apply(ctx.mission, state, armed)
+    next
+  end
+
   test "victory or surrender records evidence once without a reward", ctx do
     for outcome <- [:victory, :surrender] do
       event = %{ctx.event | combat: %{ctx.event.combat | outcome: outcome}}
       assert Event.valid?(event)
-      assert {:ok, next, []} = Engine.apply(ctx.mission, ctx.active, event)
+      assert :ignored = Engine.apply(ctx.mission, ctx.active, event)
+      armed = arm(ctx, ctx.active, event)
+      assert {:ok, next, []} = Engine.apply(ctx.mission, armed, event)
       assert next.status == :active
       assert MapSet.member?(next.evidence, "transit_secured")
       assert MapSet.member?(next.processed, event.id)
@@ -94,6 +102,8 @@ defmodule Sunracer.Quest.CombatObjectiveTest do
     assert :ignored = Engine.apply(ctx.mission, ctx.state, e)
     assert :ignored = Engine.apply(ctx.mission, %{ctx.active | completed: MapSet.new()}, e)
 
+    active = arm(ctx, ctx.active, e)
+
     for bad <- [
           %{e | pilot_id: 43},
           %{e | mission_id: "another"},
@@ -107,11 +117,42 @@ defmodule Sunracer.Quest.CombatObjectiveTest do
           %{e | combat: %{e.combat | outcome: :defeat}},
           %{e | combat: %{e.combat | outcome: :escaped}}
         ] do
-      assert :ignored = Engine.apply(ctx.mission, ctx.active, bad)
+      assert :ignored = Engine.apply(ctx.mission, active, bad)
     end
 
-    station = %{ctx.active | scope: {:station, "sol:base:mercury"}}
+    station = %{active | scope: {:station, "sol:base:mercury"}}
     assert :ignored = Engine.apply(ctx.mission, station, e)
+  end
+
+  test "failed attempts close permanently and only a newer authorized voyage may retry", ctx do
+    event = ctx.event
+    armed = arm(ctx, ctx.active, event)
+    arm_event = %{event | kind: :combat_armed, combat: %{event.combat | outcome: :armed}}
+    assert :ignored = Engine.apply(ctx.mission, armed, arm_event)
+
+    newer = %{event | id: StoryTraffic.intercept_id(@pilot, @script, @voyage + 1),
+                      combat: %{event.combat | voyage_number: @voyage + 1}}
+    next_arm = %{newer | kind: :combat_armed, combat: %{newer.combat | outcome: :armed}}
+    assert :ignored = Engine.apply(ctx.mission, armed, next_arm)
+    assert :ignored = Engine.apply(ctx.mission, armed, newer)
+
+    for outcome <- [:defeat, :retreat, :escaped, :ignored, :cancelled, :encounter_lost] do
+      failure = %{event | kind: :combat_failed, combat: %{event.combat | outcome: outcome}}
+      assert {:ok, failed, []} = Engine.apply(ctx.mission, armed, failure)
+      assert failed.evidence == ctx.active.evidence
+      assert failed.processed == ctx.active.processed
+      assert failed.attempts[ctx.combat.id].status == :failed
+      assert :ignored = Engine.apply(ctx.mission, failed, event)
+      assert :ignored = Engine.apply(ctx.mission, failed, arm_event)
+      assert :ignored = Engine.apply(ctx.mission, failed, failure)
+
+      retried = arm(ctx, failed, newer)
+      assert :ignored = Engine.apply(ctx.mission, retried, event)
+      assert :ignored = Engine.apply(ctx.mission, retried, failure)
+      assert {:ok, resolved, []} = Engine.apply(ctx.mission, retried, newer)
+      assert resolved.attempts[ctx.combat.id].status == :resolved
+      assert MapSet.member?(resolved.evidence, "transit_secured")
+    end
   end
 
   test "HUD shows combat check but station dialogue cannot expose or settle it", ctx do
@@ -124,7 +165,7 @@ defmodule Sunracer.Quest.CombatObjectiveTest do
 
     assert Dialogue.options(ctx.mission, ctx.active, ctx.registry, reply, %{pilot_id: @pilot}) == []
 
-    assert {:ok, next, []} = Engine.apply(ctx.mission, ctx.active, ctx.event)
+    assert {:ok, next, []} = Engine.apply(ctx.mission, arm(ctx, ctx.active, ctx.event), ctx.event)
     assert [_, %{done: true}] = Presentation.story(ctx.mission, next, ctx.registry, nil).prompt.checks
     assert [%{kind: :turn_in}] =
              Dialogue.options(ctx.mission, next, ctx.registry, reply, %{pilot_id: @pilot})

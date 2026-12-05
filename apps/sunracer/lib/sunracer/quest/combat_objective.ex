@@ -19,15 +19,20 @@ defmodule Sunracer.Quest.CombatObjective do
 
   def valid_binding?(_), do: false
 
-  def valid_result?(
-        %{script: name} = binding,
-        pilot_id,
-        "sol",
-        encounter_id,
-        %{voyage_number: voyage, outcome: outcome} = result
-      )
-      when is_integer(pilot_id) and pilot_id > 0 and is_integer(voyage) and voyage > 0 and
-             map_size(result) == 2 and outcome in [:victory, :surrender] do
+  @doc "Validate the identity and phase of an internal combat lifecycle event."
+  def valid_event?(kind, binding, pilot_id, "sol", encounter_id,
+        %{voyage_number: voyage, outcome: outcome} = result)
+      when map_size(result) == 2 do
+    valid_identity?(binding, pilot_id, encounter_id, voyage) and valid_outcome?(kind, outcome)
+  end
+
+  def valid_event?(_, _, _, _, _, _), do: false
+
+  def valid_result?(binding, pilot_id, system, encounter_id, result),
+    do: valid_event?(:combat_resolved, binding, pilot_id, system, encounter_id, result)
+
+  def valid_identity?(%{script: name} = binding, pilot_id, encounter_id, voyage)
+      when is_integer(pilot_id) and pilot_id > 0 and is_integer(voyage) and voyage > 0 do
     with true <- valid_binding?(binding),
          {:ok, script} <- script(name) do
       encounter_id == StoryTraffic.intercept_id(pilot_id, script, voyage)
@@ -36,5 +41,11 @@ defmodule Sunracer.Quest.CombatObjective do
     end
   end
 
-  def valid_result?(_, _, _, _, _), do: false
+  def valid_identity?(_, _, _, _), do: false
+
+  defp valid_outcome?(:combat_armed, :armed), do: true
+  defp valid_outcome?(:combat_resolved, outcome), do: outcome in [:victory, :surrender]
+  defp valid_outcome?(:combat_failed, outcome),
+    do: outcome in [:retreat, :defeat, :escaped, :ignored, :cancelled, :encounter_lost]
+  defp valid_outcome?(_, _), do: false
 end

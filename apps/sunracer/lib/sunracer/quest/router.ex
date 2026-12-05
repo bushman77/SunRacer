@@ -67,7 +67,8 @@ defmodule Sunracer.Quest.Router do
       Enum.flat_map(mission.objectives, fn
         %{event: "dialogue", contact: contact} -> [{:dialogue, contact}]
         %{event: "fee_confirmed", contact: contact} -> [{:fee_confirmed, contact}]
-        %{event: "combat_resolved", combat: binding} -> [{:combat_resolved, binding}]
+        %{event: "combat_resolved", combat: binding} ->
+          [{:combat_armed, binding}, {:combat_failed, binding}, {:combat_resolved, binding}]
         %{event: "settlement"} -> []
       end)
   end
