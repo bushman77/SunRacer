@@ -199,10 +199,10 @@ export function buildEarthSurface(interior) {
     const {parts,signs} = facadePlan(boxes)
     for (const p of parts) {
       const style = facadeStyle(p.facility_id)
-      const color = p.role === "glazing" ? 0x315968 :
-        p.role === "industrial" ? 0x59615e : style.trim
+      const color = p.color ?? (p.role === "glazing" ? 0x315968 :
+        p.role === "industrial" ? 0x59615e : style.trim)
       const geometry = new T.BoxGeometry(p.width_m,p.height_m,p.depth_m)
-      const mesh = new T.Mesh(geometry,facadeMaterial(color))
+      const mesh = new T.Mesh(geometry,facadeMaterial(color,p.basic ?? false))
       mesh.position.set(p.x,ground+p.base_m+p.height_m/2,p.z)
       structureGroup.add(mesh)
     }

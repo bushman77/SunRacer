@@ -12,10 +12,12 @@ export function facadeStyle(id) {
 }
 
 // Trim and opaque glazing-style panels lie flush against the wall faces;
-// their maximum extension beyond the physical wall is 0.065 local metres.
+// Most details extend 0.065 units; the sealed shutter extends at most 0.13.
 export function facadePlan(boxes) {
   const parts = [], signs = []
   const signed = new Set()
+  const depotId = prefix+"freight_depot"
+  const depotRoof = boxes.find(b => b.facility_id === depotId && b.kind === "roof")
   for (const b of [...boxes].sort((a,b)=>Math.abs(a.x)-Math.abs(b.x))) {
     const style = facadeStyle(b.facility_id)
     if (!style || b.kind !== "wall") continue
@@ -33,16 +35,51 @@ export function facadePlan(boxes) {
         height_m:height,
       })
     }
-    // Painted plinth and cornice, with segmented cladding between.
-    panel(0,1.0,span-.1,1.8,"trim")
+    // Only the full, pad-facing solid depot wall gets the shutter. A roof
+    // identifies its exterior face; never imply a door in a different wall.
+    const loadingBay = depotRoof && b.facility_id === depotId && !alongX &&
+      Math.abs(b.x-thickness/2-(depotRoof.x-depotRoof.width_m/2))<1e-6 &&
+      Math.abs(b.z-depotRoof.z)<1e-6 &&
+      Math.abs(span-depotRoof.depth_m)<1e-6 && span>=24 && b.height_m>=20
     panel(0,b.height_m-1.0,span-.1,1.2,"trim")
-    const count = Math.min(7,Math.max(1,Math.floor(span/5)))
-    const pitch = span/count
-    for (let i=0;i<count;i++) {
-      const offset = -span/2+pitch*(i+.5)
-      panel(offset,b.height_m*.52,Math.max(1,pitch-.5),b.height_m*.24,
-        style.industrial?"industrial":"glazing")
-      if(i>0) panel(offset-pitch/2,b.height_m*.51,.12,b.height_m*.73,"trim")
+    if (loadingBay) {
+      const width = Math.min(16,span*.48), height = Math.min(13,b.height_m*.55)
+      const sideSpan = (span-width)/2
+      // Leave the central shutter free of the normal facade paneling.
+      for (const side of [-1,1]) {
+        const offset = side*(width/2+sideSpan/2)
+        panel(offset,1.0,sideSpan-.1,1.8,"trim")
+        panel(offset,b.height_m*.52,sideSpan-1,b.height_m*.24,"industrial")
+      }
+      // One-sided, thin layers on the outside face. Backing, shutter and
+      // slats sit at distinct depths; no coplanar overlapping surfaces.
+      const door = (role,offset,base,w,h,depth,color,basic=false) => {
+        parts.push({facility_id:b.facility_id,role,
+          x:b.x-thickness/2-depth-.01,z:b.z+offset,
+          base_m:b.base_m+base,width_m:.02,depth_m:w,height_m:h,color,basic})
+      }
+      door("loading_bay_frame",0,.02,width,height,.02,0x26343a)
+      door("loading_bay_panel",0,.16,width-1.1,height-.76,.05,0x586a72)
+      for (let y=1;y<height-.6;y+=1.05) {
+        door("loading_bay_slat",0,y,width-1.2,.09,.08,0x293b43)
+      }
+      for (const side of [-1,1]) {
+        door("loading_bay_trim",side*(width/2-.28),.12,.28,height-.24,.09,style.accent)
+      }
+      door("loading_bay_header",0,height-.48,width-.4,.32,.09,style.accent)
+      // Red closed indicator, within the shutter frame.
+      door("loading_bay_status",width/2-.65,height-1.4,.34,.55,.11,0xff534b,true)
+    } else {
+      // Painted plinth and segmented cladding.
+      panel(0,1.0,span-.1,1.8,"trim")
+      const count = Math.min(7,Math.max(1,Math.floor(span/5)))
+      const pitch = span/count
+      for (let i=0;i<count;i++) {
+        const offset = -span/2+pitch*(i+.5)
+        panel(offset,b.height_m*.52,Math.max(1,pitch-.5),b.height_m*.24,
+          style.industrial?"industrial":"glazing")
+        if(i>0) panel(offset-pitch/2,b.height_m*.51,.12,b.height_m*.73,"trim")
+      }
     }
     // One sign per facility, on a pad-facing solid wall segment, above eye
     // level. The label never covers an opening or stands in a walking route.

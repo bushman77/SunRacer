@@ -1,3 +1,7 @@
+## 2026-12-04 — Sealed freight depot cargo shutter
+
+- Owner's in-game screenshot shows the restricted depot facade and hazard markings, but no loading door. Added a centered 16-by-13-unit decorative sealed cargo shutter with reinforced frame, segmented slats, amber trim and red closed indicator. Derived from the full pad-facing wall and verified roof footprint. No new opening, access permission, collision, protocol, quest or NPC changes. Two focused facade regression tests authored; local Node tests and matching desktop/SBS rebuild/playthrough pending.
+
 ## 2026-12-04 — Freight Inspection Office functional interior
 
 - Owner reports site approach tests pass at 6216c10. Commissioned first office reception counter and records workstation with immutable server-owned furniture footprints and swept collision; legacy conflicting poses recover through the existing path. Existing office entrance and central aisle stay clear; desk detailing, low-profile floor and overhead light strips derive from bounded public boxes in the shared client renderer. The existing Rust relay already projects kind and box fields, so no Rust change is needed, but matching current client is mandatory. No Elias spawn, dialogue, quest activation, new room, real lighting source or production enablement. Authored one Core integration test and three JS tests; local Mix formatter, tests and native/SBS playthrough remain pending.

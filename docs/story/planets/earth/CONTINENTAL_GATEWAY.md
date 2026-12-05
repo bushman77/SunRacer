@@ -80,3 +80,7 @@ First ground treatment connects actual public terminal/office wall gaps to the e
 ## Inspection office interior — 2026-12-04
 
 Owner reports the site approach tests pass. First commissioned furniture is a reception counter X 60..63 Z 24..31 and records workstation X 60..64 Z 40..44; the west door and central Z=35 aisle remain clear. Server swept collision and saved-pose recovery include these footprints, and the existing shared box stream carries the counter/workstation kinds. Client-only floors, guide marks, overhead strips and terminal details stay within the geometry contract. The staff-side approach at X=66 Z=28 is a candidate interaction point, not an NPC spawn or quest trigger. Chapter 3 remains design only. Matching updated client and local manual/automated verification required.
+
+## Freight depot shutter — 2026-12-04
+
+The depot receives a visible sealed loading bay on its pad-facing wall: segmented cargo shutter, reinforced frame, amber trim and closed indicator. This is exterior art only, with the existing solid wall and restricted access preserved. No new transport or quest functionality. Local rendering verification pending.
