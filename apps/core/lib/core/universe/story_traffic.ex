@@ -19,9 +19,13 @@ defmodule Core.Universe.StoryTraffic do
   alias Core.NPC.Catalog, as: NPCCatalog
   alias Core.Universe.GreenStarbase
 
-  @scripts [:vesper_pass, :corsair_raid, :leaked_routes_intercept]
+  @intercepts [:leaked_routes_intercept, :following_money_intercept]
+  @scripts [:vesper_pass, :corsair_raid] ++ @intercepts
 
-  @type script :: :vesper_pass | :corsair_raid | :leaked_routes_intercept
+  @type script :: :vesper_pass | :corsair_raid | :leaked_routes_intercept | :following_money_intercept
+
+  @doc "Private intercept scripts share once-per-voyage staging rules."
+  def intercept?(script), do: script in @intercepts
 
   @spec scripts() :: [script()]
   def scripts, do: @scripts
@@ -37,10 +41,15 @@ defmodule Core.Universe.StoryTraffic do
   def contact_id(player_id, :leaked_routes_intercept),
     do: "traffic:sol:story:#{player_id}:breaker-09"
 
+  def contact_id(player_id, :following_money_intercept),
+    do: "traffic:sol:story:#{player_id}:cinder-04"
+
+  # Retain the original Breaker-09 API and wire identity.
   def intercept_id(player_id, voyage),
-    do:
-      "flyby:" <>
-        contact_id(player_id, :leaked_routes_intercept) <> ":" <> Integer.to_string(voyage)
+    do: intercept_id(player_id, :leaked_routes_intercept, voyage)
+
+  def intercept_id(player_id, script, voyage) when script in @intercepts,
+    do: "flyby:" <> contact_id(player_id, script) <> ":" <> Integer.to_string(voyage)
 
   @doc "Authoritative route eligibility; supports internal and public navigation snapshots."
   def intercept_route?(%{
@@ -60,6 +69,36 @@ defmodule Core.Universe.StoryTraffic do
 
   def intercept_route?(_), do: false
 
+  @doc "Script-specific route validation against authoritative navigation geometry."
+  def intercept_route?(:leaked_routes_intercept, voyage), do: intercept_route?(voyage)
+
+  # Green Starbase is charted as a free waypoint, not a named planet. Require
+  # the server-resolved canonical destination, not just any deep-space route.
+  # Allow one game km for floating-point serialization of the chart position.
+  def intercept_route?(:following_money_intercept, %{
+        system_id: "sol",
+        status: :traveling,
+        origin_id: "mercury",
+        destination_id: nil,
+        destination_position_km: %{x: x, y: y, z: z},
+        free_flight: false,
+        logout_paused: false,
+        pending_encounter: nil,
+        tactical_encounter: nil,
+        travel_distance_km: distance,
+        distance_travelled_km: travelled
+      })
+      when is_number(x) and is_number(y) and is_number(z) and
+             distance > 0 and travelled >= distance * 0.12 do
+    center = GreenStarbase.position_km()
+    dx = x - center.x
+    dy = y - center.y
+    dz = z - center.z
+    dx * dx + dy * dy + dz * dz <= 1.0
+  end
+
+  def intercept_route?(_, _), do: false
+
   @doc "Which script a contact or encounter ID belongs to, if any."
   @spec script_of(term()) :: script() | nil
   def script_of(id) when is_binary(id) do
@@ -68,6 +107,7 @@ defmodule Core.Universe.StoryTraffic do
       String.contains?(id, ":vesper-02") -> :vesper_pass
       String.contains?(id, ":corsair-17") -> :corsair_raid
       String.contains?(id, ":breaker-09") -> :leaked_routes_intercept
+      String.contains?(id, ":cinder-04") -> :following_money_intercept
       true -> nil
     end
   end
@@ -184,6 +224,11 @@ defmodule Core.Universe.StoryTraffic do
       %{speaker: "Breaker-09", channel: "Open channel", text: greeting}
     ]
 
+  defp hail_transcript(:following_money_intercept, greeting),
+    do: [
+      %{speaker: "Cinder-04", channel: "Open channel", text: greeting}
+    ]
+
   defp hail_transcript(_, _), do: []
 
   defp spec(:vesper_pass) do
@@ -245,6 +290,25 @@ defmodule Core.Universe.StoryTraffic do
       offset_km: %{x: -140_000.0, y: 160_000.0, z: -20_000.0},
       message:
         "The exchange record. That's all we want. Hand it over and you can continue on your way."
+    }
+  end
+
+  defp spec(:following_money_intercept) do
+    %{
+      call_sign: "Cinder-04",
+      kind: :raider,
+      ship_class: "dart",
+      faction_id: "independent_raiders",
+      disposition: :hostile,
+      purpose: :intercept_traffic,
+      origin_id: "deep_space",
+      destination_id: GreenStarbase.id(),
+      cargo: %{},
+      protected?: false,
+      surrender_at: 0.5,
+      offset_km: %{x: -140_000.0, y: 160_000.0, z: -20_000.0},
+      message:
+        "Mercury traffic, you are carrying a standards review that does not concern you. Dump it and continue."
     }
   end
 

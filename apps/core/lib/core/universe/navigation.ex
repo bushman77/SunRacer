@@ -788,13 +788,13 @@ defmodule Core.Universe.Navigation do
       voyage.tactical_encounter != nil ->
         {:reply, {:error, :tactical_encounter_active}, state}
 
-      script == :leaked_routes_intercept and not StoryTraffic.intercept_route?(voyage) ->
+      StoryTraffic.intercept?(script) and not StoryTraffic.intercept_route?(script, voyage) ->
         {:reply, {:error, :invalid_story_route}, state}
 
-      script == :leaked_routes_intercept and
+      StoryTraffic.intercept?(script) and
           MapSet.member?(
             Map.get(state.encountered, player_id, MapSet.new()),
-            StoryTraffic.intercept_id(player_id, voyage.voyage_number)
+            StoryTraffic.intercept_id(player_id, script, voyage.voyage_number)
           ) ->
         {:reply, {:error, :story_attempt_already_staged}, state}
 
