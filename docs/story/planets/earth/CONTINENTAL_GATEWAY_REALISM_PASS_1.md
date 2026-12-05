@@ -108,3 +108,11 @@ length(Core.World.SurfaceStructureLayout.current().buildings)
 `report()` gives the terrain source and fingerprint plus each candidate's `relief_m` and `max_grade`, which identifies the offending rectangle directly. If `preview()` returns `{:ok, _}` and the buildings are still absent in a client, the fault is downstream and the payload and wiring notes above narrow it to the client build. If `preview()` returns an error, the survey or the terrain source is the thing to fix, not the art.
 
 Worth separating in a later pass, not here: reporting the failing candidate instead of a bare atom, and deciding whether the exact-zero relief clause is the intended acceptance rule or a stricter-than-surveyed accident.
+
+## Commissioning cleared — 2026-12-05
+
+Owner ran the diagnostics on the imported DEM (terrain fingerprint `adfd4aad...`). All three candidates survey clean: `within_terrain_limits?` true, `relief_m` and `max_grade` both 0.0, across 15, 15 and 12 sampled vertices. `SurfaceStructures.preview/0` returns all three buildings with the expected wall rectangles, heights 18/24/16 and six-wide east and west entrances, and `SurfaceStructureLayout.current/0` reports 3.
+
+Both failure modes identified above are therefore ruled out for this terrain: the environment gate is satisfied and the exact-zero relief clause is not firing. The brief's instruction to diagnose a visibility issue reads as stale against this document's own later history, which records the buildings rendering through the scale correction, the exterior pass and the depot shutter. No server change was needed and none was made. The exact-zero relief clause stays brittle against a different DEM and is still worth separating in a later pass, but it is explicitly not the current problem.
+
+The live geometry is now a client regression fixture. All 19 commissioned boxes pass the client validator unchanged, matching Core's own expected count. Approach paving is produced for the terminal at X -50..-42, Z -2.8..2.8 and for the office at X 42..50, Z 32.2..37.8; the closed depot receives only its restricted apron and hazard markings; and both on-pad guidance runs stop inside the pad edge with the paving beginning at exactly X ±42, leaving no gap or overlap.

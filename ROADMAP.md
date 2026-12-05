@@ -1,3 +1,7 @@
+## 2026-12-05 — Realism pass 1: server cleared, awaiting visual acceptance
+
+- Structure commissioning confirmed healthy on the owner's imported DEM, ruling out both statically identified failure modes and indicating the brief's visibility item is stale; no server or validation change was made. Live commissioned geometry is now a regression fixture, proving approach paving, restricted-apron handling and on-pad guidance all derive correctly from the authoritative boxes and meet at the pad edge. Milestone now rests entirely on owner visual review of the landing pad plus the Mix tasks.
+
 ## 2026-12-05 — Realism pass 1: asset pipeline proven, visual review outstanding
 
 - Pipeline now verified end to end on the real archives: inspect, convert, manifest, embed and all three client bundles rebuild cleanly. 3,041,355 bytes of 1K maps embedded across concrete, asphalt and corrugated iron, costing about +3.9 MB per bundle; utility box prepared at 4,404 triangles and deliberately unplaced. Documentation corrected to record that no archive ships ambient occlusion. The milestone now turns entirely on owner visual acceptance of the landing pad and on the Mix tasks and server commissioning, none of which has been run; no rendering or performance claim exists yet.
