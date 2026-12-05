@@ -53,11 +53,14 @@ def validate_tree(data):
     return count
 
 
-def command(blender, source, specimen, output, resolution):
-    return [blender, "--background", "--factory-startup", "--disable-autoexec",
+def command(blender, source, specimen, output, resolution, target=14000, impostor=None):
+    args = [blender, "--background", "--factory-startup", "--disable-autoexec",
             str(source), "--python-exit-code", "1", "--python", str(PREPARE),
             "--", "--object", specimen, "--output", str(output),
-            "--texture-size", str(resolution), "--target", "14000"]
+            "--texture-size", str(resolution), "--target", str(target)]
+    if impostor is not None:
+        args.extend(["--impostor", str(impostor)])
+    return args
 
 
 def main():

@@ -2,6 +2,26 @@ import {EARTH_TREE_MODELS} from "./earth_tree_models_data.mjs"
 import {geographicTrees,treeLodPlan,treeLodProfile} from "./earth_vegetation.mjs"
 
 const types=["pine","fir"]
+const tiers=["near","mid","cross","far"]
+// The offline orthographic render spans 1.08 times the real tree height.
+export const IMPOSTOR_SPAN=1.08
+export function billboardYaw(treeX,treeZ,viewerX,viewerZ){
+  return Math.atan2(viewerX-treeX,viewerZ-treeZ)
+}
+export function impostorGeometry(T,crossed=false){
+  const span=IMPOSTOR_SPAN,h=span/2
+  const positions=[-h,.5-h,0,h,.5-h,0,h,.5+h,0,-h,.5+h,0]
+  const uv=[0,0,1,0,1,1,0,1],indices=[0,1,2,0,2,3]
+  if(crossed){
+    positions.push(0,.5-h,h,0,.5-h,-h,0,.5+h,-h,0,.5+h,h)
+    uv.push(0,0,1,0,1,1,0,1);indices.push(4,5,6,4,6,7)
+  }
+  const g=new T.BufferGeometry()
+  g.setAttribute("position",new T.Float32BufferAttribute(positions,3))
+  g.setAttribute("uv",new T.Float32BufferAttribute(uv,2))
+  g.setIndex(indices);g.computeBoundingSphere()
+  return g
+}
 function fallbackGeometry(T,type,far){
   const positions=[],normals=[],colors=[]
   const append=(g,x,y,z,color)=>{
@@ -47,7 +67,7 @@ function disposeModel(root){
 export function createEarthTreeRenderer(T,group,{lowPower=false,ground=-4.75,parseGltf=null}={}){
   const profile=treeLodProfile(lowPower)
   const fallbackMaterial=new T.MeshStandardMaterial({vertexColors:true,roughness:1})
-  const batches=new Map(),models=new Map(),cache=new Map()
+  const batches=new Map(),models=new Map(),impostors=new Map(),cache=new Map()
   let disposed=false,last=null,dirty=true
   const transform=new T.Object3D()
   const makeBatch=(geometry,material,cap)=>{
@@ -55,11 +75,11 @@ export function createEarthTreeRenderer(T,group,{lowPower=false,ground=-4.75,par
     mesh.count=0;mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
     group.add(mesh);return mesh
   }
-  for(const type of types)for(const tier of ["near","mid","far"]){
+  for(const type of types)for(const tier of tiers){
     const geometry=fallbackGeometry(T,type,tier==="far")
     batches.set(type+":"+tier,makeBatch(geometry,fallbackMaterial,profile[tier+"Cap"]))
   }
-  function installModel(type,root){
+  function installModel(type,tier,root){
     root.updateMatrixWorld(true)
     const box=new T.Box3().setFromObject(root)
     const size=box.getSize(new T.Vector3()),center=box.getCenter(new T.Vector3())
@@ -76,27 +96,48 @@ export function createEarthTreeRenderer(T,group,{lowPower=false,ground=-4.75,par
       triangles+=(o.geometry.index?.count??o.geometry.getAttribute("position").count)/3
       parts.push(o)
     })
-    if(!parts.length||parts.length>8||triangles>15000)throw Error("Tree geometry budget exceeded")
+    if(!parts.length||parts.length>8||triangles>(tier==="mid"?2000:15000))throw Error("Tree geometry budget exceeded")
     const meshes=[]
     try{
       for(const o of parts){
         const geometry=o.geometry.clone().applyMatrix4(normalization.clone().multiply(o.matrixWorld))
-        meshes.push(makeBatch(geometry,o.material,profile.nearCap))
+        meshes.push(makeBatch(geometry,o.material,profile[tier+"Cap"]))
       }
     }catch(error){
       for(const mesh of meshes){group.remove(mesh);mesh.geometry.dispose();mesh.dispose()}
       throw error
     }
-    models.set(type,{root,meshes});dirty=true
+    models.set(type+":"+tier,{root,meshes});dirty=true
   }
-  if(typeof parseGltf==="function")for(const type of types){
-    const value=EARTH_TREE_MODELS?.models?.[type]?.base64
-    if(typeof value!=="string"||value.length>12*1024*1024)continue
+  if(typeof parseGltf==="function")for(const type of types)for(const tier of ["near","mid"]){
+    const value=EARTH_TREE_MODELS?.[tier==="near"?"models":"middle"]?.[type]?.base64
+    if(typeof value!=="string"||value.length>(tier==="mid"?4:12)*1024*1024)continue
     Promise.resolve().then(()=>parseGltf(Uint8Array.from(atob(value),c=>c.charCodeAt(0)).buffer))
       .then(gltf=>{
         if(disposed){disposeModel(gltf?.scene);return}
-        try{installModel(type,gltf.scene)}catch{disposeModel(gltf?.scene)}
+        try{installModel(type,tier,gltf.scene)}catch{disposeModel(gltf?.scene)}
       }).catch(()=>{})
+  }
+  if(typeof document!=="undefined"&&T.TextureLoader)for(const type of types){
+    const record=EARTH_TREE_MODELS?.impostors?.[type]
+    if(record?.width!==512||record?.height!==512||typeof record.base64!=="string"||
+       record.base64.length>3*1024*1024||!record.base64.startsWith("iVBORw0KGgo"))continue
+    new T.TextureLoader().load("data:image/png;base64,"+record.base64,texture=>{
+      if(disposed){texture.dispose();return}
+      if(texture.image?.width!==512||texture.image?.height!==512){texture.dispose();return}
+      texture.colorSpace=T.SRGBColorSpace
+      const material=new T.MeshBasicMaterial({map:texture,alphaTest:.4,
+        side:T.DoubleSide,transparent:false,toneMapped:false})
+      const meshes={}
+      try{
+        for(const tier of ["cross","far"])
+          meshes[tier]=makeBatch(impostorGeometry(T,tier==="cross"),material,profile[tier+"Cap"])
+        impostors.set(type,{texture,material,meshes});dirty=true
+      }catch{
+        for(const mesh of Object.values(meshes)){group.remove(mesh);mesh.geometry.dispose();mesh.dispose()}
+        material.dispose();texture.dispose()
+      }
+    },undefined,()=>{})
   }
   function update(x,z,tiles){
     const tileKey=tiles.map(t=>t.i+":"+t.j).join(",")
@@ -112,13 +153,17 @@ export function createEarthTreeRenderer(T,group,{lowPower=false,ground=-4.75,par
     const plan=treeLodPlan(trees,x,z,lowPower)
     for(const mesh of batches.values())mesh.count=0
     for(const model of models.values())for(const mesh of model.meshes)mesh.count=0
+    for(const imp of impostors.values())for(const mesh of Object.values(imp.meshes))mesh.count=0
     for(const [tier,list] of Object.entries(plan))for(const t of list){
-      const targets=tier==="near"&&models.has(t.type)?models.get(t.type).meshes:[batches.get(t.type+":"+tier)]
-      transform.position.set(t.x,ground+t.h,t.z);transform.rotation.set(0,t.yaw,0)
+      const key=t.type+":"+tier,model=models.get(key),imp=impostors.get(t.type)?.meshes[tier]
+      const targets=model?.meshes??[imp??batches.get(key)]
+      const yaw=imp&&tier==="far"?billboardYaw(t.x,t.z,x,z):t.yaw
+      transform.position.set(t.x,ground+t.h,t.z);transform.rotation.set(0,yaw,0)
       transform.scale.set(t.size*t.width,t.size,t.size*t.width);transform.updateMatrix()
       for(const mesh of targets)mesh.setMatrixAt(mesh.count++,transform.matrix)
     }
-    for(const mesh of [...batches.values(),...[...models.values()].flatMap(m=>m.meshes)])
+    for(const mesh of [...batches.values(),...[...models.values()].flatMap(m=>m.meshes),
+      ...[...impostors.values()].flatMap(m=>Object.values(m.meshes))])
       mesh.instanceMatrix.needsUpdate=true
   }
   return {update,dispose(){
@@ -130,5 +175,10 @@ export function createEarthTreeRenderer(T,group,{lowPower=false,ground=-4.75,par
       disposeModel(root)
     }
     models.clear()
+    for(const {texture,material,meshes} of impostors.values()){
+      for(const mesh of Object.values(meshes)){group.remove(mesh);mesh.geometry.dispose();mesh.dispose()}
+      material.dispose();texture.dispose()
+    }
+    impostors.clear()
   }}
 }

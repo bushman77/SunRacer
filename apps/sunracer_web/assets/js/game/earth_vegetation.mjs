@@ -50,16 +50,17 @@ export function geographicTrees(tile,{classAt=vegetationClass,hasData=Boolean(ce
   return result
 }
 export function treeLodProfile(lowPower=false){
-  return lowPower?{near:65,mid:250,far:950,nearCap:6,midCap:180,farCap:1000}:
-    {near:110,mid:500,far:1600,nearCap:24,midCap:700,farCap:3500}
+  return lowPower?{near:65,mid:125,cross:250,far:950,nearCap:6,midCap:24,crossCap:180,farCap:1000}:
+    {near:110,mid:250,cross:500,far:1600,nearCap:24,midCap:96,crossCap:700,farCap:3500}
 }
 export function treeLodPlan(trees,x,z,lowPower=false){
-  const p=treeLodProfile(lowPower),result={near:[],mid:[],far:[]}
+  const p=treeLodProfile(lowPower),result={near:[],mid:[],cross:[],far:[]}
   const ordered=trees.map(t=>({tree:t,d:Math.hypot(t.x-x,t.z-z)}))
     .filter(t=>t.d<=p.far).sort((a,b)=>a.d-b.d||a.tree.id.localeCompare(b.tree.id))
   for(const {tree,d} of ordered){
     if(d<=p.near&&result.near.length<p.nearCap)result.near.push(tree)
     else if(d<=p.mid&&result.mid.length<p.midCap)result.mid.push(tree)
+    else if(d<=p.cross&&result.cross.length<p.crossCap)result.cross.push(tree)
     else if(result.far.length<p.farCap)result.far.push(tree)
   }
   return result

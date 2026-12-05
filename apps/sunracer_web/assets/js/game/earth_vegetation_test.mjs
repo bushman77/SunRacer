@@ -23,9 +23,10 @@ test("LOD has bounded budgets and never duplicates a tree",()=>{
     const p=treeLodProfile(low),plan=treeLodPlan(trees,0,0,low)
     const all=Object.values(plan).flat()
     assert.equal(all.length,new Set(all.map(t=>t.id)).size)
-    for(const tier of ["near","mid","far"])assert.ok(plan[tier].length<=p[tier+"Cap"])
+    for(const tier of ["near","mid","cross","far"])assert.ok(plan[tier].length<=p[tier+"Cap"])
     assert.ok(plan.near.every(t=>t.x<=p.near))
     assert.ok(plan.mid.every(t=>t.x<=p.mid))
+    assert.ok(plan.cross.every(t=>t.x<=p.cross))
     assert.ok(all.every(t=>t.x<=p.far))
     assert.deepEqual(plan,treeLodPlan(trees,0,0,low))
   }
@@ -33,7 +34,8 @@ test("LOD has bounded budgets and never duplicates a tree",()=>{
 test("distance changes LOD without changing tree location",()=>{
   const trees=[{id:"tree",x:0,z:0}]
   assert.equal(treeLodPlan(trees,20,0).near[0],trees[0])
-  assert.equal(treeLodPlan(trees,300,0).mid[0],trees[0])
+  assert.equal(treeLodPlan(trees,200,0).mid[0],trees[0])
+  assert.equal(treeLodPlan(trees,300,0).cross[0],trees[0])
   assert.equal(treeLodPlan(trees,1000,0).far[0],trees[0])
   assert.equal(treeLodPlan(trees,2000,0).far.length,0)
 })

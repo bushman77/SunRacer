@@ -121,14 +121,81 @@ def configure_foliage(material, source_name):
           "alpha:", alpha.image.name, "cutoff: 0.5", flush=True)
 
 
+def render_impostor(obj, output):
+    """Render the original LOD2 specimen, before destructive decimation."""
+    import bpy
+    from mathutils import Vector
+
+    corners = [obj.matrix_world @ Vector(corner) for corner in obj.bound_box]
+    low = Vector(tuple(min(c[i] for c in corners) for i in range(3)))
+    high = Vector(tuple(max(c[i] for c in corners) for i in range(3)))
+    center = (low + high) / 2
+    size = high - low
+    if size.z <= 0 or max(size.x, size.y) > size.z * 1.08:
+        raise RuntimeError("Unexpected upright tree dimensions for impostor")
+    # A separate scene excludes other source meshes, cameras and lighting.
+    scene = bpy.data.scenes.new("SunRacer tree impostor")
+    scene.collection.objects.link(obj)
+    world = bpy.data.worlds.new("SunRacer impostor world")
+    world.use_nodes = True
+    background = world.node_tree.nodes.get("Background")
+    background.inputs["Color"].default_value = (.65, .72, .85, 1)
+    background.inputs["Strength"].default_value = .65
+    scene.world = world
+    camera_data = bpy.data.cameras.new("Tree orthographic")
+    camera = bpy.data.objects.new("Tree orthographic", camera_data)
+    scene.collection.objects.link(camera)
+    camera.location = center + Vector((0, -size.z * 3, 0))
+    camera.rotation_euler = (center - camera.location).to_track_quat("-Z", "Y").to_euler()
+    camera_data.type = "ORTHO"
+    camera_data.ortho_scale = size.z * 1.08
+    camera_data.clip_end = size.z * 10
+    scene.camera = camera
+    for name, direction, energy in (
+        ("Key", Vector((-1, -2, 3)), 2.0),
+        ("Fill", Vector((1, -1, 1)), .65),
+    ):
+        light_data = bpy.data.lights.new(name, "SUN")
+        light_data.energy = energy
+        light_data.angle = .15
+        light = bpy.data.objects.new(name, light_data)
+        scene.collection.objects.link(light)
+        light.rotation_euler = (-direction).to_track_quat("-Z", "Y").to_euler()
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = 24
+    scene.render.resolution_x = scene.render.resolution_y = 512
+    scene.render.resolution_percentage = 100
+    scene.render.film_transparent = True
+    scene.view_settings.view_transform = "Standard"
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.image_settings.color_mode = "RGBA"
+    scene.render.image_settings.color_depth = "8"
+    output.parent.mkdir(parents=True, exist_ok=True)
+    scene.render.filepath = str(output)
+    bpy.ops.render.render(write_still=True, scene=scene.name)
+    image = bpy.data.images.load(str(output), check_existing=False)
+    try:
+        pixels = array("f", [0.0]) * len(image.pixels)
+        image.pixels.foreach_get(pixels)
+        alpha = pixels[3::4]
+        visible = sum(a >= .5 for a in alpha) / len(alpha)
+        if not .01 < visible < .85 or min(alpha) > .01 or max(alpha) < .95:
+            raise RuntimeError(f"Invalid impostor coverage: {visible:.3f}")
+        print(f"Impostor: {output.name}; visible coverage {visible:.1%}", flush=True)
+    finally:
+        bpy.data.images.remove(image)
+
+
 def main():
     import bpy
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--object", required=True)
     parser.add_argument("--output", required=True, type=Path)
-    parser.add_argument("--texture-size", type=int, choices=(512, 1024), default=1024)
+    parser.add_argument("--texture-size", type=int, choices=(256, 512, 1024), default=1024)
     parser.add_argument("--target", type=int, default=14000)
+    parser.add_argument("--impostor", type=Path)
     args = parser.parse_args(sys.argv[sys.argv.index("--")+1:])
     source = bpy.context.scene.objects.get(args.object)
     if source is None or source.type != "MESH":
@@ -187,6 +254,11 @@ def main():
             image.scale(max(1, round(w*scale)), max(1, round(h*scale)))
         # Pack the resized image in memory, never write over source textures.
         image.pack()
+    if args.impostor:
+        render_impostor(obj, args.impostor)
+        bpy.ops.object.select_all(action="DESELECT")
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
     before = triangles(obj)
     if before > args.target:
         modifier = obj.modifiers.new("SunRacer static tree decimation", "DECIMATE")

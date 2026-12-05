@@ -7,6 +7,7 @@ from setup_earth_tree_models import inspect_glb
 from pathlib import Path
 
 from prepare_earth_tree_models import command, SPECIMENS
+from prepare_earth_tree_lods import impostor_record
 
 
 class TreePreparationTests(unittest.TestCase):
@@ -67,6 +68,21 @@ class TreeUVRecoveryTests(unittest.TestCase):
             corner_uv_pairs([0, 0, 0, float("nan"), 1, 0], 2)
         with self.assertRaisesRegex(ValueError, "degenerate"):
             corner_uv_pairs([0, 0, 0, 0, 1, 0], 2)
+
+
+class TreeImpostorTests(unittest.TestCase):
+    def test_command_can_render_impostor_before_middle_decimation(self):
+        args = command("blender", Path("source.blend"), SPECIMENS["pine"],
+                       Path("mid.glb"), 256, target=1900, impostor=Path("tree.png"))
+        self.assertEqual(args[args.index("--target")+1], "1900")
+        self.assertEqual(args[args.index("--impostor")+1], "tree.png")
+
+    def test_impostor_header_rejects_non_rgba_or_wrong_size(self):
+        for width, color in [(256, 6), (512, 2)]:
+            data = b"\x89PNG\r\n\x1a\n" + struct.pack(">I4sIIBBBBBI", 13, b"IHDR",
+                       width, 512, 8, color, 0, 0, 0, 0)
+            with self.assertRaisesRegex(ValueError, "RGBA impostor"):
+                impostor_record(data)
 
 
 if __name__ == "__main__":
