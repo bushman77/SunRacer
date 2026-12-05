@@ -33,3 +33,5 @@ If the 4K Poly Haven archives are already in Downloads, run `python3 scripts/ins
 ## Automated near-model preparation from local ZIPs
 
 Run `python3 scripts/prepare_earth_tree_models.py` after source inspection. Selects pine b LOD2 and fir c LOD2, decimates to 14k target (15k hard limit), preserves UVs, resizes maps to 1024px, retries 512px if GLB exceeds 8 MiB, validates textured alpha-cutout foliage and UVs, then embeds both models. Source archives and cached blend files are not saved or modified. Optimized GLBs are also copied into the source cache. Use `--texture-size 512` for a smaller initial pack. Actual Blender export and visual validation pending; middle/far tiers still use procedural geometry.
+
+Export compatibility: built-in GLTFLoader material/UV extensions are permitted; decoder-dependent and unknown required extensions remain rejected. Blender export explicitly disables Draco, skins and morphs. Required/used extension names are printed before validation. For a smaller pack, run `python3 scripts/prepare_earth_tree_models.py --texture-size 512`.

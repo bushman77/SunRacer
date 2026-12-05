@@ -19,6 +19,11 @@ SPECIMENS = {"pine": "pine_tree_01_b_LOD2", "fir": "fir_tree_01_c_LOD2"}
 
 
 def validate_tree(data):
+    if len(data) >= 20 and data[:4] == b"glTF":
+        length = struct.unpack_from("<I", data, 12)[0]
+        doc = json.loads(data[20:20+length])
+        print("GLB required extensions:", doc.get("extensionsRequired", []),
+              "; used:", doc.get("extensionsUsed", []), flush=True)
     count = inspect_glb(data)
     length = struct.unpack_from("<I", data, 12)[0]
     doc = json.loads(data[20:20+length])

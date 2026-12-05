@@ -50,7 +50,10 @@ def main():
                 raise RuntimeError("Expected textured node material: " + original.name)
             for node in material.node_tree.nodes:
                 if node.type == "BSDF_PRINCIPLED":
-                    for key, value in (("Roughness", .85), ("Metallic", 0.0)):
+                    for key, value in (("Roughness", .85), ("Metallic", 0.0),
+                                       ("Transmission Weight", 0.0), ("Coat Weight", 0.0),
+                                       ("Sheen Weight", 0.0), ("Subsurface Weight", 0.0),
+                                       ("Anisotropic IOR Level", 0.0)):
                         socket = node.inputs.get(key)
                         if socket:
                             for link in list(socket.links):
@@ -88,7 +91,8 @@ def main():
     bpy.ops.export_scene.gltf(filepath=str(args.output), export_format="GLB",
         use_selection=True, export_texcoords=True, export_normals=True,
         export_materials="EXPORT", export_cameras=False, export_lights=False,
-        export_animations=False)
+        export_animations=False, export_skins=False, export_morph=False,
+        export_draco_mesh_compression_enable=False, export_keep_originals=False)
     if not args.output.is_file():
         raise RuntimeError("GLB export did not produce a file")
 

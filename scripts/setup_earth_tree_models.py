@@ -17,6 +17,14 @@ ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "apps/sunracer_web/assets/js/game/earth_tree_models_data.mjs"
 MAX_BYTES = 8 * 1024 * 1024
 MAX_TRIANGLES = 15000
+# Built into Three.js GLTFLoader without extra decoders.
+SUPPORTED_EXTENSIONS = frozenset({
+    "KHR_texture_transform", "KHR_materials_ior", "KHR_materials_specular",
+    "KHR_materials_unlit", "KHR_materials_emissive_strength",
+    "KHR_materials_clearcoat", "KHR_materials_sheen",
+    "KHR_materials_transmission", "KHR_materials_volume",
+    "KHR_materials_iridescence", "KHR_materials_anisotropy",
+})
 
 
 def inspect_glb(data):
@@ -27,8 +35,17 @@ def inspect_glb(data):
     if magic != b"glTF" or version != 2 or size != len(data) or kind != b"JSON" or 20+length > size:
         raise ValueError("Invalid GLB 2.0 header")
     doc = json.loads(data[20:20+length])
-    if doc.get("extensionsRequired") or doc.get("skins") or doc.get("animations"):
-        raise ValueError("Use uncompressed static GLB without required extensions, skins or animations")
+    required = set(doc.get("extensionsRequired", []))
+    unsupported = required - SUPPORTED_EXTENSIONS
+    if unsupported:
+        raise ValueError("Unsupported required GLB extensions: " + ", ".join(sorted(unsupported)))
+    if doc.get("skins") or doc.get("animations"):
+        raise ValueError("Tree GLB must not contain skins or animations")
+    decoder_extensions = {"KHR_draco_mesh_compression", "EXT_meshopt_compression",
+                          "KHR_texture_basisu", "EXT_texture_webp", "EXT_texture_avif"}
+    used = decoder_extensions & set(doc.get("extensionsUsed", []))
+    if used:
+        raise ValueError("Decoder-dependent GLB extensions: " + ", ".join(sorted(used)))
     if any("uri" in b for b in doc.get("buffers", [])) or any("uri" in i for i in doc.get("images", [])):
         raise ValueError("Embed all buffers and images inside the GLB")
     if len(doc.get("images", [])) > 8:
