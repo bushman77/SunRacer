@@ -1,3 +1,7 @@
+## 2026-12-05 — Continental Gateway exterior utility panels
+
+- One control panel mounted per facility, derived from commissioned geometry, with placement proven to sit inside the server's existing cleared band so no collider or route changed. Prepared utility_box_01 now embedded and shared across three clones, with stand-in geometry when the pack has no model. 746 JS and 36 Python tests pass. Visual confirmation outstanding, including panel facing, which could not be determined without rendering.
+
 ## 2026-12-05 — Realism pass 1: server cleared, awaiting visual acceptance
 
 - Structure commissioning confirmed healthy on the owner's imported DEM, ruling out both statically identified failure modes and indicating the brief's visibility item is stale; no server or validation change was made. Live commissioned geometry is now a regression fixture, proving approach paving, restricted-apron handling and on-pad guidance all derive correctly from the authoritative boxes and meet at the pad edge. Milestone now rests entirely on owner visual review of the landing pad plus the Mix tasks.

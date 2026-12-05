@@ -66,6 +66,24 @@ export function architectureTexturePlan(data, lowPower = false) {
   return plan
 }
 
+// A self-contained GLB embedded in the pack. Kept separate from the surface
+// maps because a model is parsed, not decoded as a texture.
+const MAX_MODEL_BASE64 = 8 * 1024 * 1024
+
+/**
+ * Validate and return an embedded model entry, or null if the pack has none.
+ *
+ * A missing or malformed model is never an error: the caller is expected to
+ * fall back to simple geometry so the scene still reads correctly.
+ */
+export function architectureModel(name, data = EARTH_ARCHITECTURE_DATA) {
+  const entry = data?.models?.[name]
+  if (!entry || typeof entry.base64 !== "string") return null
+  if (!/^[A-Za-z0-9+/=]+$/.test(entry.base64) || entry.base64.length > MAX_MODEL_BASE64) return null
+  if (!Number.isFinite(entry.triangles) || entry.triangles <= 0) return null
+  return entry
+}
+
 /**
  * Rescale a box geometry's UVs so the texture tiles at a fixed world size.
  *

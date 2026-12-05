@@ -21,6 +21,17 @@ ROOT = Path(__file__).resolve().parents[1]
 CLIENT_MATERIALS = ROOT / "apps/sunracer_web/assets/js/game/earth_architecture_materials.mjs"
 
 
+def fixture_glb(triangles=1800):
+    """A minimal valid GLB the shared inspector accepts."""
+    doc = {"asset": {"version": "2.0"},
+           "accessors": [{"count": triangles * 3}],
+           "meshes": [{"primitives": [{"attributes": {"POSITION": 0}}]}]}
+    payload = json.dumps(doc).encode("utf-8")
+    payload += b" " * (-len(payload) % 4)
+    return struct.pack("<4sIII4s", b"glTF", 2, 20 + len(payload),
+                       len(payload), b"JSON") + payload
+
+
 def png(width=1024, height=1024, filler=b"p"):
     header = b"\x89PNG\r\n\x1a\n" + struct.pack(">I4sII", 13, b"IHDR", width, height)
     return header + b"\x08\x06\x00\x00\x00" + filler * 64
@@ -362,6 +373,15 @@ class OfflinePackTests(unittest.TestCase):
             manifest["assets"][name] = {
                 "kind": "material", "surface": surface, "page": ASSETS[name]["page"],
                 "archive": ASSETS[name]["archive"], "archive_sha256": "a" * 64, "maps": maps}
+        glb = fixture_glb(triangles=1800)
+        (output / "utility_box_01.glb").write_bytes(glb)
+        manifest["assets"]["utility_box_01"] = {
+            "kind": "model", "surface": None,
+            "page": ASSETS["utility_box_01"]["page"],
+            "archive": ASSETS["utility_box_01"]["archive"], "archive_sha256": "c" * 64,
+            "model": {"file": "utility_box_01.glb", "sha256": sha256(glb),
+                      "bytes": len(glb), "format": "glb", "triangles": 1800},
+        }
         path = output / "manifest.json"
         path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
         return path, output
@@ -385,13 +405,20 @@ class OfflinePackTests(unittest.TestCase):
     def test_embeds_only_verified_surfaces_as_offline_data_uris(self):
         with tempfile.TemporaryDirectory() as temp:
             manifest_path, output = self.write_pack(temp)
-            manifest, payloads = load(manifest_path, output)
-            source, total = build_module(manifest, payloads)
+            manifest, payloads, models = load(manifest_path, output)
+            source, total = build_module(manifest, payloads, models)
             self.assertGreater(total, 0)
             self.assertIn("export const EARTH_ARCHITECTURE_DATA = ", source)
             self.assertNotIn("https://dl.polyhaven", source)
             record = json.loads(source.split(" = ", 1)[1])
             self.assertEqual(sorted(record["surfaces"]), ["asphalt", "concrete"])
+            # The prepared prop ships alongside the surfaces so the exterior
+            # pass can mount it without a second asset path.
+            self.assertEqual(sorted(record["models"]), ["utility_box_01"])
+            model = record["models"]["utility_box_01"]
+            self.assertEqual(model["triangles"], 1800)
+            self.assertGreater(len(model["base64"]), 0)
+            self.assertNotIn("uri", model)
             self.assertEqual(record["resolution"], "1k")
             self.assertEqual(record["license"], LICENSE)
             for maps in record["surfaces"].values():

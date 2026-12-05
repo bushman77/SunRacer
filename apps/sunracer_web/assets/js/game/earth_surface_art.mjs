@@ -9,7 +9,8 @@ import {facadePlan,facadeStyle} from "./surface_facade.mjs"
 import {surfaceSitePlan} from "./surface_site_art.mjs"
 import {surfaceOfficeArt} from "./surface_office_art.mjs"
 import {installEarthMaterials} from "./earth_materials.mjs"
-import {installArchitectureMaterials,scaleBoxUvs,SURFACE_TILE_M} from "./earth_architecture_materials.mjs"
+import {installArchitectureMaterials,architectureModel,scaleBoxUvs,SURFACE_TILE_M} from "./earth_architecture_materials.mjs"
+import {utilityPanelPlan,PANEL} from "./surface_utility_panels.mjs"
 import {surfacePadPlan,padInstanceGroups,siteSurfaceMaterial,PAD_HALF_M,PAD_THICKNESS_M} from "./surface_pad_art.mjs"
 export const SURFACE_ID = "sol:surface:earth:arrival_site"
 export const SURFACE_HALF_M = TERRAIN_COVERAGE_HALF_M
@@ -85,7 +86,8 @@ export function buildEarthSurface(interior) {
   const terrainMaterial = new T.MeshStandardMaterial({vertexColors:true,roughness:1})
   interior.materials.push(terrainMaterial)
   const surfaceMaterials=installEarthMaterials(T,terrainMaterial,{lowPower:interior.lowPower})
-  const architecture = installArchitectureMaterials(T,{lowPower:interior.lowPower})
+  const architecture = installArchitectureMaterials(T,
+    {lowPower:interior.lowPower,data:interior.architecturePack})
   // Shared across the pad, the site paving and the restricted apron. The
   // installer owns these materials and their textures; never hand them to
   // interior.materials, which would dispose them a second time.
@@ -133,22 +135,75 @@ export function buildEarthSurface(interior) {
   group.add(structureGroup)
   let lastStructureInput = null, structureKey = ""
   const clearStructures = () => {
-    for (const mesh of [...structureGroup.children]) {
-      structureGroup.remove(mesh)
-      mesh.geometry.dispose()
-      if (mesh.userData.facadeSign) {
-        mesh.material.map?.dispose()
-        mesh.material.dispose()
+    for (const child of [...structureGroup.children]) {
+      structureGroup.remove(child)
+      // Clones of the shared utility model borrow its geometry and materials;
+      // the single source disposes them once on scene exit.
+      if (child.userData.sharedModel) continue
+      child.traverse(node => node.geometry?.dispose())
+      if (child.userData.facadeSign) {
+        child.material.map?.dispose()
+        child.material.dispose()
       }
     }
   }
+  // One shared utility-panel model per scene. Clones are positioned per
+  // facility; a missing, malformed or unparseable model is not an error, and
+  // every building still shows a panel built from simple geometry.
+  const panelModel = {root: null}
+  let panelsDisposed = false
+  const disposePanelModel = () => {
+    const root = panelModel.root
+    panelModel.root = null
+    if (!root) return
+    const geometries = new Set(), materials = new Set(), textures = new Set()
+    root.traverse(node => {
+      if (node.geometry) geometries.add(node.geometry)
+      for (const entry of (Array.isArray(node.material) ? node.material : [node.material])) {
+        if (!entry) continue
+        materials.add(entry)
+        for (const value of Object.values(entry)) if (value?.isTexture) textures.add(value)
+      }
+    })
+    for (const item of [...geometries, ...materials, ...textures]) item.dispose()
+  }
+  // Fit the prop to the planned panel size without distorting it: one uniform
+  // scale, centred horizontally with its base on the mounting height.
+  const fitPanelModel = root => {
+    root.updateMatrixWorld(true)
+    const bounds = new T.Box3().setFromObject(root)
+    const size = bounds.getSize(new T.Vector3())
+    if (!(size.x > 0 && size.y > 0 && size.z > 0)) throw Error("Empty utility panel model")
+    const scale = Math.min(PANEL.width_m/size.x, PANEL.height_m/size.y, PANEL.depth_m/size.z)
+    const centre = bounds.getCenter(new T.Vector3())
+    const holder = new T.Group()
+    root.scale.setScalar(scale)
+    root.position.set(-centre.x*scale, -bounds.min.y*scale, -centre.z*scale)
+    holder.add(root)
+    return holder
+  }
+  const fallbackPanel = plan => {
+    const holder = new T.Group()
+    const body = new T.Mesh(new T.BoxGeometry(plan.width_m,plan.height_m,plan.depth_m),
+      facadeMaterial(0x6d7478))
+    body.position.set(0,plan.height_m/2,0)
+    holder.add(body)
+    const door = new T.Mesh(new T.BoxGeometry(plan.width_m*.72,plan.height_m*.54,.06),
+      facadeMaterial(0x2f3b40))
+    door.position.set(0,plan.height_m*.56,plan.depth_m/2+.03)
+    holder.add(door)
+    return holder
+  }
   const disposeTerrain = interior.disposeSurface
-  interior.disposeSurface = () => { clearStructures(); disposeTerrain() }
-  interior.setSurfaceStructures = input => {
-    if (input === lastStructureInput) return
-    lastStructureInput = input
+  interior.disposeSurface = () => {
+    panelsDisposed = true
+    clearStructures()
+    disposePanelModel()
+    disposeTerrain()
+  }
+  const applyStructures = input => {
     const boxes = surfaceStructureBoxes(input)
-    const key = JSON.stringify(boxes)
+    const key = JSON.stringify(boxes) + "|" + (panelModel.root ? "model" : "fallback")
     if (key === structureKey) return
     structureKey = key
     clearStructures()
@@ -192,6 +247,14 @@ export function buildEarthSurface(interior) {
       mesh.position.set(p.x,ground+p.base_m+p.height_m/2,p.z)
       structureGroup.add(mesh)
     }
+    for (const plan of utilityPanelPlan(boxes)) {
+      const node = panelModel.root ? panelModel.root.clone(true) : fallbackPanel(plan)
+      node.position.set(plan.x,ground+plan.base_m,plan.z)
+      node.rotation.y = plan.yaw
+      node.userData.sharedModel = Boolean(panelModel.root)
+      node.userData.utilityPanel = plan.facility_id
+      structureGroup.add(node)
+    }
     if (typeof document !== "undefined" && T.CanvasTexture && T.PlaneGeometry) {
       for (const s of signs) {
         const canvas = document.createElement("canvas")
@@ -213,6 +276,25 @@ export function buildEarthSurface(interior) {
         structureGroup.add(mesh)
       }
     }
+  }
+  interior.setSurfaceStructures = input => {
+    if (input === lastStructureInput) return
+    lastStructureInput = input
+    applyStructures(input)
+  }
+  const panelSource = architectureModel("utility_box_01",interior.architecturePack)
+  if (panelSource && typeof interior.parseGltf === "function" && typeof atob === "function") {
+    Promise.resolve()
+      .then(() => interior.parseGltf(
+        Uint8Array.from(atob(panelSource.base64),c=>c.charCodeAt(0)).buffer))
+      .then(gltf => {
+        if (!gltf?.scene) return
+        panelModel.root = fitPanelModel(gltf.scene)
+        // A scene exit during the parse must not leave the model attached.
+        if (panelsDisposed) { disposePanelModel(); return }
+        applyStructures(lastStructureInput)
+      })
+      .catch(error => console.warn("SunRacer utility panel model failed to load",error))
   }
   // Arrival pad. The 84 x 84 footprint, the 0.12 slab thickness and the
   // authoritative terrain elevation are unchanged; only the surface treatment

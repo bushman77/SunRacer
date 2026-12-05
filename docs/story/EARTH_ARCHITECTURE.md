@@ -92,3 +92,21 @@ Executed in the editing environment: 729 JS tests pass (705 before this pass, 24
 Verified on the owner's machine: the full pipeline runs end to end. All four archives extract, classify and convert; Blender 4.1.1 writes every expected map; the manifest validates; the module is generated; and `mix assets.build` and the native and SBS bundles all rebuild. Draco is present in that Blender build and stayed off, as intended.
 
 Not executed anywhere yet, and required before visual acceptance: `mix format`, `mix precommit`, the Phoenix server with `SUNRACER_SCRIPTED_QUESTS=1` and `SUNRACER_EARTH_STRUCTURES=1`, actual rendering in browser, desktop and phone SBS, and measured frame time, draw calls, triangles and VRAM. No screenshots have been taken and no GPU work has been performed, so nothing is known yet about how any of this looks. The specific risks to examine, in order: banding or mottling on the normal and roughness maps, since linear float data is now written through JPEG; whether the concrete and asphalt tile at a believable slab scale at eye height and at distance; the painted designation's orientation and legibility; and z-fighting or shimmer where decal bands meet at grazing angles.
+
+## Exterior utility panels
+
+One electrical control panel is mounted on each of the three facilities, derived from the authoritative commissioned walls rather than from fixed coordinates, so the placement follows the server if the layout ever moves.
+
+| Facility | Service wall | Panel centre | Facing | Height band |
+| --- | --- | --- | --- | --- |
+| Shuttle terminal | North flank, 5 units in from the pad-facing east corner | X −55.00, Z −20.70 | 180°, outward −Z | 2.60 – 6.23 |
+| Freight depot | Pad-facing loading wall, 14 units toward the apron from centre | X 49.30, Z −26.00 | −90°, outward −X | 2.60 – 6.23 |
+| Freight inspection office | North flank, 5 units in from the pad-facing west corner | X 55.00, Z 19.30 | 180°, outward −Z | 2.60 – 6.23 |
+
+Neither public entrance face carries a panel: the terminal's east face and the office's west face are left clear, and each panel stays more than 3 units clear of its building's six-wide door gap. The depot panel sits on the loading side as asked and clears the sealed shutter, whose half width is derived the same way the facade pass derives it, so the two can never overlap even if the wall span changes.
+
+All three are 1.685 × 1.400 × 3.631 units, mounted at the same height, which keeps scale consistent across the site. Depth is the governing dimension: the server expands every wall by the 1.5 unit pilot radius before testing a walking step, so a panel that projects less than that occupies space the avatar already cannot enter. Each panel's full footprint sits inside that cleared band with 0.10 units to spare, measured yaw-aware so the depot's quarter-turned panel is checked across the correct axis. **No collider changes, and no route narrows.** The mounting band of 2.60 – 6.23 clears the painted plinth the facade pass draws at 0.1 – 1.9 and sits below the cladding, putting the panel around chest height against the existing avatar.
+
+Width and height follow the source model's own proportions from that fixed depth, so fitting the prop never stretches it. The model is embedded in the same pack as the surfaces and cloned once per building, with all three clones sharing one geometry and material set that is disposed exactly once on scene exit. If the pack carries no model, or it fails to parse, each building still shows a panel built from simple geometry — the acceptance requirement holds with or without the asset.
+
+Re-run `setup_earth_architecture_materials.py` to embed the model; a pack generated before this pass contains surfaces only and will render the stand-in panels.
