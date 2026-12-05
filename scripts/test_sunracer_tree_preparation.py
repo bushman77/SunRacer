@@ -1,4 +1,6 @@
 import unittest
+from array import array
+from blender_prepare_tree import corner_uv_pairs
 import json
 import struct
 from setup_earth_tree_models import inspect_glb
@@ -47,6 +49,24 @@ class TreeExtensionTests(unittest.TestCase):
     def test_animated_tree_rejected(self):
         with self.assertRaisesRegex(ValueError, "skins or animations"):
             inspect_glb(fixture_glb(animations=[{}]))
+
+
+class TreeUVRecoveryTests(unittest.TestCase):
+    def test_preserves_original_uv_pairs_without_clamping_or_reunwrap(self):
+        original = array("f", [-0.5, 0.25, 0, 1.5, 0.75, 3, 0.5, 1.25, -2])
+        self.assertEqual(corner_uv_pairs(original, 3),
+                         array("f", [-0.5, 0.25, 1.5, 0.75, 0.5, 1.25]))
+        self.assertEqual(len(original), 9)
+
+    def test_rejects_wrong_corner_count(self):
+        with self.assertRaisesRegex(ValueError, "corner"):
+            corner_uv_pairs([0, 0, 0], 2)
+
+    def test_rejects_nonfinite_or_degenerate_coordinates(self):
+        with self.assertRaisesRegex(ValueError, "non-finite"):
+            corner_uv_pairs([0, 0, 0, float("nan"), 1, 0], 2)
+        with self.assertRaisesRegex(ValueError, "degenerate"):
+            corner_uv_pairs([0, 0, 0, 0, 1, 0], 2)
 
 
 if __name__ == "__main__":

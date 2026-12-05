@@ -4,18 +4,67 @@ Use a copy of the inspected LOD2 mesh, preserve UVs and foliage materials,
 reduce image size, and export a selected static mesh. Never save source blend.
 """
 import argparse
+from array import array
+import math
 from pathlib import Path
 import sys
-
-import bpy
 
 
 def triangles(obj):
     return sum(max(0, len(p.vertices)-2) for p in obj.data.polygons)
 
 
+def corner_uv_pairs(vectors, count):
+    """Convert existing per-corner XYZ texture coordinates to UV pairs."""
+    if count <= 0 or len(vectors) != 3 * count:
+        raise ValueError("UVMap vector count does not match mesh corners")
+    if not all(math.isfinite(v) for v in vectors):
+        raise ValueError("UVMap contains non-finite coordinates")
+    pairs = array("f", [0.0]) * (2 * count)
+    pairs[0::2] = array("f", vectors[0::3])
+    pairs[1::2] = array("f", vectors[1::3])
+    if min(pairs[0::2]) == max(pairs[0::2]) or min(pairs[1::2]) == max(pairs[1::2]):
+        raise ValueError("UVMap is degenerate")
+    return pairs
+
+
+def restore_uv_layer(mesh):
+    """Recover the observed Poly Haven UVMap attribute on the working copy."""
+    if mesh.uv_layers:
+        return False
+    attr = mesh.attributes.get("UVMap")
+    if attr is None or attr.domain != "CORNER" or attr.data_type != "FLOAT_VECTOR":
+        attributes = [(a.name, a.domain, a.data_type) for a in mesh.attributes]
+        raise RuntimeError(f"No recoverable UVMap; attributes: {attributes}")
+    count = len(mesh.loops)
+    if len(attr.data) != count:
+        raise RuntimeError("UVMap attribute does not match mesh corners")
+    vectors = array("f", [0.0]) * (3 * count)
+    attr.data.foreach_get("vector", vectors)
+    pairs = corner_uv_pairs(vectors, count)
+    max_w = max(abs(v) for v in vectors[2::3])
+    # Replace only the working copy's generic attribute. Keep its name so
+    # existing UV Map nodes resolve the exact same texture coordinate channel.
+    mesh.attributes.remove(attr)
+    layer = mesh.uv_layers.new(name="UVMap", do_init=False)
+    if layer is None or layer.name != "UVMap" or len(layer.uv) != count:
+        raise RuntimeError("Could not recreate UVMap as a native UV layer")
+    layer.uv.foreach_set("vector", pairs)
+    mesh.uv_layers.active_index = len(mesh.uv_layers) - 1
+    layer.active_render = True
+    mesh.update()
+    check = array("f", [0.0]) * len(pairs)
+    layer.uv.foreach_get("vector", check)
+    if check != pairs:
+        raise RuntimeError("Recovered UVMap coordinates failed read-back validation")
+    print(f"Recovered UVMap: {count:,} corners; max |third component|={max_w:.6g}", flush=True)
+    return True
+
+
 def configure_foliage(material, source_name):
     """Preserve provider diffuse/alpha maps and encode glTF MASK in the graph."""
+    import bpy
+
     tree = material.node_tree
     nodes, links = tree.nodes, tree.links
     shaders = [n for n in nodes if n.type == "BSDF_PRINCIPLED"]
@@ -73,6 +122,8 @@ def configure_foliage(material, source_name):
 
 
 def main():
+    import bpy
+
     parser = argparse.ArgumentParser()
     parser.add_argument("--object", required=True)
     parser.add_argument("--output", required=True, type=Path)
@@ -82,13 +133,11 @@ def main():
     source = bpy.context.scene.objects.get(args.object)
     if source is None or source.type != "MESH":
         raise RuntimeError("Expected inspected tree mesh: " + args.object)
-    if not source.data.uv_layers:
-        attributes = [(a.name, a.domain, a.data_type) for a in source.data.attributes]
-        raise RuntimeError(f"Source has no UV layers: {args.object}; attributes: {attributes}")
     if source.modifiers or not 100 <= args.target <= 15000:
         raise RuntimeError("Expected static source and valid target")
     obj = source.copy()
     obj.data = source.data.copy()
+    restore_uv_layer(obj.data)
     bpy.context.scene.collection.objects.link(obj)
     obj.hide_render = False
     obj.hide_viewport = False
