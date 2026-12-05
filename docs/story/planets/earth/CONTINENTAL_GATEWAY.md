@@ -84,3 +84,7 @@ Owner reports the site approach tests pass. First commissioned furniture is a re
 ## Freight depot shutter — 2026-12-04
 
 The depot receives a visible sealed loading bay on its pad-facing wall: segmented cargo shutter, reinforced frame, amber trim and closed indicator. This is exterior art only, with the existing solid wall and restricted access preserved. No new transport or quest functionality. Local rendering verification pending.
+
+## Proposed environmental safety — 2026-12-04
+
+Treat the developed public arrival site as a protected starting location during initial commissioning; environmental dangers belong in the surrounding wilderness and later authored hazardous regions. Preserve the free return shuttle and the mandatory Chapter 3 inspection-office route. See [planetary environment danger proposal](../../PLANETARY_ENVIRONMENT.md#proposed-planetary-danger-model--2026-12-04). This does not create a runtime safe-zone or hazards.

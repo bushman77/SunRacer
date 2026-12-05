@@ -1,3 +1,7 @@
+## 2026-12-04 — Planetary danger design proposal
+
+- Owner requested planetary dangers alongside depot shutter work. Documented protected public arrival routes, terrain warnings, later weather/exposure and region-specific wildlife, planet-specific protection research and recoverable progression. First suggested runtime slice is read-only warning telemetry; damage, player health, gear, rescue and hostile spawns require separate approval. No runtime changes in this documentation commit.
+
 ## 2026-12-04 — Sealed freight depot cargo shutter
 
 - Owner's in-game screenshot shows the restricted depot facade and hazard markings, but no loading door. Added a centered 16-by-13-unit decorative sealed cargo shutter with reinforced frame, segmented slats, amber trim and red closed indicator. Derived from the full pad-facing wall and verified roof footprint. No new opening, access permission, collision, protocol, quest or NPC changes. Two focused facade regression tests authored; local Node tests and matching desktop/SBS rebuild/playthrough pending.
