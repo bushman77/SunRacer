@@ -29,3 +29,7 @@ Run npm test --prefix apps/sunracer_web/assets and mix precommit, rebuild native
 ## Original Blender archives
 
 If the 4K Poly Haven archives are already in Downloads, run `python3 scripts/inspect_earth_tree_sources.py`. The tool caches extracted sources under ~/.cache/sunracer/tree-sources and uses Blender with autoexec disabled to inventory objects and textures. Allow sufficient disk space for extracted files. The output is diagnostic only; use it to identify complete tree specimens before generating LODs. No originals modified. Use --pine/--fir to override archive paths.
+
+## Automated near-model preparation from local ZIPs
+
+Run `python3 scripts/prepare_earth_tree_models.py` after source inspection. Selects pine b LOD2 and fir c LOD2, decimates to 14k target (15k hard limit), preserves UVs, resizes maps to 1024px, retries 512px if GLB exceeds 8 MiB, validates textured alpha-cutout foliage and UVs, then embeds both models. Source archives and cached blend files are not saved or modified. Optimized GLBs are also copied into the source cache. Use `--texture-size 512` for a smaller initial pack. Actual Blender export and visual validation pending; middle/far tiers still use procedural geometry.
