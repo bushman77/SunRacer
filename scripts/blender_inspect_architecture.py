@@ -26,12 +26,17 @@ def role_index(filepaths):
     return index
 
 
+def build_parser():
+    """The argument contract the inspection driver must satisfy."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", required=True, type=Path)
+    return parser
+
+
 def main(argv):
     import bpy
 
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", required=True, type=Path)
-    args = parser.parse_args(argv)
+    args = build_parser().parse_args(argv)
 
     images = []
     for image in bpy.data.images:

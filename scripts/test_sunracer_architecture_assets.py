@@ -8,12 +8,13 @@ import zipfile
 from pathlib import Path
 
 from blender_prepare_architecture import GLTF_OPTIONS, gltf_kwargs, pick_roles
-from earth_architecture_assets import (ASSETS, LICENSE, MAX_MAP_BYTES, ROLES, SOURCE,
+from earth_architecture_assets import (ASSETS, LICENSE, MAX_MODEL_BYTES, ROLES, SOURCE,
                                        SURFACE_TILE_M, classify, image_dimensions,
-                                       image_format, manifest_problems, output_name,
-                                       role_colorspace, role_format)
-from inspect_earth_architecture_sources import archive_contents, extract, selected
-from prepare_earth_architecture_assets import check, sha256
+                                       image_format, manifest_problems, max_map_bytes,
+                                       output_name, role_colorspace, role_format)
+from inspect_earth_architecture_sources import (archive_contents, extract,
+                                                inspect_command, selected)
+from prepare_earth_architecture_assets import check, convert, sha256
 from setup_earth_architecture_materials import build_module, load
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -56,15 +57,18 @@ class RoleClassificationTests(unittest.TestCase):
         # A role is read from the filename, never from the folder it sits in.
         self.assertIsNone(classify("rough/notes.txt"))
 
-    def test_normal_maps_stay_lossless_and_linear(self):
-        self.assertEqual(role_format("normal"), "png")
-        self.assertEqual(role_colorspace("normal"), "Non-Color")
+    def test_only_base_colour_carries_a_colour_transform(self):
         self.assertEqual(role_colorspace("albedo"), "sRGB")
-        for role in ("roughness", "ao", "metalness"):
-            self.assertEqual(role_colorspace(role), "Non-Color")
+        for role in ("normal", "roughness", "ao", "metalness"):
+            self.assertEqual(role_colorspace(role), "Non-Color",
+                             role + " must stay linear data")
+
+    def test_every_map_is_written_in_a_bundle_sized_format(self):
+        """A float EXR normal saved as PNG became a 16-bit 6 MiB map."""
+        for role in ROLES:
             self.assertEqual(role_format(role), "jpeg")
         self.assertEqual(output_name("concrete_pavement", "normal", "1k"),
-                         "concrete_pavement-normal-1k.png")
+                         "concrete_pavement-normal-1k.jpeg")
 
 
 class ImageHeaderTests(unittest.TestCase):
@@ -166,14 +170,40 @@ class ManifestValidationTests(unittest.TestCase):
 
     def test_rejects_an_oversized_map_or_an_implausible_model(self):
         manifest = good_manifest()
-        manifest["assets"]["concrete_pavement"]["maps"]["albedo"]["bytes"] = MAX_MAP_BYTES + 1
-        self.assertTrue(any("implausible size" in p for p in manifest_problems(manifest)))
+        manifest["assets"]["concrete_pavement"]["maps"]["albedo"]["bytes"] = \
+            max_map_bytes("1k") + 1
+        self.assertTrue(any("allowance for a 1k map" in p for p in manifest_problems(manifest)))
         manifest = good_manifest()
         manifest["assets"]["utility_box_01"]["model"]["triangles"] = 500000
         self.assertTrue(any("triangle count" in p for p in manifest_problems(manifest)))
         manifest = good_manifest()
         manifest["assets"]["utility_box_01"]["model"]["format"] = "fbx"
         self.assertTrue(any("not GLB" in p for p in manifest_problems(manifest)))
+        manifest = good_manifest()
+        manifest["assets"]["utility_box_01"]["model"]["bytes"] = MAX_MODEL_BYTES + 1
+        self.assertTrue(any("site-prop budget" in p for p in manifest_problems(manifest)))
+
+    def test_accepts_the_real_jpeg_output_sizes_and_rejects_16_bit_png_sizes(self):
+        """Observed 1K PNG normals were 5.5-6.0 MiB; JPEG lands near 0.5 MiB."""
+        manifest = good_manifest()
+        for record in manifest["assets"].values():
+            for entry in record.get("maps", {}).values():
+                entry["bytes"] = 540_000
+        self.assertEqual(manifest_problems(manifest), [])
+        manifest = good_manifest()
+        manifest["assets"]["concrete_pavement"]["maps"]["normal"]["bytes"] = 5_987_477
+        self.assertTrue(any("allowance" in p for p in manifest_problems(manifest)))
+
+    def test_the_map_allowance_scales_with_a_deliberate_resolution_change(self):
+        self.assertEqual(max_map_bytes("2k"), max_map_bytes("1k") * 4)
+        self.assertLess(max_map_bytes("512"), max_map_bytes("1k"))
+        manifest = good_manifest()
+        manifest["resolution"] = "2k"
+        for record in manifest["assets"].values():
+            for entry in record.get("maps", {}).values():
+                entry["dimensions"] = [2048, 2048]
+                entry["bytes"] = 2_000_000
+        self.assertEqual(manifest_problems(manifest), [])
 
     def test_declares_the_wrong_surface(self):
         manifest = good_manifest()
@@ -194,6 +224,10 @@ class ConversionSelectionTests(unittest.TestCase):
         self.assertEqual(sorted(chosen), ["albedo"])
         self.assertEqual(sorted(rejected), ["displacement", "normal_directx"])
 
+    def test_model_textures_are_embedded_as_jpeg(self):
+        """AUTO kept PNG sources as PNG and produced a 6 MiB utility box."""
+        self.assertEqual(GLTF_OPTIONS["export_image_format"], "JPEG")
+
     def test_export_never_enables_a_decoder_dependent_extension(self):
         self.assertIs(GLTF_OPTIONS["export_draco_mesh_compression_enable"], False)
         self.assertEqual(GLTF_OPTIONS["export_format"], "GLB")
@@ -201,6 +235,58 @@ class ConversionSelectionTests(unittest.TestCase):
         self.assertIs(kwargs["export_draco_mesh_compression_enable"], False)
         self.assertNotIn("export_animations", gltf_kwargs({"export_format"}, "/tmp/box.glb"),
                          "options an older Blender lacks must be dropped")
+
+
+class BlenderCommandTests(unittest.TestCase):
+    """The drivers invoke Blender scripts whose arguments must line up."""
+
+    def test_inspection_passes_the_report_path_as_a_named_argument(self):
+        command = inspect_command("blender", Path("s.blend"), Path("/tmp/r.json"))
+        # blender_inspect_architecture.py declares --output; a bare positional
+        # made argparse exit 2 before any inspection ran.
+        self.assertEqual(command[command.index("--output") + 1], "/tmp/r.json")
+        self.assertIn("--disable-autoexec", command)
+        self.assertIn("--factory-startup", command)
+        self.assertIn("--python-exit-code", command)
+        self.assertLess(command.index("--"), command.index("--output"))
+
+    def test_conversion_passes_every_argument_the_converter_requires(self):
+        command = convert("blender", Path("s.blend"), "utility_box_01", "model",
+                          Path("/out"), "1k", 1024, Path("/r.json"), 92, 95)
+        self.assertIn("--disable-autoexec", command)
+        for flag, value in [("--asset", "utility_box_01"), ("--mode", "model"),
+                            ("--output-dir", "/out"), ("--resolution", "1k"),
+                            ("--texture-size", "1024"), ("--report", "/r.json"),
+                            ("--jpeg-quality", "92"), ("--data-quality", "95")]:
+            self.assertEqual(command[command.index(flag) + 1], value, flag)
+
+    def test_both_blender_scripts_accept_what_the_drivers_actually_send(self):
+        """Parse each driver's arguments with the Blender script's own parser.
+
+        This is the contract that broke: the inspection driver passed the
+        report path positionally while the script required --output, so
+        argparse exited 2 before any inspection ran.
+        """
+        import blender_inspect_architecture as inspector
+        import blender_prepare_architecture as converter
+
+        command = inspect_command("blender", Path("s.blend"), Path("/tmp/r.json"))
+        tail = command[command.index("--") + 1:]
+        self.assertEqual(inspector.build_parser().parse_args(tail).output,
+                         Path("/tmp/r.json"))
+
+        for mode, asset in [("material", "concrete_pavement"), ("model", "utility_box_01")]:
+            command = convert("blender", Path("s.blend"), asset, mode, Path("/out"),
+                              "1k", 1024, Path("/r.json"), 92, 95)
+            tail = command[command.index("--") + 1:]
+            parsed = converter.build_parser().parse_args(tail)
+            self.assertEqual(parsed.asset, asset)
+            self.assertEqual(parsed.mode, mode)
+            self.assertEqual(parsed.texture_size, 1024)
+            self.assertEqual(parsed.resolution, "1k")
+            self.assertEqual(parsed.report, Path("/r.json"))
+            self.assertEqual(parsed.jpeg_quality, 92)
+            self.assertEqual(parsed.data_quality, 95)
 
 
 class ArchiveHandlingTests(unittest.TestCase):

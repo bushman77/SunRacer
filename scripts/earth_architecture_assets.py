@@ -82,12 +82,20 @@ ROLE_TOKENS = (
     ("ao", "ao"),
 )
 
-# Per-surface budget for the embedded client payload. The pack is base64
-# encoded into the JS bundle, which every client already loads offline.
-MAX_MAP_BYTES = 3 * 1024 * 1024
+# Budgets for the embedded client payload. The pack is base64 encoded into the
+# JS bundle, which every client already loads offline, so a map that looks
+# merely large on disk costs a third again in the bundle and the same in VRAM.
+# The per-map allowance scales with area so a deliberate 2K run is not
+# rejected as implausible, while MAX_PACK_BYTES stays the real budget guard.
+MAX_MAP_BYTES_1K = 3 * 1024 * 1024
 MAX_PACK_BYTES = 24 * 1024 * 1024
-MAX_MODEL_BYTES = 2 * 1024 * 1024
+MAX_MODEL_BYTES = 3 * 1024 * 1024
 MAX_MODEL_TRIANGLES = 6000
+
+
+def max_map_bytes(resolution):
+    side = RESOLUTIONS.get(resolution, RESOLUTIONS[DEFAULT_RESOLUTION])
+    return int(MAX_MAP_BYTES_1K * (side / 1024) ** 2)
 
 
 def classify(filename):
@@ -190,8 +198,10 @@ def _material_problems(where, record, expected, resolution, problems):
         if not _hex64(entry.get("sha256")):
             problems.append("%s has no SHA-256" % label)
         size = entry.get("bytes")
-        if not isinstance(size, int) or not 0 < size <= MAX_MAP_BYTES:
-            problems.append("%s has an implausible size: %r" % (label, size))
+        allowance = max_map_bytes(resolution)
+        if not isinstance(size, int) or not 0 < size <= allowance:
+            problems.append("%s is %r bytes, over the %d byte allowance for a %s map"
+                            % (label, size, allowance, resolution))
         else:
             total += size
         dimensions = entry.get("dimensions")
@@ -220,7 +230,8 @@ def _model_problems(where, record, problems):
         problems.append("%s model is not GLB" % where)
     size = model.get("bytes")
     if not isinstance(size, int) or not 0 < size <= MAX_MODEL_BYTES:
-        problems.append("%s model has an implausible size: %r" % (where, size))
+        problems.append("%s model is %r bytes, over the %d byte site-prop budget"
+                        % (where, size, MAX_MODEL_BYTES))
         size = 0
     triangles = model.get("triangles")
     if not isinstance(triangles, int) or not 0 < triangles <= MAX_MODEL_TRIANGLES:
@@ -300,9 +311,18 @@ def image_dimensions(data):
     raise ValueError("Expected a PNG or JPEG map")
 
 
+# Every map is written as JPEG, which is what the existing terrain pack already
+# ships for its own nor_gl maps. Saving a float EXR normal as PNG produces a
+# 16-bit file of roughly 6 MiB per 1K map, which is ~8 MiB once base64 encoded
+# into a bundle that is already near 30 MiB, for a surface that is tiled and
+# weathered. Non-colour maps get a higher JPEG quality than base colour to
+# limit chroma loss. If visual review shows banding on the normals, raise
+# --data-quality, or set this to "png" and accept the size.
+NORMAL_FORMAT = "jpeg"
+
+
 def role_format(role):
-    """Normal maps keep lossless PNG; chroma subsampling distorts them."""
-    return "png" if role == "normal" else "jpeg"
+    return NORMAL_FORMAT if role == "normal" else "jpeg"
 
 
 def role_colorspace(role):

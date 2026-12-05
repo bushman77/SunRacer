@@ -72,6 +72,18 @@ def extract(path, cache):
     return blend, contents
 
 
+def inspect_command(blender, blend, report):
+    """Build the Blender inspection command.
+
+    The report path is passed as a named argument because
+    blender_inspect_architecture.py declares --output; a bare positional made
+    argparse exit 2 before any inspection ran.
+    """
+    return [blender, "--background", "--factory-startup", "--disable-autoexec",
+            str(blend), "--python-exit-code", "1", "--python", str(INSPECTOR), "--",
+            "--output", str(report)]
+
+
 def selected(names):
     if not names:
         return list(ASSETS)
@@ -130,9 +142,7 @@ def main():
                 continue
             report = cache / (name + "-inspection.json")
             report.unlink(missing_ok=True)
-            subprocess.run([blender, "--background", "--factory-startup",
-                            "--disable-autoexec", str(blend), "--python-exit-code", "1",
-                            "--python", str(INSPECTOR), "--", str(report)], check=True)
+            subprocess.run(inspect_command(blender, blend, report), check=True)
             print(json.dumps(json.loads(report.read_text(encoding="utf-8")), indent=2))
             print("Report:", report, flush=True)
         if failures:

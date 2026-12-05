@@ -28,8 +28,12 @@ GLTF_OPTIONS = {
     "export_lights": False,
     "export_extras": False,
     # A decoder-dependent extension would break the existing GLTFLoader path.
+    # Draco is available in some Blender builds and must stay off.
     "export_draco_mesh_compression_enable": False,
-    "export_image_format": "AUTO",
+    # AUTO keeps PNG sources as PNG, which embedded four 16-bit maps and
+    # produced a 6 MiB prop. The prop is small on screen and sits in a bundle
+    # that is already near 30 MiB, so its textures are JPEG.
+    "export_image_format": "JPEG",
 }
 
 
@@ -72,9 +76,8 @@ def model_objects(objects, minimum_triangles=4):
             and sum(max(0, len(p.vertices) - 2) for p in obj.data.polygons) >= minimum_triangles]
 
 
-def main(argv):
-    import bpy
-
+def build_parser():
+    """The argument contract the preparation driver must satisfy."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--asset", required=True)
     parser.add_argument("--mode", required=True, choices=("material", "model"))
@@ -82,19 +85,36 @@ def main(argv):
     parser.add_argument("--resolution", required=True)
     parser.add_argument("--texture-size", required=True, type=int)
     parser.add_argument("--report", required=True, type=Path)
-    parser.add_argument("--jpeg-quality", type=int, default=92)
-    args = parser.parse_args(argv)
+    parser.add_argument("--jpeg-quality", type=int, default=92,
+                        help="quality for base colour maps")
+    parser.add_argument("--data-quality", type=int, default=95,
+                        help="quality for linear maps: normal, roughness, AO, metalness")
+    return parser
+
+
+def main(argv):
+    import bpy
+
+    args = build_parser().parse_args(argv)
 
     side = args.texture_size
     if not 64 <= side <= 4096:
         raise ValueError("Unsupported texture size: %d" % side)
     args.output_dir.mkdir(parents=True, exist_ok=True)
     scene = bpy.context.scene
-    scene.render.image_settings.quality = args.jpeg_quality
+    # Float EXR sources otherwise save as 16-bit, which is what turned a 1K
+    # normal map into a 6 MiB file. Game maps are 8 bit per channel.
+    try:
+        scene.render.image_settings.color_depth = "8"
+    except TypeError:
+        print("Could not pin 8-bit output depth", flush=True)
 
     catalogue = [(image.name, image.filepath_from_user() or image.filepath or image.name,
                   image.size[0]) for image in bpy.data.images if image.size[0]]
     chosen, rejected = pick_roles(catalogue)
+    # A model source is scaled so the GLB embeds game-sized textures, but its
+    # maps are not written out separately: they ship inside the GLB.
+    write_maps = args.mode == "material"
     written = {}
     for role, (name, source, width) in sorted(chosen.items()):
         image = bpy.data.images[name]
@@ -106,14 +126,20 @@ def main(argv):
             print("Could not set colour space for", name, flush=True)
         if image.size[0] != side or image.size[1] != side:
             image.scale(side, side)
+        record = {"source": Path(source).name, "source_width": width,
+                  "colorspace": role_colorspace(role), "format": role_format(role)}
+        if not write_maps:
+            written[role] = record
+            print("Scaled %-10s %s (embedded in the model)" % (role, name), flush=True)
+            continue
         target = args.output_dir / output_name(args.asset, role, args.resolution)
         image.file_format = role_format(role).upper()
+        scene.render.image_settings.quality = (
+            args.jpeg_quality if role == "albedo" else args.data_quality)
         image.filepath_raw = str(target)
         image.save()
-        written[role] = {"file": target.name, "source": Path(source).name,
-                         "source_width": width,
-                         "colorspace": role_colorspace(role),
-                         "format": role_format(role)}
+        record["file"] = target.name
+        written[role] = record
         print("Wrote %-10s %s" % (role, target), flush=True)
 
     model = None
@@ -127,7 +153,11 @@ def main(argv):
         bpy.context.view_layer.objects.active = meshes[0]
         target = args.output_dir / (args.asset + ".glb")
         available = set(bpy.ops.export_scene.gltf.get_rna_type().properties.keys())
-        bpy.ops.export_scene.gltf(**gltf_kwargs(available, target))
+        options = gltf_kwargs(available, target)
+        for key in ("export_jpeg_quality", "export_image_quality"):
+            if key in available:
+                options[key] = args.jpeg_quality
+        bpy.ops.export_scene.gltf(**options)
         model = {"file": target.name,
                  "objects": [obj.name for obj in meshes],
                  "triangles": sum(sum(max(0, len(p.vertices) - 2) for p in obj.data.polygons)
@@ -136,6 +166,7 @@ def main(argv):
 
     report = {"asset": args.asset, "mode": args.mode, "resolution": args.resolution,
               "texture_size": side, "jpeg_quality": args.jpeg_quality,
+              "data_quality": args.data_quality, "wrote_maps": write_maps,
               "blender": bpy.app.version_string, "maps": written,
               "model": model, "rejected": rejected}
     args.report.parent.mkdir(parents=True, exist_ok=True)

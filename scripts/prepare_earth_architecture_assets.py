@@ -25,7 +25,8 @@ import zipfile
 from earth_architecture_assets import (ASSETS, LICENSE, LICENSE_URL, MAX_MODEL_TRIANGLES,
                                        RESOLUTIONS, SOURCE, SURFACE_TILE_M,
                                        DEFAULT_RESOLUTION, image_dimensions, image_format,
-                                       manifest_problems, missing_required, summarize)
+                                       manifest_problems, missing_required, role_format,
+                                       summarize)
 from inspect_earth_architecture_sources import DEFAULT_CACHE, extract, selected
 from inspect_earth_tree_sources import digest
 from setup_earth_tree_models import inspect_glb
@@ -72,12 +73,14 @@ def model_record(path):
             "format": "glb", "triangles": triangles}
 
 
-def convert(blender, blend, asset, mode, output, resolution, side, report, quality):
+def convert(blender, blend, asset, mode, output, resolution, side, report, quality,
+            data_quality):
     return [blender, "--background", "--factory-startup", "--disable-autoexec",
             str(blend), "--python-exit-code", "1", "--python", str(CONVERTER), "--",
             "--asset", asset, "--mode", mode, "--output-dir", str(output),
             "--resolution", resolution, "--texture-size", str(side),
-            "--report", str(report), "--jpeg-quality", str(quality)]
+            "--report", str(report), "--jpeg-quality", str(quality),
+            "--data-quality", str(data_quality)]
 
 
 def build(args):
@@ -104,7 +107,8 @@ def build(args):
         "texture_size": side,
         "surface_tile_m": SURFACE_TILE_M,
         "conversion": {"jpeg_quality": args.jpeg_quality,
-                       "normal_format": "png",
+                       "data_quality": args.data_quality,
+                       "normal_format": role_format("normal"),
                        "normals": "OpenGL (nor_gl); DirectX normals are rejected",
                        "displacement": "not packaged"},
         "assets": {},
@@ -124,7 +128,8 @@ def build(args):
         report_path = output / (name + "-conversion.json")
         report_path.unlink(missing_ok=True)
         subprocess.run(convert(blender, blend, name, spec["kind"], output, args.resolution,
-                               side, report_path, args.jpeg_quality), check=True)
+                               side, report_path, args.jpeg_quality, args.data_quality),
+                       check=True)
         report = json.loads(report_path.read_text(encoding="utf-8"))
         record = {
             "kind": spec["kind"],
@@ -212,7 +217,10 @@ def main():
     parser.add_argument("--blender", default="blender")
     parser.add_argument("--cache-dir", type=Path, default=DEFAULT_CACHE)
     parser.add_argument("--resolution", default=DEFAULT_RESOLUTION, choices=sorted(RESOLUTIONS))
-    parser.add_argument("--jpeg-quality", type=int, default=92)
+    parser.add_argument("--jpeg-quality", type=int, default=92,
+                        help="quality for base colour maps")
+    parser.add_argument("--data-quality", type=int, default=95,
+                        help="quality for normal, roughness, AO and metalness maps")
     parser.add_argument("--check", action="store_true",
                         help="verify the processed pack offline without Blender")
     args = parser.parse_args()
