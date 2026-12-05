@@ -14,6 +14,178 @@ def triangles(obj):
     return sum(max(0, len(p.vertices)-2) for p in obj.data.polygons)
 
 
+def material_budgets(counts, foliage, target):
+    """Allocate at least 70% of the available target to the conifer crown,
+    where source geometry permits, retaining a budget for every wood part."""
+    if not counts or not foliage or not foliage <= counts.keys() or any(n <= 0 for n in counts.values()):
+        raise ValueError("Expected nonempty foliage and material triangle counts")
+    if target < 64 * len(counts):
+        raise ValueError("Target too small for material-preserving decimation")
+    budgets = {i: min(n, 64) for i, n in counts.items()}
+    remaining = min(target, sum(counts.values())) - sum(budgets.values())
+    crown = min(remaining, max(0, int(target * .70) - sum(budgets[i] for i in foliage)))
+    def distribute(keys, amount):
+        # Largest unmet demand first, with deterministic slot ordering.
+        while amount:
+            eligible = [i for i in keys if budgets[i] < counts[i]]
+            if not eligible:
+                break
+            i = max(eligible, key=lambda i: (counts[i] - budgets[i], -i))
+            budgets[i] += 1
+            amount -= 1
+        return amount
+    remaining -= crown - distribute(foliage, crown)
+    distribute(counts, remaining)
+    return budgets
+
+
+def material_triangle_counts(obj):
+    counts = {}
+    for face in obj.data.polygons:
+        i = face.material_index
+        counts[i] = counts.get(i, 0) + max(0, len(face.vertices)-2)
+    return {i:n for i,n in counts.items() if n}
+
+
+def isolate_material(obj, slot):
+    import bpy
+    import bmesh
+
+    part = obj.copy()
+    part.data = obj.data.copy()
+    bpy.context.scene.collection.objects.link(part)
+    part.name = obj.name + "_material_" + str(slot)
+    mesh = part.data
+    bm = bmesh.new()
+    try:
+        bm.from_mesh(mesh)
+        bmesh.ops.delete(bm, geom=[face for face in bm.faces if face.material_index != slot],
+                         context="FACES")
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+        bm.to_mesh(mesh)
+    finally:
+        bm.free()
+    mesh.update()
+    part.hide_set(False)
+    return part
+
+
+def select_only(obj):
+    import bpy
+
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+
+
+def collapse(obj, target):
+    import bpy
+
+    before = triangles(obj)
+    if before > target:
+        select_only(obj)
+        modifier = obj.modifiers.new("SunRacer static tree decimation", "DECIMATE")
+        modifier.decimate_type = "COLLAPSE"
+        modifier.ratio = target / before
+        bpy.ops.object.modifier_apply(modifier=modifier.name)
+
+
+def thin_foliage_cards(obj, target):
+    """Retain complete connected foliage islands where possible.
+
+    Sample across the crown with deterministic height strata rather than
+    collapsing small alpha-mapped cards into edges. UVs stay attached.
+    """
+    import bmesh
+
+    bm = bmesh.new()
+    try:
+        bm.from_mesh(obj.data)
+        bm.faces.ensure_lookup_table()
+        bm.faces.index_update()
+        seen = set()
+        islands = []
+        for face in bm.faces:
+            if face.index in seen:
+                continue
+            todo = [face]
+            seen.add(face.index)
+            component = []
+            while todo:
+                current = todo.pop()
+                component.append(current)
+                for edge in current.edges:
+                    for neighbor in edge.link_faces:
+                        if neighbor.index not in seen:
+                            seen.add(neighbor.index)
+                            todo.append(neighbor)
+            count = sum(max(0, len(face.verts)-2) for face in component)
+            center = sum((face.calc_center_median().z for face in component)) / len(component)
+            islands.append((component, count, center))
+        if len(islands) < 2:
+            return False
+        low = min(i[2] for i in islands)
+        high = max(i[2] for i in islands)
+        bins = [[] for _ in range(12)]
+        import random
+        rng = random.Random(741)
+        for item in islands:
+            index = min(11, int(12 * (item[2] - low) / max(high-low, 1e-9)))
+            bins[index].append(item)
+        for group in bins:
+            rng.shuffle(group)
+        keep = set()
+        left = target
+        # Round-robin across crown height bins, keeping whole islands.
+        while any(bins) and left:
+            for group in bins:
+                if not group:
+                    continue
+                component, count, _ = group.pop()
+                if 0 < count <= left:
+                    keep.update(face.index for face in component)
+                    left -= count
+        if not keep or target-left < min(128, target):
+            return False
+        bmesh.ops.delete(bm, geom=[face for face in bm.faces if face.index not in keep],
+                         context="FACES")
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+        bm.to_mesh(obj.data)
+        obj.data.update()
+        return True
+    finally:
+        bm.free()
+
+
+def optimize_by_material(obj, target):
+    import bpy
+
+    counts = material_triangle_counts(obj)
+    foliage = {i for i in counts if "_twig" in obj.material_slots[i].material.name}
+    budgets = material_budgets(counts, foliage, target)
+    parts = []
+    for slot, count in sorted(counts.items()):
+        part = isolate_material(obj, slot)
+        goal = budgets[slot]
+        if count > goal:
+            if slot not in foliage or not thin_foliage_cards(part, goal):
+                collapse(part, goal)
+        actual = triangles(part)
+        if actual <= 0 or not part.data.uv_layers:
+            raise RuntimeError(f"Decimation lost material {obj.material_slots[slot].material.name}")
+        print(f"Material {obj.material_slots[slot].material.name}: {count:,} -> {actual:,} triangles (budget {goal:,})", flush=True)
+        parts.append(part)
+    total = sum(triangles(part) for part in parts)
+    if total > 6000:
+        raise RuntimeError(f"Material-preserving middle mesh exceeds 6000 triangles: {total}")
+    bpy.data.objects.remove(obj, do_unlink=True)
+    bpy.ops.object.select_all(action="DESELECT")
+    for part in parts:
+        part.select_set(True)
+    bpy.context.view_layer.objects.active = parts[0]
+    return total
+
+
 def corner_uv_pairs(vectors, count):
     """Convert existing per-corner XYZ texture coordinates to UV pairs."""
     if count <= 0 or len(vectors) != 3 * count:
@@ -199,6 +371,8 @@ def main():
     parser.add_argument("--texture-size", type=int, choices=(256, 512, 1024), default=1024)
     parser.add_argument("--target", type=int, default=14000)
     parser.add_argument("--impostor", type=Path)
+    parser.add_argument("--preserve-materials", action="store_true",
+                        help="Use per-material budgets and preserve complete foliage islands (middle LOD)")
     args = parser.parse_args(sys.argv[sys.argv.index("--")+1:])
     source = bpy.context.scene.objects.get(args.object)
     if source is None or source.type != "MESH":
@@ -263,13 +437,16 @@ def main():
         obj.select_set(True)
         bpy.context.view_layer.objects.active = obj
     before = triangles(obj)
-    if before > args.target:
-        modifier = obj.modifiers.new("SunRacer static tree decimation", "DECIMATE")
-        modifier.decimate_type = "COLLAPSE"
-        modifier.ratio = args.target / before
-        bpy.ops.object.modifier_apply(modifier=modifier.name)
-    after = triangles(obj)
-    if not 0 < after <= 15000 or not obj.data.uv_layers:
+    if args.preserve_materials:
+        if not 256 <= args.target <= 6000:
+            raise RuntimeError("Material-preserving middle target must be 256–6000")
+        after = optimize_by_material(obj, args.target)
+    else:
+        collapse(obj, args.target)
+        after = triangles(obj)
+        if not obj.data.uv_layers:
+            raise RuntimeError("Optimized mesh lost UV coordinates")
+    if not 0 < after <= 15000:
         raise RuntimeError(f"Invalid optimized mesh: {after} triangles")
     print(f"{args.object}: {before:,} -> {after:,} triangles (requested {args.target:,}); textures <= {args.texture_size}px", flush=True)
     args.output.parent.mkdir(parents=True, exist_ok=True)

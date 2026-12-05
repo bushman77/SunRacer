@@ -74,6 +74,8 @@ def check_pack():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="Validate existing pack only; no Blender")
+    parser.add_argument("--reuse-cache", action="store_true",
+                        help="Reuse previously validated middle GLBs and PNGs when available")
     parser.add_argument("--pine", type=Path, default=Path.home()/"Downloads"/"pine_tree_01_4k.blend.zip")
     parser.add_argument("--fir", type=Path, default=Path.home()/"Downloads"/"fir_tree_01_4k.blend.zip")
     parser.add_argument("--cache-dir", type=Path, default=Path.home()/".cache"/"sunracer"/"tree-sources")
@@ -98,8 +100,25 @@ def main():
                 source = unpack(getattr(args, name).expanduser().resolve(), cache)
                 mid = Path(temp)/(name+"-mid.glb")
                 png = Path(temp)/(name+"-impostor.png")
-                subprocess.run(command(blender, source, specimen, mid, 256,
-                                       target=1900, impostor=png), check=True)
+                if args.reuse_cache:
+                    try:
+                        cached_png = cache/png.name
+                        impostors[name] = impostor_record(cached_png.read_bytes())
+                        shutil.copy2(cached_png, png)
+                    except (OSError, ValueError):
+                        pass
+                    if png.is_file():
+                        try:
+                            cached_mid = cache/mid.name
+                            middle[name] = mid_record(cached_mid.read_bytes())
+                            print(f"Reusing validated {name} middle and impostor", flush=True)
+                            continue
+                        except (OSError, ValueError, KeyError, IndexError, TypeError, struct.error):
+                            pass
+                args_blender = command(blender, source, specimen, mid, 256,
+                                       target=5500, impostor=None if png.is_file() else png)
+                args_blender.append("--preserve-materials")
+                subprocess.run(args_blender, check=True)
                 impostors[name] = impostor_record(png.read_bytes())
                 shutil.copy2(png, cache/png.name)
                 middle[name] = mid_record(mid.read_bytes())

@@ -1,6 +1,6 @@
 import unittest
 from array import array
-from blender_prepare_tree import corner_uv_pairs
+from blender_prepare_tree import corner_uv_pairs, material_budgets
 import json
 import struct
 from setup_earth_tree_models import inspect_glb
@@ -95,6 +95,26 @@ class MiddleBudgetTests(unittest.TestCase):
         with patch("prepare_earth_tree_lods.validate_tree", return_value=MID_LIMIT + 1):
             with self.assertRaisesRegex(ValueError, "Mid model budget exceeded"):
                 mid_record(b"fixture")
+
+
+class MaterialBudgetTests(unittest.TestCase):
+    def test_crown_gets_most_of_available_budget(self):
+        counts = {0: 20000, 1: 8000, 2: 2000, 3: 1000}
+        budgets = material_budgets(counts, {1}, 5500)
+        self.assertEqual(sum(budgets.values()), 5500)
+        self.assertGreaterEqual(budgets[1], 3850)
+        self.assertTrue(all(0 < n <= counts[i] for i,n in budgets.items()))
+
+    def test_small_foliage_is_preserved_without_wasting_budget(self):
+        counts = {0: 9000, 1: 200, 2: 10}
+        budgets = material_budgets(counts, {1}, 5500)
+        self.assertEqual(budgets[1], 200)
+        self.assertEqual(budgets[2], 10)
+        self.assertEqual(sum(budgets.values()), 5500)
+
+    def test_rejects_missing_foliage(self):
+        with self.assertRaisesRegex(ValueError, "foliage"):
+            material_budgets({0: 9000}, set(), 5500)
 
 
 if __name__ == "__main__":
