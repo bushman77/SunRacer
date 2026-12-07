@@ -7,7 +7,7 @@ defmodule Core.World.StationInterior do
   The ship stays docked until a separate server-authorized launch.
   """
   @walk_speed 14.0
-  @human_walk_speed 3.2
+  @human_walk_speed 3.6
   @turn_speed 1.8
   @entry_room "main_hangar"
   @pi :math.pi()

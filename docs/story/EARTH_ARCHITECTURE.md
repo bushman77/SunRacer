@@ -192,3 +192,5 @@ The server selects 1.6 m/s for the explicitly commissioned AI3D Earth layout onl
 ### Movement playtest tuning
 
 The first player playtest found the literal walking pace too slow. The commissioned AI3D layout now uses 3.2 m/s, twice the initial 1.6 m/s. This is a gameplay tuning choice, not a literal human walking speed. No change to orbital speed, legacy layout, diagonal normalization or collision. Updated ExUnit expectations; tests and mix precommit not run in editing environment. New speed pending manual validation.
+
+The subsequent playtest requested a small increase. The current commissioned AI3D speed is 3.6 m/s (+12.5%); other movement contracts remain unchanged. Regression expectations updated; tests, mix precommit and manual verification pending.

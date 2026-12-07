@@ -1,5 +1,10 @@
 ## 2026-12-07 — SpaceNova public domain migration
 
+## 2026-12-07 — Fine-tune surface movement
+
+- Increased commissioned AI3D Earth traversal from 3.2 to 3.6 m/s following player feedback. Other layouts, diagonal normalization and collision remain unchanged.
+- Updated movement regression expectations. ExUnit, mix precommit and manual verification remain pending.
+
 ## 2026-12-07 — Surface movement playtest tuning
 
 - Doubled the commissioned AI3D surface movement speed from 1.6 to 3.2 m/s after the first player playtest; brisk game traversal rather than literal walking simulation. Orbital and legacy layouts, normalized diagonals and collision remain unchanged.
