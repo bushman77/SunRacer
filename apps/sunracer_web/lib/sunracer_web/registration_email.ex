@@ -21,7 +21,7 @@ defmodule SunracerWeb.RegistrationEmail do
     This link expires after 24 hours. Opening it shows a confirmation page;
     activating the account requires selecting Confirm email.
     If it expired or delivery failed, request a replacement at:
-    https://sunracer.ddns.net/register/resend
+    #{URI.merge(verification_url, "/register/resend")}
 
     If you did not request this account, you can ignore this email.
     """)

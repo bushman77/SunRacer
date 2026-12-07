@@ -153,7 +153,7 @@ sudo ufw enable
 ```
 
 Do not expose PostgreSQL or Phoenix port 4000. Update the DNS A record for
-sunracer.ddns.net to the new server (review any AAAA record), then verify
+spacenova.info and www.spacenova.info to the new server (review any AAAA records), then verify
 Caddy HTTPS once the game is deployed. If global terrain packs are needed,
 provision and configure SUNRACER_TERRAIN_PACK_DIR separately.
 
@@ -188,6 +188,10 @@ non-disposable environment. If SSH disconnects during the swap or rollback
 fails, inspect the remote staging folder and `systemctl status space-mmo`
 before retrying. The SSH key must already be authorized and `sudo -n
 systemctl` must work for `ubuntu`.
+
+## SpaceNova public-domain cutover (OVHcloud)
+
+The new canonical origin is `https://spacenova.info`. DNS delegation and public certificates are pending as of 2026-12-07. Keep the existing running release and `PHX_HOST` unchanged until both public names resolve to the VPS and Caddy presents trusted certificates. Then back up the private environment file, set `PHX_HOST=spacenova.info`, restart `space-mmo`, and verify login, registration email URLs, native authentication and WebSocket connections. Keep the old Caddy hostname during transition; after verification, redirect legacy browser traffic to the canonical origin (old native clients may require manual server selection). Do not publish the new desktop default before the new endpoint is ready. Saved former public origins migrate on launcher start; custom and local origins are preserved. Remembered credentials remain scoped to the original origin, so pilots may need to sign in again. GitHub updater endpoints and signing keys are unchanged.
 
 ## Desktop and updates
 

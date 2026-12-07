@@ -136,5 +136,5 @@ existing 24-hour verification expiry and resend throttles.
 
 Avoid putting secrets in chat, tickets, GitHub commits or shell history.
 An email provider will generally require a sender domain under your control.
-The existing sunracer.ddns.net game hostname does not itself demonstrate
-ownership of mail-related DNS records.
+The new game hostname spacenova.info does not itself demonstrate verified
+sender status; configure the mail provider's required DNS records separately.

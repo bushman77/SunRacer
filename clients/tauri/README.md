@@ -4,7 +4,7 @@ This is the first, server-hosted SunRacer desktop client for Pop!_OS and
 other supported Linux desktops. The launcher UI is bundled in the app, but
 the game remains served over HTTPS from the authoritative Phoenix server.
 
-By default, the launcher connects to `https://sunracer.ddns.net`.
+By default, the launcher connects to `https://spacenova.info`.
 It offers **Launch game** (`/play`), **Create pilot account** (`/register`),
 and **Visit homepage** (`/`). A previous server origin saved inside the
 client's local storage takes precedence; edit the server field to switch
@@ -54,7 +54,7 @@ verification email is displayed in the development mailbox at
 `http://127.0.0.1:4000/dev/mailbox`. Follow its link and sign in. The
 browser-login session is separate from a normal Firefox profile.
 
-You can also enter `https://sunracer.ddns.net` to access the deployed site.
+You can also enter `https://spacenova.info` to access the deployed site.
 Registration there is disabled until production email delivery is configured.
 
 For local TLS, set up mkcert as documented in the umbrella project and run

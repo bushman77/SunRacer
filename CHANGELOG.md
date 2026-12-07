@@ -1,3 +1,7 @@
+## 2026-12-07 — SpaceNova public domain migration
+
+- Set the new production and desktop default to `https://spacenova.info`; migrate former saved public origins, preserve custom/local origins and origin-scoped credentials, derive registration resend URL from the verification origin, provision root/www Caddy sites for fresh VPS installs, and keep release health checks independent of public DNS. Update deployment and launcher documentation and regression coverage. Existing VPS configuration and production release are unchanged by this commit; public DNS delegation, TLS issuance, canonical PHX_HOST change, full Mix/desktop tests and live login/WebSocket/email verification remain pending. Do not publish the new client until HTTPS works.
+
 ## 2026-12-05 — Continental Gateway exterior utility panels
 
 - Mandatory exterior detail pass: one electrical control panel on each of the three facilities. Placement is derived from the authoritative commissioned walls, not fixed coordinates. Shuttle terminal on the north flank at X −55.00, Z −20.70 facing 180°, 5 units in from the pad-facing east corner so the public entrance face stays clear. Freight depot on the pad-facing loading wall at X 49.30, Z −26.00 facing −90°, clear of the sealed shutter whose half width is derived exactly as the facade pass derives it. Inspection office on the north flank at X 55.00, Z 19.30 facing 180°, 5 units in from the pad-facing west corner. All three are 1.685 x 1.400 x 3.631 units mounted at 2.60–6.23, identical in size, height and orientation treatment.

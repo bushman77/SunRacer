@@ -23,7 +23,7 @@ trap cleanup EXIT
 verify_tunnel() {
   curl --fail --silent --show-error --head \
     --proxy "$proxy" --noproxy '' --max-time 10 \
-    https://sunracer.ddns.net/login >/dev/null 2>&1
+    https://spacenova.info/login >/dev/null 2>&1
 }
 
 if ! verify_tunnel; then

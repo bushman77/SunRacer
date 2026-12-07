@@ -1,3 +1,7 @@
+## 2026-12-07 — SpaceNova public domain migration
+
+- Set the new production and desktop default to `https://spacenova.info`; migrate former saved public origins, preserve custom/local origins and origin-scoped credentials, derive registration resend URL from the verification origin, provision root/www Caddy sites for fresh VPS installs, and keep release health checks independent of public DNS. Update deployment and launcher documentation and regression coverage. Existing VPS configuration and production release are unchanged by this commit; public DNS delegation, TLS issuance, canonical PHX_HOST change, full Mix/desktop tests and live login/WebSocket/email verification remain pending. Do not publish the new client until HTTPS works.
+
 ## 2026-12-05 — Continental Gateway exterior utility panels
 
 - One control panel mounted per facility, derived from commissioned geometry, with placement proven to sit inside the server's existing cleared band so no collider or route changed. Prepared utility_box_01 now embedded and shared across three clones, with stand-in geometry when the pack has no model. 746 JS and 36 Python tests pass. Visual confirmation outstanding, including panel facing, which could not be determined without rendering.

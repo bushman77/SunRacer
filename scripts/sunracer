@@ -369,7 +369,7 @@ sudo -n systemd-run --unit="sunracer-migrate-$(date +%s)-$RANDOM" \
 sudo -n systemctl start "$service"
 for attempt in $(seq 1 40); do
   if sudo -n systemctl is-active --quiet "$service" &&
-    curl -fsS --max-time 2 -H 'Host: sunracer.ddns.net' \
+    curl -fsS --max-time 2 -H 'Host: 127.0.0.1' \
       -H 'X-Forwarded-Proto: https' \
       http://127.0.0.1:4000/login -o /dev/null; then
     sudo -n systemctl enable "$service" >/dev/null
@@ -381,7 +381,7 @@ done
 echo "New server failed its health check." >&2
 exit 1
 REMOTE_DEPLOY
-  echo "Server deployment completed. Verify https://sunracer.ddns.net/login and email delivery."
+  echo "Server deployment completed. Verify https://spacenova.info/login and email delivery."
 )
 
 menu() {
