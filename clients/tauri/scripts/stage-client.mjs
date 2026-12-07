@@ -4,6 +4,7 @@ import {cp, mkdir, readdir, readFile, rm, writeFile} from "node:fs/promises"
 import {fileURLToPath} from "node:url"
 import path from "node:path"
 import {convertGameMarkup, nativeGameDocument} from "./native-game-markup.mjs"
+import {stageSettlementPreview} from "./stage-settlement-preview.mjs"
 
 export const clientRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 export const repoRoot = path.resolve(clientRoot, "../..")
@@ -36,6 +37,7 @@ export async function stageClient({
   client = clientRoot,
   destination = outputRoot,
   includeNativeGame = true,
+  previewPack = null,
 } = {}) {
   const uiSource = path.join(client, "ui")
   const gameSource = path.join(sourceRoot, "apps/sunracer_web/assets/js/game")
@@ -114,11 +116,16 @@ export async function stageClient({
     await writeFile(path.join(destination, "game.html"), gameHtml)
   }
 
+  if (previewPack) {
+    const result = await stageSettlementPreview({pack:previewPack,client,destination})
+    console.log(`Local settlement preview: ${result.buildings} buildings, ${result.bytes} bytes`)
+  }
   return {destination, modules}
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  stageClient().then(
+  const previewPack = process.argv.includes('--dev') ? process.env.SPACENOVA_PREVIEW_PACK : null
+  stageClient({previewPack}).then(
     ({destination, modules}) =>
       console.log("SunRacer: staged " + modules + " game modules and graphics in " + destination),
     error => { console.error(error); process.exitCode = 1 },

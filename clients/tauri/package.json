@@ -7,7 +7,7 @@
     "dev": "tauri dev --no-dev-server",
     "build": "tauri build",
     "test": "node --test tests/*.test.mjs",
-    "predev": "node scripts/build-native-assets.mjs && node scripts/stage-client.mjs",
+    "predev": "node scripts/build-native-assets.mjs && node scripts/stage-client.mjs --dev",
     "prebuild": "node scripts/build-native-assets.mjs && node scripts/stage-client.mjs"
   },
   "devDependencies": {

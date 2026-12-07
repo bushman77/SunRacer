@@ -1,5 +1,11 @@
 ## 2026-12-07 — SpaceNova public domain migration
 
+## 2026-12-07 — AI3D local Continental Gateway preview
+
+- Added opt-in Tauri dev staging for the local AI3D settlement pack and a native Earth terrain art preview; licensed GLBs remain untracked.
+- Added staging checksum regression coverage. Local tests, `mix precommit`, and actual asset rendering remain pending. No authoritative collision, terrain grading, SBS or production integration changes.
+
+
 - Set the new production and desktop default to `https://spacenova.info`; migrate former saved public origins, preserve custom/local origins and origin-scoped credentials, derive registration resend URL from the verification origin, provision root/www Caddy sites for fresh VPS installs, and keep release health checks independent of public DNS. Update deployment and launcher documentation and regression coverage. Existing VPS configuration and production release are unchanged by this commit; public DNS delegation, TLS issuance, canonical PHX_HOST change, full Mix/desktop tests and live login/WebSocket/email verification remain pending. Do not publish the new client until HTTPS works.
 
 ## 2026-12-05 — Continental Gateway exterior utility panels

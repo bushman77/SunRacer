@@ -118,3 +118,28 @@ All commissioned facility wall and roof meshes now use the shared corrugated iro
 The material installer neutralizes the fallback albedo tint when the actual texture decodes, uses a unity roughness multiplier when a map is present, and accepts 512 packs. Tests no longer require the locally generated pack to be empty. Pad instance buffers are explicitly disposed.
 
 Re-run the setup script (without --check) after pulling, then rebuild the browser and native/SBS assets. No new downloads or conversions are required if the existing cached 1K manifest is valid. Verify actual GLB front orientation, the three panel positions and textured walls/floors in-game. The generated payload remains local-only; automated releases still require a separate reproducible asset distribution step. Runtime rendering and regression results pending owner verification.
+
+
+## AI3D Continental Gateway local native preview
+
+From the SunRacer checkout:
+
+    SPACENOVA_PREVIEW_PACK="$HOME/ai3d/outputs/architecture/game_packs/continental_gateway_game_v1" \
+      npm run --prefix clients/tauri dev
+
+Open Settings → Client tools → Preview Continental Gateway (local assets).
+No Phoenix server or login is necessary. The optional dev staging pass reads
+the local AI3D pack, verifies sizes and SHA-256, copies only near building GLBs
+and infrastructure into ignored Tauri dist/ui, and adds the preview page.
+Normal staging and prebuild do not read this environment variable. Never
+publish the dev staging directory or commit the licensed models.
+
+The preview uses the existing Earth terrain tile generator, local Three.js,
+the AI3D coordinate conversion (x,y,z) to (x,z,-y), and an independent camera.
+Overview, ground view, WASD, Q/E, drag-look and door animation controls are
+visual only. No server geometry, NPC, quest, collision or movement is altered.
+No terrain grading, far LOD switching, SBS rendering or authoritative doors
+are implemented in this preview. The actual near GLBs and animation playback
+must be reviewed on the owner's machine. Test:
+node --test clients/tauri/tests/settlement_preview_stage.test.mjs
+and mix precommit. Neither has been executed in the editing environment.
