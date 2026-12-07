@@ -67,7 +67,10 @@ defmodule Core.World.SurfaceStructureLayout do
         walls ++ [roof] ++ furniture
       end)
 
-    %{buildings: buildings, boxes: boxes}
+    human_scale? =
+      buildings != [] and Enum.all?(buildings, &(Map.get(&1, :human_scale?) == true))
+
+    %{buildings: buildings, boxes: boxes, human_scale?: human_scale?}
   end
 
   # The verified office is 20 by 30 units. Keep the central Z=35 aisle
@@ -96,6 +99,9 @@ defmodule Core.World.SurfaceStructureLayout do
 
   def current, do: :persistent_term.get(@key, %{buildings: [], boxes: []})
   def public, do: current().boxes
+
+  @doc "Whether the commissioned surface layout uses human-scale metres."
+  def human_scale?, do: Map.get(current(), :human_scale?, false)
 
   def clear_step?(from, to), do: clear_step?(current(), from, to)
 

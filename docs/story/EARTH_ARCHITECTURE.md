@@ -184,3 +184,7 @@ the JS test and actual walking verification locally. Not run in editing environm
 ### Human-scale surface characters
 
 When matching AI3D gameplay art becomes active, procedural attendants and remote pilot figures are fitted to approximately 1.8 m and anchored to the shared Earth ground datum. Imported attendant models are scaled around their existing foot anchor. The conversion is reversible if the layout is unloaded; orbital and legacy surface figures retain their previous dimensions. Contact locations, interaction distances, movement authority and NPC identity are unchanged. Visual scale regression tests added; actual desktop/SBS visual verification and mix precommit pending.
+
+### Human-scale walking speed
+
+The server selects 1.6 m/s for the explicitly commissioned AI3D Earth layout only, using the authoritative layout's human-scale marker rather than client settings or coordinates. Legacy surface layouts and orbital interiors retain 14 units/s. Diagonal movement remains normalized; turning, swept collision, terrain grade checks and service interaction distances are unchanged. Restart Phoenix with the same AI3D layout path to apply. Regression coverage added in `ai3d_gateway_movement_test.exs`; tests and `mix precommit` not run in the editing environment (no Elixir), actual walking/SBS verification pending. Sprinting and human-scale collision radius are separate future changes.

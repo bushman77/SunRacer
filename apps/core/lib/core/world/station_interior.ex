@@ -7,6 +7,7 @@ defmodule Core.World.StationInterior do
   The ship stays docked until a separate server-authorized launch.
   """
   @walk_speed 14.0
+  @human_walk_speed 1.6
   @turn_speed 1.8
   @entry_room "main_hangar"
   @pi :math.pi()
@@ -170,8 +171,9 @@ defmodule Core.World.StationInterior do
         )
       )
 
-    forward = input.forward / magnitude * @walk_speed * dt
-    strafe = input.strafe / magnitude * @walk_speed * dt
+    speed = walk_speed(station_id)
+    forward = input.forward / magnitude * speed * dt
+    strafe = input.strafe / magnitude * speed * dt
     dx = :math.sin(yaw) * forward + :math.cos(yaw) * strafe
     dz = -:math.cos(yaw) * forward + :math.sin(yaw) * strafe
 
@@ -200,6 +202,14 @@ defmodule Core.World.StationInterior do
 
     %{pose | x: x, z: z, yaw: yaw, room_id: room_at(x, z, station_id) || pose.room_id}
   end
+
+  defp walk_speed("sol:surface:earth:arrival_site") do
+    if Core.World.SurfaceStructureLayout.human_scale?(),
+      do: @human_walk_speed,
+      else: @walk_speed
+  end
+
+  defp walk_speed(_), do: @walk_speed
 
   defp terrain_step?("sol:surface:earth:arrival_site", x, z, next_x, next_z),
     do:

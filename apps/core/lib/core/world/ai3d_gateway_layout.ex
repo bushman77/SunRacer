@@ -66,6 +66,7 @@ defmodule Core.World.Ai3dGatewayLayout do
          id: id,
          facility_id: "sol:surface:earth:ai3d_#{digest}:#{id}",
          bounds: bounds,
+         human_scale?: true,
          foundation_m: 0.0,
          height_m: 5.0,
          wall_thickness_m: 0.4,

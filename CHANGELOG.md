@@ -1,5 +1,11 @@
 ## 2026-12-07 — SpaceNova public domain migration
 
+## 2026-12-07 — Human-scale surface walking
+
+- Commissioned AI3D Earth layouts now select a server-authoritative 1.6 m/s walking speed; orbital and legacy surface movement remain at 14 units/s. Diagonal normalization, look controls, and swept collision are unchanged.
+- Added ExUnit coverage for straight and diagonal movement, orbital speed, and disabled-layout fallback. Local tests, `mix precommit` and manual walking/SBS verification pending; Elixir is unavailable in the editing environment.
+
+
 ## 2026-12-07 — Human-scale Earth characters
 
 - Fit AI3D Earth attendants and remote pilots to 1.8 m, retaining orbital scale and server contact positions. Added visual bounds tests; local runtime checks and mix precommit pending.
