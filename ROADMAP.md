@@ -1,5 +1,10 @@
 ## 2026-12-07 — SpaceNova public domain migration
 
+## 2026-12-07 — Surface movement playtest tuning
+
+- Doubled the commissioned AI3D surface movement speed from 1.6 to 3.2 m/s after the first player playtest; brisk game traversal rather than literal walking simulation. Orbital and legacy layouts, normalized diagonals and collision remain unchanged.
+- Updated straight and diagonal movement assertions. ExUnit and mix precommit pending (Elixir unavailable in editing environment); new speed requires manual playtest.
+
 ## 2026-12-07 — Human-scale surface walking
 
 - Commissioned AI3D Earth layouts now select a server-authoritative 1.6 m/s walking speed; orbital and legacy surface movement remain at 14 units/s. Diagonal normalization, look controls, and swept collision are unchanged.

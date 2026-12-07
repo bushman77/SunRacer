@@ -188,3 +188,7 @@ When matching AI3D gameplay art becomes active, procedural attendants and remote
 ### Human-scale walking speed
 
 The server selects 1.6 m/s for the explicitly commissioned AI3D Earth layout only, using the authoritative layout's human-scale marker rather than client settings or coordinates. Legacy surface layouts and orbital interiors retain 14 units/s. Diagonal movement remains normalized; turning, swept collision, terrain grade checks and service interaction distances are unchanged. Restart Phoenix with the same AI3D layout path to apply. Regression coverage added in `ai3d_gateway_movement_test.exs`; tests and `mix precommit` not run in the editing environment (no Elixir), actual walking/SBS verification pending. Sprinting and human-scale collision radius are separate future changes.
+
+### Movement playtest tuning
+
+The first player playtest found the literal walking pace too slow. The commissioned AI3D layout now uses 3.2 m/s, twice the initial 1.6 m/s. This is a gameplay tuning choice, not a literal human walking speed. No change to orbital speed, legacy layout, diagonal normalization or collision. Updated ExUnit expectations; tests and mix precommit not run in editing environment. New speed pending manual validation.

@@ -3,7 +3,7 @@ defmodule Core.World.Ai3dGatewayMovementTest do
 
   alias Core.World.{EarthArrival, StationInterior, SurfaceStructureLayout}
 
-  test "commissioned AI3D walking is 1.6 m/s, including normalized diagonal movement" do
+  test "commissioned AI3D walking is 3.2 m/s, including normalized diagonal movement" do
     previous = Application.get_env(:core, :earth_ai3d_layout)
     path = Path.join(System.tmp_dir!(), "ai3d-walk-#{System.unique_integer([:positive])}.tsv")
 
@@ -45,7 +45,7 @@ defmodule Core.World.Ai3dGatewayMovementTest do
     end
 
     moved = walk.(origin, input, EarthArrival.region_id())
-    assert_in_delta origin.z - moved.z, 1.6, 0.0001
+    assert_in_delta origin.z - moved.z, 3.2, 0.0001
 
     diagonal = walk.(origin, %{input | strafe: 1.0}, EarthArrival.region_id())
 
@@ -53,7 +53,7 @@ defmodule Core.World.Ai3dGatewayMovementTest do
                       :math.pow(diagonal.x - origin.x, 2) +
                         :math.pow(diagonal.z - origin.z, 2)
                     ),
-                    1.6,
+                    3.2,
                     0.0001
 
     station = StationInterior.initial()
