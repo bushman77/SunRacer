@@ -16,6 +16,28 @@ defmodule Core.World.Ai3dGatewayLayout do
 
   def parse(text) do
     case String.split(text, "\n", trim: true) do
+      ["ai3d_gateway_v2\t" <> digest | rows] ->
+        if Regex.match?(~r/^[0-9a-f]{16}$/, digest) and length(rows) <= 9_006 do
+          {footprints, walls} = Enum.split_with(rows, &(not String.starts_with?(&1, "wall\t")))
+
+          with {:ok, buildings} <- parse_rows(footprints, digest),
+               {:ok, collision} <- parse_walls(walls, buildings) do
+            walkable =
+              Enum.map(buildings, fn building ->
+                %{building |
+                  facility_id: "sol:surface:earth:ai3dwalk_#{digest}:#{building.id}",
+                  entrance: %{mode: :held_open}}
+                |> Map.put(:collision_walls, Map.fetch!(collision, building.id))
+              end)
+
+            if SurfaceStructures.clear_segment?(walkable, {0.0, 0.0}, {0.0, 8.0}),
+              do: {:ok, walkable},
+              else: {:error, :invalid_ai3d_layout}
+          end
+        else
+          {:error, :invalid_ai3d_layout}
+        end
+
       ["ai3d_gateway_v1\t" <> digest | rows] ->
         if Regex.match?(~r/^[0-9a-f]{16}$/, digest) and length(rows) == 6 do
           parse_rows(rows, digest)
@@ -73,6 +95,36 @@ defmodule Core.World.Ai3dGatewayLayout do
          walls: [bounds],
          entrance: nil
        }}
+    else
+      _ -> {:error, :invalid_ai3d_layout}
+    end
+  end
+
+  defp parse_walls(rows, buildings) do
+    bounds = Map.new(buildings, &{&1.id, &1.bounds})
+
+    result =
+      Enum.reduce_while(rows, {:ok, %{}}, fn row, {:ok, acc} ->
+        with ["wall", id, a, b, c, d] <- String.split(row, "\t"),
+             {:ok, box} <- Map.fetch(bounds, id),
+             {x0, ""} <- Float.parse(a),
+             {z0, ""} <- Float.parse(b),
+             {x1, ""} <- Float.parse(c),
+             {z1, ""} <- Float.parse(d),
+             true <- x0 < x1 and z0 < z1,
+             true <- x0 >= box.min_x - 0.16 and x1 <= box.max_x + 0.16,
+             true <- z0 >= box.min_z - 0.16 and z1 <= box.max_z + 0.16 do
+          rect = %{min_x: x0, max_x: x1, min_z: z0, max_z: z1}
+          {:cont, {:ok, Map.update(acc, id, [rect], &[rect | &1])}}
+        else
+          _ -> {:halt, {:error, :invalid_ai3d_layout}}
+        end
+      end)
+
+    with {:ok, collision} <- result,
+         true <- Enum.sort(Map.keys(collision)) == Enum.sort(@ids),
+         true <- Enum.all?(collision, fn {_id, rects} -> length(rects) <= 1500 end) do
+      {:ok, collision}
     else
       _ -> {:error, :invalid_ai3d_layout}
     end

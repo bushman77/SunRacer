@@ -1,5 +1,11 @@
 ## 2026-12-07 — SpaceNova public domain migration
 
+## 2026-12-07 — Open-door interior commissioning
+
+- Added local Blender walking-height collision bake from verified near GLBs and an opt-in v2 layout, preserving exterior-only v1. Server uses 0.30 m clearance and native client holds door clips open; 3.6 m/s remains unchanged.
+- Added parser/collision and client open-pose tests, unexecuted in editing environment. Actual bake, manual interior checks, mix format and mix precommit pending. Proximity-controlled doors and floor elevation remain future work.
+
+
 ## 2026-12-07 — Fine-tune surface movement
 
 - Increased commissioned AI3D Earth traversal from 3.2 to 3.6 m/s following player feedback. Other layouts, diagonal normalization and collision remain unchanged.

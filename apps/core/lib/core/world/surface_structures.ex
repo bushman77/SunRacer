@@ -105,19 +105,22 @@ defmodule Core.World.SurfaceStructures do
              is_number(z1) do
     Enum.all?([x0, z0, x1, z1], &EarthTerrain.covered?(&1, 0)) and
       Enum.all?(buildings, fn building ->
-        Enum.all?(building.walls ++ Map.get(building, :obstacles, []), fn wall ->
-          not intersects?(wall, x0, z0, x1, z1)
+        radius = if Map.has_key?(building, :collision_walls), do: 0.30, else: @pilot_radius_m
+        walls = Map.get(building, :collision_walls, building.walls)
+
+        Enum.all?(walls ++ Map.get(building, :obstacles, []), fn wall ->
+          not intersects?(wall, x0, z0, x1, z1, radius)
         end)
       end)
   end
 
   def clear_segment?(_, _, _), do: false
 
-  defp intersects?(wall, x0, z0, x1, z1) do
+  defp intersects?(wall, x0, z0, x1, z1, radius) do
     with {:ok, x_low, x_high} <-
-           interval(x0, x1 - x0, wall.min_x - @pilot_radius_m, wall.max_x + @pilot_radius_m),
+           interval(x0, x1 - x0, wall.min_x - radius, wall.max_x + radius),
          {:ok, z_low, z_high} <-
-           interval(z0, z1 - z0, wall.min_z - @pilot_radius_m, wall.max_z + @pilot_radius_m) do
+           interval(z0, z1 - z0, wall.min_z - radius, wall.max_z + radius) do
       max(0.0, max(x_low, z_low)) <= min(1.0, min(x_high, z_high))
     else
       :miss -> false

@@ -194,3 +194,30 @@ The server selects 1.6 m/s for the explicitly commissioned AI3D Earth layout onl
 The first player playtest found the literal walking pace too slow. The commissioned AI3D layout now uses 3.2 m/s, twice the initial 1.6 m/s. This is a gameplay tuning choice, not a literal human walking speed. No change to orbital speed, legacy layout, diagonal normalization or collision. Updated ExUnit expectations; tests and mix precommit not run in editing environment. New speed pending manual validation.
 
 The subsequent playtest requested a small increase. The current commissioned AI3D speed is 3.6 m/s (+12.5%); other movement contracts remain unchanged. Regression expectations updated; tests, mix precommit and manual verification pending.
+
+
+### Walkable interiors commissioning (open-door test)
+
+Re-run the local layout preparation with --interiors. Blender imports the
+existing verified near GLBs, places each known door leaf at the authored open
+translation, clips triangles to the walking-height band (0.23–1.85 m), and
+conservatively rasterizes them into 0.15 m cells, merged into rectangles.
+The v2 TSV contains private collision rectangles in addition to the six public
+footprint markers. Server movement uses a 0.30 m radius only for v2 geometry;
+the 3.6 m/s traversal speed is unchanged. The native client holds door leaves
+at the final exported animation sample. Existing v1 TSVs remain exterior-only.
+
+    python3 scripts/prepare_ai3d_gateway.py \
+      "$HOME/ai3d/outputs/architecture/game_packs/continental_gateway_game_v1" --interiors
+
+Restart the server with SUNRACER_AI3D_LAYOUT pointing to the resulting TSV,
+then rebuild/relaunch the native client with SPACENOVA_PREVIEW_PACK as before.
+Verify all entrances, furniture, wall clearance and shuttle return manually.
+No proximity-based door timing, moving-door collision, walkable floor elevation,
+infrastructure colliders or phone SBS asset delivery yet. The collision is
+a conservative projection of geometry, not a verified navigation mesh:
+some door frames or narrow passages may need corrections after the bake.
+The old public footprint markers are retained for asset matching and fallback
+art; camera interpolation may snap inside these footprints. Tests added for
+v2 collision parsing and open pose; no Elixir/Blender runtime tests performed
+in the editing environment. Run mix format, mix precommit and the JS test locally.

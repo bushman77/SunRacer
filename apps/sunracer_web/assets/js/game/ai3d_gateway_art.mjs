@@ -1,19 +1,22 @@
 // Local gameplay art, enabled only by the matching authoritative server layout.
-const prefix = /^sol:surface:earth:ai3d_([0-9a-f]{16}):(terminal|freight|inspection|power|habitation|research)$/
+const prefix = /^sol:surface:earth:(ai3d|ai3dwalk)_([0-9a-f]{16}):(terminal|freight|inspection|power|habitation|research)$/
 
 export function gatewayContract(boxes) {
   const walls=boxes.filter(b=>b.kind==="wall")
   if(walls.length!==6)return null
-  let digest=null
+  let digest=null, walkable=null
   const bounds={}
   for(const wall of walls){
     const match=prefix.exec(wall.facility_id||"")
-    if(!match || (digest && digest!==match[1]) || Object.hasOwn(bounds,match[2]))return null
-    digest=match[1]
-    bounds[match[2]]=[wall.x-wall.width_m/2,-wall.z-wall.depth_m/2,
+    if(!match || (digest && digest!==match[2]) ||
+      (walkable!==null && walkable!==(match[1]==="ai3dwalk")) ||
+      Object.hasOwn(bounds,match[3]))return null
+    digest=match[2]
+    walkable=match[1]==="ai3dwalk"
+    bounds[match[3]]=[wall.x-wall.width_m/2,-wall.z-wall.depth_m/2,
       wall.x+wall.width_m/2,-wall.z+wall.depth_m/2]
   }
-  return {digest,bounds}
+  return {digest,bounds,walkable}
 }
 
 export function matchesGateway(manifest,contract){
@@ -26,6 +29,24 @@ export function matchesGateway(manifest,contract){
     return expected && Array.isArray(b.bounds_xy) && b.bounds_xy.length===4 &&
       b.bounds_xy.every((v,i)=>Number.isFinite(v)&&Math.abs(v-expected[i])<1e-6)
   })
+}
+
+// Match the baked open-pose collision. Sample each clip's final translation
+// directly; no continuously running mixer or proximity state is required.
+export function holdDoorsOpen(T,gltf){
+  const clips=gltf.animations.filter(clip=>clip.name.endsWith("_open"))
+  if(!clips.length)throw Error("Walkable building has no door clips")
+  for(const clip of clips){
+    for(const track of clip.tracks){
+      const binding=T.PropertyBinding.parseTrackName(track.name)
+      if(binding.propertyName!=="position")continue
+      const node=T.PropertyBinding.findNode(gltf.scene,binding.nodeName)
+      if(!node)throw Error("Missing animated door "+binding.nodeName)
+      const last=track.createInterpolant().evaluate(clip.duration)
+      node.position.fromArray(last)
+    }
+  }
+  gltf.scene.updateMatrixWorld(true)
 }
 
 function disposeRoots(roots){
@@ -50,7 +71,7 @@ export function createGatewayArt(interior, parent, ground, onReady){
     onReady(false)
   }
   async function apply(contract){
-    const next=contract?.digest??null
+    const next=contract ? contract.digest+":"+contract.walkable : null
     if(next===key)return
     key=next
     const token=++generation
@@ -71,16 +92,18 @@ export function createGatewayArt(interior, parent, ground, onReady){
         if(!/^[a-z0-9_]+\.glb$/.test(file))throw Error("Invalid AI3D model name")
         const gltf=await interior.loadGltf(new URL(file,base).href)
         if(!gltf?.scene)throw Error("Missing GLB scene")
-        return gltf.scene
+        return gltf
       }
-      root.add(await load(manifest.infrastructure))
+      root.add((await load(manifest.infrastructure)).scene)
       for(const b of manifest.buildings){
         if(disposed||token!==generation)throw Error("Cancelled")
         const holder=new T.Group()
         const [x,y,z]=b.position
         holder.position.set(x,z,-y)
         holder.rotation.y=T.MathUtils.degToRad(b.yaw_deg)
-        holder.add(await load(manifest.assets[b.building].file))
+        const gltf=await load(manifest.assets[b.building].file)
+        holder.add(gltf.scene)
+        if(contract.walkable) holdDoorsOpen(T,gltf)
         root.add(holder)
       }
       if(disposed||token!==generation)throw Error("Cancelled")
