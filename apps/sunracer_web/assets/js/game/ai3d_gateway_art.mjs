@@ -1,3 +1,4 @@
+import {parseGatewayCameraCollision} from "./ai3d_camera_collision.mjs"
 // Local gameplay art, enabled only by the matching authoritative server layout.
 const prefix = /^sol:surface:earth:(ai3d|ai3dwalk)_([0-9a-f]{16}):(terminal|freight|inspection|power|habitation|research)$/
 
@@ -68,6 +69,7 @@ export function createGatewayArt(interior, parent, ground, onReady){
   function clear(){
     if(active){parent.remove(active);disposeRoots([active]);active=null}
     interior.ai3dGatewayActive=false
+    interior.ai3dCameraRects=null
     onReady(false)
   }
   async function apply(contract){
@@ -88,6 +90,16 @@ export function createGatewayArt(interior, parent, ground, onReady){
       if(!response.ok)throw Error("AI3D pack not staged in native client")
       const manifest=await response.json()
       if(!matchesGateway(manifest,contract))throw Error("AI3D client and server layouts differ")
+      let cameraRects=null
+      if(contract.walkable){
+        try{
+          const collision=await fetch(new URL("camera-collision.tsv",base))
+          if(collision.ok)cameraRects=parseGatewayCameraCollision(await collision.text(),contract)
+          if(!cameraRects)console.warn("SpaceNova: no matching local AI3D camera collision; using conservative footprint guard")
+        }catch(error){
+          console.warn("SpaceNova: camera collision load failed",error)
+        }
+      }
       const load=async file=>{
         if(!/^[a-z0-9_]+\.glb$/.test(file))throw Error("Invalid AI3D model name")
         const gltf=await interior.loadGltf(new URL(file,base).href)
@@ -109,6 +121,7 @@ export function createGatewayArt(interior, parent, ground, onReady){
       if(disposed||token!==generation)throw Error("Cancelled")
       parent.add(root)
       active=root
+      interior.ai3dCameraRects=cameraRects
       interior.ai3dGatewayActive=true
       onReady(true)
       console.info("SpaceNova: loaded matching AI3D Continental Gateway",contract.digest)

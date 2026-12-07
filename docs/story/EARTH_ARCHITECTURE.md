@@ -221,3 +221,7 @@ The old public footprint markers are retained for asset matching and fallback
 art; camera interpolation may snap inside these footprints. Tests added for
 v2 collision parsing and open pose; no Elixir/Blender runtime tests performed
 in the editing environment. Run mix format, mix precommit and the JS test locally.
+
+### Smooth interior camera
+
+Local dev staging copies the matching `tmp/ai3d_gateway.tsv` v2 file into the ignored native preview directory as `camera-collision.tsv`. The native art loader validates its digest, all six footprint markers and bounded wall rectangles against the server's public contract. Camera interpolation now checks these detailed rectangles at 0.30 m clearance instead of incorrectly treating the entire building as a solid wall. Missing/mismatched geometry retains the conservative footprint guard. The server is unchanged, no movement prediction or new network fields, and 3.6 m/s remains the accepted speed. For custom server layout paths, copy the same v2 file to tmp/ai3d_gateway.tsv before staging. Run the new Node regression and mix precommit; actual client/SBS verification pending.

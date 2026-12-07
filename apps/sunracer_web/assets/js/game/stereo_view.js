@@ -25,6 +25,7 @@ import {SpaceBaseVisual} from "./space_base_visual.js"
 import {AmbientRefineryTraffic} from "./ambient_refinery_traffic.mjs"
 import {GreenStarbaseVisual} from "./green_starbase_visual.js"
 import {GreenStarbaseInterior, stationInteriorVisible} from "./green_starbase_interior.js"
+import {gatewayCameraSegmentClear} from "./ai3d_camera_collision.mjs"
 import {surfaceCameraSegmentClear} from "./surface_structure_boxes.mjs"
 import {stationBanner} from "./station_identity.mjs"
 import {stationLayout} from "./forward_refinery_art.mjs"
@@ -1195,8 +1196,12 @@ export class StereoSpaceView {
         const blend = 1 - Math.exp(-dt / 75)
         // A straight interpolation can cut a corner that the authoritative
         // walking substeps correctly went around. Snap only on that case.
-        if (surface && !surfaceCameraSegmentClear(client.surfaceStructureBoxes,
-          this.stationViewPose.x, this.stationViewPose.z, targetX, targetZ)) {
+        const clearCameraPath = !surface || (this.hangar.ai3dCameraRects ?
+          gatewayCameraSegmentClear(this.hangar.ai3dCameraRects,
+            this.stationViewPose.x, this.stationViewPose.z, targetX, targetZ) :
+          surfaceCameraSegmentClear(client.surfaceStructureBoxes,
+            this.stationViewPose.x, this.stationViewPose.z, targetX, targetZ))
+        if (!clearCameraPath) {
           this.stationViewPose.x = targetX
           this.stationViewPose.z = targetZ
         } else {

@@ -7,7 +7,7 @@ const id = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/
 const vector = (v,n) => Array.isArray(v) && v.length===n && v.every(Number.isFinite)
 const check = (ok,message) => { if (!ok) throw Error(message) }
 
-export async function stageSettlementPreview({pack,client,destination}) {
+export async function stageSettlementPreview({pack,client,destination,collisionPath=null}) {
   const root = await realpath(pack)
   const raw = await readFile(path.join(root,"pack.json"))
   const digest = createHash("sha256").update(raw).digest("hex").slice(0,16)
@@ -57,6 +57,22 @@ export async function stageSettlementPreview({pack,client,destination}) {
   await copyGLB("infrastructure.glb",manifest.infrastructure.stats,"infrastructure.glb")
   await writeFile(path.join(target,"manifest.json"),JSON.stringify({digest,buildings,assets,
     infrastructure:"infrastructure.glb"},null,2))
+  // Stage the same local v2 geometry used by the development server.
+  // Never publish it in normal builds; a missing/mismatched file is optional.
+  if(collisionPath){
+    try{
+      const info=await stat(collisionPath)
+      if(info.isFile()&&info.size<=1000000){
+        const text=await readFile(collisionPath,"utf8")
+        if(text.split(/\r?\n/,1)[0]==="ai3d_gateway_v2\t"+digest){
+          await writeFile(path.join(target,"camera-collision.tsv"),text)
+          console.log("Local AI3D camera collision staged")
+        }
+      }
+    }catch(error){
+      if(error.code!=="ENOENT")throw error
+    }
+  }
   // Preview source is outside ui/ and never staged by normal builds.
   for(const name of ["settlement-preview.html","settlement-preview.mjs","settlement-preview.css"])
     await cp(path.join(client,"preview",name),path.join(destination,name))

@@ -1,5 +1,11 @@
 ## 2026-12-07 — SpaceNova public domain migration
 
+## 2026-12-07 — Smooth AI3D interior movement
+
+- Replaced the native camera's full-footprint snap guard with the matching locally baked v2 collision rectangles and 0.30 m clearance. Server movement, 3.6 m/s speed and door state are unchanged. Legacy and missing-data cases retain their conservative guard.
+- Added regression coverage for doorway interpolation, wall rejection and stale layout rejection. Manual native/SBS verification and mix precommit pending.
+
+
 ## 2026-12-07 — Open-door interior commissioning
 
 - Added local Blender walking-height collision bake from verified near GLBs and an opt-in v2 layout, preserving exterior-only v1. Server uses 0.30 m clearance and native client holds door clips open; 3.6 m/s remains unchanged.

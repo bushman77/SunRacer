@@ -117,7 +117,8 @@ export async function stageClient({
   }
 
   if (previewPack) {
-    const result = await stageSettlementPreview({pack:previewPack,client,destination})
+    const result = await stageSettlementPreview({pack:previewPack,client,destination,
+      collisionPath:path.join(sourceRoot,"tmp","ai3d_gateway.tsv")})
     console.log(`Local settlement preview: ${result.buildings} buildings, ${result.bytes} bytes`)
   }
   return {destination, modules}
