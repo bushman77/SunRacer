@@ -1,12 +1,12 @@
-export const DEFAULT_SERVER_URL = "https://sunracer.ddns.net"
+export const DEFAULT_SERVER_URL = "https://spacenova.info"
 export const LOCAL_SERVER_URL = "http://127.0.0.1:4000"
 
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"])
 const LAUNCH_ROUTES = new Set(["/", "/play", "/register", "/forgot-password"])
 
-// Migrate the old direct-4000 origin to Caddy's public HTTPS:443 origin.
+// Migrate the former public server origins to SpaceNova's HTTPS:443 origin.
 export function initialServerOrigin(saved) {
-  if (saved === "https://sunracer.ddns.net:4000" || saved === DEFAULT_SERVER_URL) return DEFAULT_SERVER_URL
+  if (["https://sunracer.ddns.net", "https://sunracer.ddns.net:443", "https://sunracer.ddns.net:4000", DEFAULT_SERVER_URL].includes(saved)) return DEFAULT_SERVER_URL
   if (saved === "http://127.0.0.1") return LOCAL_SERVER_URL
   if (saved === "http://localhost") return "http://localhost:4000"
   return saved || DEFAULT_SERVER_URL

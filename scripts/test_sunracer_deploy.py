@@ -102,6 +102,14 @@ class DeploymentOptionTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Set SUNRACER_DEPLOY_HOST", result.stderr)
 
+    def test_spacenova_public_host_and_dns_independent_health_check(self):
+        source = SCRIPT.read_text()
+        bootstrap = SCRIPT.with_name("sunracer-bootstrap").read_text()
+        self.assertIn("https://spacenova.info/login", source)
+        self.assertIn("http://127.0.0.1:4000/login", source)
+        self.assertIn("PHX_HOST=spacenova.info", bootstrap)
+        self.assertIn("www.spacenova.info", bootstrap)
+
     def test_remote_migration_does_not_consume_ssh_script_stdin(self):
         source = SCRIPT.read_text()
         self.assertIn(

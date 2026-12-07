@@ -1,5 +1,9 @@
 # Architecture through Milestone E.2.2
 
+## Public networking
+
+Production targets `https://spacenova.info` via Caddy HTTPS on 443 and private Phoenix HTTP on 127.0.0.1:4000. `PHX_HOST` remains configurable; WebSocket origin checks use the configured endpoint host. Native Tauri origins and local development remain separate. DNS and TLS must be verified before the production hostname and client release are switched; see [release procedure](sunracer-release.md).
+
 ## Umbrella boundaries
 
 - `apps/core` owns configurable game-data catalogs, pure stat, movement,

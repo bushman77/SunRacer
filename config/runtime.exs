@@ -62,7 +62,7 @@ if config_env() == :prod do
 
   config :sunracer_web, SunracerWeb.Endpoint,
     url: [
-      host: System.get_env("PHX_HOST", "sunracer.ddns.net"),
+      host: System.get_env("PHX_HOST", "spacenova.info"),
       scheme: "https",
       port: if(behind_proxy?, do: 443, else: 4000)
     ],

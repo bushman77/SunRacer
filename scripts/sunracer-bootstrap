@@ -12,8 +12,12 @@ id ubuntu >/dev/null || die "Expected the ubuntu deployment account."
 work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT
 cat > "$work/Caddyfile" <<'CADDY'
-sunracer.ddns.net {
+spacenova.info {
     reverse_proxy 127.0.0.1:4000
+}
+
+www.spacenova.info {
+    redir https://spacenova.info{uri} permanent
 }
 CADDY
 cat > "$work/space-mmo.service" <<'UNIT'
@@ -86,7 +90,7 @@ if [[ ! -e "$envfile" ]]; then
   {
     printf 'DATABASE_URL=ecto://sunracer:%s@127.0.0.1/sunracer_prod\n' "$db_password"
     printf 'SECRET_KEY_BASE=%s\n' "$secret"
-    printf '%s\n' 'PHX_HOST=sunracer.ddns.net' 'SUNRACER_PROXY_MODE=true' \
+    printf '%s\n' 'PHX_HOST=spacenova.info' 'SUNRACER_PROXY_MODE=true' \
       'SUNRACER_EMAIL_PROVIDER=none' 'SUNRACER_REGISTRATION_OPEN=false'
   } > "$work/environment"
   install -m 0600 -o root -g root "$work/environment" "$envfile"
