@@ -1,4 +1,5 @@
 import {terrainHeight} from "./earth_terrain.mjs"
+import {SURFACE_FLOOR_Y,SURFACE_EYE_HEIGHT} from "./surface_character_scale.mjs"
 import {surfaceViewSpec, applyViewFar} from "./surface_view_distance.mjs"
 import {alignRemotePlayerModel} from "./atlas_pilot_markers.mjs"
 import {createCabinScene} from "./ship_cabin.mjs"
@@ -1210,7 +1211,7 @@ export class StereoSpaceView {
       }
       this.stationLastFrameAt = time
       // AI3D buildings use actual metres; legacy interiors use the larger avatar scale.
-      const eyeY = surface && this.hangar.ai3dGatewayActive ? -4.75 + 1.7 : 2.6
+      const eyeY = surface && this.hangar.ai3dGatewayActive ? SURFACE_FLOOR_Y + SURFACE_EYE_HEIGHT : 2.6
       this.camera.position.set(this.stationViewPose.x, eyeY, this.stationViewPose.z)
       if (stationLayout(stationId) === "surface") {
         this.camera.position.y += terrainHeight(this.stationViewPose.x, this.stationViewPose.z)

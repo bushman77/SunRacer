@@ -180,3 +180,7 @@ The server layout and licensed assets remain local, and the production flag is
 disabled. Unset SUNRACER_AI3D_LAYOUT and restart to restore the old dev layout.
 Tests added for server footprint and client digest matching; run mix precommit,
 the JS test and actual walking verification locally. Not run in editing environment.
+
+### Human-scale surface characters
+
+When matching AI3D gameplay art becomes active, procedural attendants and remote pilot figures are fitted to approximately 1.8 m and anchored to the shared Earth ground datum. Imported attendant models are scaled around their existing foot anchor. The conversion is reversible if the layout is unloaded; orbital and legacy surface figures retain their previous dimensions. Contact locations, interaction distances, movement authority and NPC identity are unchanged. Visual scale regression tests added; actual desktop/SBS visual verification and mix precommit pending.

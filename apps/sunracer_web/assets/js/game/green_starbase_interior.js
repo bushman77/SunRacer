@@ -1,3 +1,4 @@
+import {attendantPartPose,fitImportedAttendant} from "./surface_character_scale.mjs"
 import {StationPilotModels} from "./station_pilot_models.mjs"
 import {stationInteriorVisible} from "./green_starbase_interior_state.mjs"
 import {buildEarthSurface} from "./earth_surface_art.mjs"
@@ -34,6 +35,8 @@ export class GreenStarbaseInterior {
     this.doorOpen = 0
     this.lastUpdatedAt = null
     this.attendantsLoaded = false
+    this.attendantParts = []
+    this.humanScaleAttendants = false
     this.signTexts = []
     if (this.layout === "surface") buildEarthSurface(this)
     else if (this.layout === "refinery") buildForwardRefinery(this)
@@ -331,6 +334,7 @@ export class GreenStarbaseInterior {
         const geometry = primitive(kind, dimensions)
         const mesh = new T.Mesh(geometry, surface)
         mesh.position.set(npc.x + dx, y, npc.z + dz)
+        this.attendantParts.push({mesh,npc,dx,y,dz})
         mesh.name = "attendant:" + npc.id + ":" + label
         this.geometries.push(geometry)
         this.node.add(mesh)
@@ -351,6 +355,7 @@ export class GreenStarbaseInterior {
         const g = new T.BoxGeometry(...dims)
         const m = new T.Mesh(g, surface)
         m.position.set(npc.x + dx, y, npc.z + dz)
+        this.attendantParts.push({mesh:m,npc,dx,y,dz})
         m.name = "uniform:" + npc.id + ":" + name
         this.geometries.push(g)
         this.node.add(m)
@@ -362,6 +367,21 @@ export class GreenStarbaseInterior {
       // The nearby E-to-talk prompt displays the server-owned name and role;
       // floating nameplates used to obscure the counter and NPCs.
     }
+  }
+
+  // Art loads asynchronously. Rescale the existing figures when the matching
+  // AI3D layout becomes visible, and restore legacy scale if it disappears.
+  syncSurfaceCharacterScale(force = false) {
+    if (this.layout !== "surface") return
+    const human = Boolean(this.ai3dGatewayActive)
+    if (!force && human === this.humanScaleAttendants) return
+    this.humanScaleAttendants = human
+    for (const {mesh,npc,dx,y,dz} of this.attendantParts) {
+      const p = attendantPartPose(npc,dx,y,dz,human)
+      mesh.position.set(p.x,p.y,p.z)
+      mesh.scale.setScalar(p.scale)
+    }
+    for (const model of this.importedCharacters) fitImportedAttendant(model,human)
   }
 
   // Replace an attendant's procedural figure with their imported model, for
@@ -393,6 +413,7 @@ export class GreenStarbaseInterior {
         disposeStationCharacter(gltf?.scene)
         throw error
       }
+      if (this.layout === "surface") fitImportedAttendant(model,Boolean(this.ai3dGatewayActive))
       this.node.add(model)
       this.importedCharacters.push(model)
       // Each attendant enters its idle at a different point and runs a few
@@ -416,14 +437,16 @@ export class GreenStarbaseInterior {
   // Door movement and NPCs remain presentation-only, never authoritative.
   update(pose, time, attendants = [], pilots = [], selfId = null) {
     this.updateSurface?.(pose)
+    const previouslyLoaded = this.attendantsLoaded
     this.buildAttendants(attendants)
+    this.syncSurfaceCharacterScale(previouslyLoaded !== this.attendantsLoaded)
     this.requestCharacterModel(attendants)
     const near = [pose, ...pilots].some(p => p && Number.isFinite(p.x) &&
       Number.isFinite(p.z) && Math.abs(p.x) <= 14 && p.z < -69 && p.z > -111)
     const delta = this.lastUpdatedAt == null ? 0 :
       Math.min(0.1, Math.max(0, (time - this.lastUpdatedAt) / 1000))
     this.lastUpdatedAt = time
-    this.remotePilots.update(pilots, selfId, delta)
+    this.remotePilots.update(pilots, selfId, delta, this.layout === "surface" && Boolean(this.ai3dGatewayActive))
     for (const animator of this.characterAnimators) animator.update(delta)
     if (!this.doorLeft || !this.doorRight) return
     this.doorOpen += (Number(Boolean(near)) - this.doorOpen) *
@@ -440,6 +463,7 @@ export class GreenStarbaseInterior {
     this.characterAnimators = []
     this.importedCharacters.forEach(disposeStationCharacter)
     this.importedCharacters = []
+    this.attendantParts = []
     this.scene.remove(this.node)
     this.lights.forEach(light => this.scene.remove(light))
     this.geometries.forEach(geometry => geometry.dispose())

@@ -1,3 +1,4 @@
+import {PILOT_SCALE,PILOT_MIN,SURFACE_FLOOR_Y} from "./surface_character_scale.mjs"
 import {terrainHeight} from "./earth_terrain.mjs"
 
 // Display-only avatars. Server owns pose, room topology and docking.
@@ -87,7 +88,7 @@ export class StationPilotModels {
     this.models.delete(id)
   }
 
-  update(rows,selfId,dt) {
+  update(rows,selfId,dt,humanScale=false) {
     const active=new Set()
     for(const row of stationPilotRows(rows,selfId)){
       const id=row.player_id;active.add(id)
@@ -105,7 +106,11 @@ export class StationPilotModels {
       }
       const elevation = model.pose.room_id === "earth_surface" ?
         terrainHeight(model.pose.x, model.pose.z) : 0
-      model.root.position.set(model.pose.x,elevation,model.pose.z)
+      const human = humanScale && model.pose.room_id === "earth_surface"
+      const scale = human ? PILOT_SCALE : 1
+      model.root.scale.setScalar(scale)
+      const y = human ? elevation+SURFACE_FLOOR_Y-PILOT_MIN*scale : elevation
+      model.root.position.set(model.pose.x,y,model.pose.z)
       model.root.rotation.y=-model.pose.yaw
     }
     for(const id of this.models.keys())if(!active.has(id))this.remove(id)

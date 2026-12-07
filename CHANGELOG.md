@@ -1,5 +1,10 @@
 ## 2026-12-07 — SpaceNova public domain migration
 
+## 2026-12-07 — Human-scale Earth characters
+
+- Fit AI3D Earth attendants and remote pilots to 1.8 m, retaining orbital scale and server contact positions. Added visual bounds tests; local runtime checks and mix precommit pending.
+
+
 ## 2026-12-07 — Live AI3D exterior commissioning (development)
 
 - Added explicit local server footprint contract and matching native gameplay art for all six buildings. Preserves existing terrain and shuttle contact; adjusts eye height for human-scale art.
