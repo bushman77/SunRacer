@@ -1,0 +1,88 @@
+defmodule Core.World.Ai3dGatewayLayout do
+  @moduledoc """
+  Local development exterior-only AI3D settlement geometry.
+  A checked local footprint file is required; no assets or JSON dependencies.
+  """
+  alias Core.World.{EarthTerrain, SurfaceStructures}
+
+  @ids ~w(terminal freight inspection power habitation research)
+
+  def load(path) do
+    with {:ok, text} <- File.read(path),
+         {:ok, buildings} <- parse(text) do
+      {:ok, buildings}
+    end
+  end
+
+  def parse(text) do
+    case String.split(text, "\n", trim: true) do
+      ["ai3d_gateway_v1\t" <> digest | rows] ->
+        if Regex.match?(~r/^[0-9a-f]{16}$/, digest) and length(rows) == 6 do
+          parse_rows(rows, digest)
+        else
+          {:error, :invalid_ai3d_layout}
+        end
+
+      _ ->
+        {:error, :invalid_ai3d_layout}
+    end
+  end
+
+  defp parse_rows(rows, digest) do
+    parsed = Enum.map(rows, &parse_row(&1, digest))
+
+    if Enum.all?(parsed, &match?({:ok, _}, &1)) do
+      buildings = Enum.map(parsed, fn {:ok, building} -> building end)
+      ids = Enum.map(buildings, & &1.id)
+      bounds = Enum.map(buildings, & &1.bounds)
+
+      if Enum.sort(ids) == Enum.sort(@ids) and disjoint?(bounds) and
+           SurfaceStructures.clear_segment?(buildings, {0.0, 0.0}, {0.0, 8.0}) do
+        {:ok, buildings}
+      else
+        {:error, :invalid_ai3d_layout}
+      end
+    else
+      {:error, :invalid_ai3d_layout}
+    end
+  end
+
+  defp parse_row(row, digest) do
+    with [id, a, b, c, d] <- String.split(row, "\t"),
+         true <- id in @ids,
+         {x0, ""} <- Float.parse(a),
+         {z0, ""} <- Float.parse(b),
+         {x1, ""} <- Float.parse(c),
+         {z1, ""} <- Float.parse(d),
+         true <- -70 <= x0 and x0 < x1 and x1 <= 70,
+         true <- -70 <= z0 and z0 < z1 and z1 <= 70,
+         true <- Enum.all?([{x0, z0}, {x0, z1}, {x1, z0}, {x1, z1}], fn {x, z} ->
+           EarthTerrain.height(x, z) == 0.0
+         end) do
+      bounds = %{min_x: x0, max_x: x1, min_z: z0, max_z: z1}
+
+      {:ok,
+       %{
+         id: id,
+         facility_id: "sol:surface:earth:ai3d_#{digest}:#{id}",
+         bounds: bounds,
+         foundation_m: 0.0,
+         height_m: 5.0,
+         wall_thickness_m: 0.4,
+         walls: [bounds],
+         entrance: nil
+       }}
+    else
+      _ -> {:error, :invalid_ai3d_layout}
+    end
+  end
+
+  defp disjoint?([]), do: true
+
+  defp disjoint?([a | rest]) do
+    Enum.all?(rest, fn b ->
+      a.max_x <= b.min_x or b.max_x <= a.min_x or
+        a.max_z <= b.min_z or b.max_z <= a.min_z
+    end) and disjoint?(rest)
+  end
+end

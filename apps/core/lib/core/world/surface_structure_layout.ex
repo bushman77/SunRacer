@@ -18,7 +18,16 @@ defmodule Core.World.SurfaceStructureLayout do
   end
 
   def configure(true) do
-    with {:ok, %{buildings: buildings}} <- SurfaceStructures.preview() do
+    source =
+      case Application.get_env(:core, :earth_ai3d_layout) do
+        nil ->
+          with {:ok, %{buildings: buildings}} <- SurfaceStructures.preview(), do: {:ok, buildings}
+
+        path ->
+          Core.World.Ai3dGatewayLayout.load(path)
+      end
+
+    with {:ok, buildings} <- source do
       :persistent_term.put(@key, build(buildings))
       :ok
     end

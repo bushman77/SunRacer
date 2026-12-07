@@ -143,3 +143,40 @@ are implemented in this preview. The actual near GLBs and animation playback
 must be reviewed on the owner's machine. Test:
 node --test clients/tauri/tests/settlement_preview_stage.test.mjs
 and mix precommit. Neither has been executed in the editing environment.
+
+
+## Live native development exterior commissioning
+
+The same local pack can replace the old development art during authenticated
+Earth gameplay. Generate the server's local footprint contract (no binaries
+are copied):
+
+    PACK="$HOME/ai3d/outputs/architecture/game_packs/continental_gateway_game_v1"
+    python3 scripts/prepare_ai3d_gateway.py "$PACK"
+    SUNRACER_SCRIPTED_QUESTS=1 SUNRACER_EARTH_STRUCTURES=1 \
+      SUNRACER_AI3D_LAYOUT="$PWD/tmp/ai3d_gateway.tsv" mix phx.server
+
+In another terminal:
+
+    SPACENOVA_PREVIEW_PACK="$HOME/ai3d/outputs/architecture/game_packs/continental_gateway_game_v1" \
+      npm run --prefix clients/tauri dev
+
+Choose the local server and enter Earth normally. The server validates the six
+footprints, graded terrain and unobstructed shuttle contact approach, then
+uses full closed footprint rectangles for swept collision. The native client
+matches the pack digest and bounds against the server payload before replacing
+the placeholder structures and old arrival pad/canopy. The existing terrain,
+vegetation, contacts, quest and travel authority stay unchanged. The camera
+uses 1.7 m eye height only after art loads. A mismatched/missing local pack
+retains fallback visuals rather than hiding collision. Native desktop stereo
+uses the same renderer, but physical phone SBS has not been staged or tested.
+
+This is exterior-only: the conservative collision includes protrusions and
+blocks building interiors, even if some modeled openings are visible. No
+runtime doors, floor-height changes, NPC scale changes, prop-level colliders,
+far LOD switching, or production release. The return shuttle attendant remains
+at the original origin rather than moving to the new decorative landing pad.
+The server layout and licensed assets remain local, and the production flag is
+disabled. Unset SUNRACER_AI3D_LAYOUT and restart to restore the old dev layout.
+Tests added for server footprint and client digest matching; run mix precommit,
+the JS test and actual walking verification locally. Not run in editing environment.

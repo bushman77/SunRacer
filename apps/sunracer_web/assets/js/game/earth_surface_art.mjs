@@ -1,5 +1,6 @@
 // Procedural Earth development terrain. Bounded local tile pool, with
 // vertices and ground sampling matching the authoritative Core height field.
+import {createGatewayArt,gatewayContract} from "./ai3d_gateway_art.mjs"
 import {GRID_STEP, terrainVertex, TERRAIN_COVERAGE_HALF_M} from "./earth_terrain.mjs"
 import {geographicTrees} from "./earth_vegetation.mjs"
 import {createEarthTreeRenderer} from "./earth_tree_renderer.mjs"
@@ -137,6 +138,11 @@ export function buildEarthSurface(interior) {
   }
   const structureGroup = new T.Group()
   group.add(structureGroup)
+  const legacySite = []
+  const gateway = createGatewayArt(interior,group,ground,ready=>{
+    structureGroup.visible = !ready
+    for(const node of legacySite)node.visible = !ready
+  })
   let lastStructureInput = null, structureKey = ""
   const clearStructures = () => {
     for (const child of [...structureGroup.children]) {
@@ -207,6 +213,7 @@ export function buildEarthSurface(interior) {
   const disposeTerrain = interior.disposeSurface
   interior.disposeSurface = () => {
     panelsDisposed = true
+    gateway.dispose()
     clearStructures()
     disposePanelModel()
     disposeTerrain()
@@ -222,6 +229,8 @@ export function buildEarthSurface(interior) {
   }
   const applyStructures = input => {
     const boxes = surfaceStructureBoxes(input)
+    const contract = gatewayContract(boxes)
+    gateway.apply(contract)
     const key = JSON.stringify(boxes) + "|" + (panelModel.root ? "model" : "fallback")
     if (key === structureKey) return
     structureKey = key
@@ -238,6 +247,8 @@ export function buildEarthSurface(interior) {
       mesh.position.set(b.x,ground+b.base_m+b.height_m/2,b.z)
       structureGroup.add(mesh)
     }
+    // The AI3D exterior-only authority publishes solid footprints, not legacy wall plans.
+    if (contract) return
     for (const p of buildingFloorPlan(boxes)) {
       const mesh = new T.Mesh(texturedBox(p,"concrete"),surfaceMaterial("concrete"))
       mesh.userData.facilityId = p.facility_id
@@ -331,6 +342,7 @@ export function buildEarthSurface(interior) {
   // authoritative terrain elevation are unchanged; only the surface treatment
   // is new. UVs are scaled to world metres so the paving tiles at slab scale
   // instead of stretching one texture across the whole pad.
+  const beforeLegacySite = new Set(group.children)
   const padSize = PAD_HALF_M * 2
   const padGeometry = new T.BoxGeometry(padSize,PAD_THICKNESS_M,padSize)
   const padSurface = surfaceMaterial("concrete")
@@ -439,6 +451,7 @@ export function buildEarthSurface(interior) {
       const sign = new T.Mesh(g,m); sign.position.set(0,7.1,1.2); group.add(sign)
     }
   }
+  legacySite.push(...group.children.filter(node=>!beforeLegacySite.has(node)))
   const ambient = new T.HemisphereLight(0xb9dcff,0x456038,2.0)
   const sun = new T.DirectionalLight(0xfff1d0,2.7)
   sun.position.set(-120,250,70)

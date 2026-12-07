@@ -1,5 +1,11 @@
 ## 2026-12-07 — SpaceNova public domain migration
 
+## 2026-12-07 — Live AI3D exterior commissioning (development)
+
+- Added explicit local server footprint contract and matching native gameplay art for all six buildings. Preserves existing terrain and shuttle contact; adjusts eye height for human-scale art.
+- Exterior-only conservative collision; interiors, authoritative doors, phone SBS and LOD switching remain pending. Tests added, not executed in editing environment; manual gameplay and mix precommit pending.
+
+
 ## 2026-12-07 — AI3D local Continental Gateway preview
 
 - Added opt-in Tauri dev staging for the local AI3D settlement pack and a native Earth terrain art preview; licensed GLBs remain untracked.

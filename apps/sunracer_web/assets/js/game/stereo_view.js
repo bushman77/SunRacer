@@ -1209,7 +1209,9 @@ export class StereoSpaceView {
         this.stationViewPose.pitch += (targetPitch - this.stationViewPose.pitch) * blend
       }
       this.stationLastFrameAt = time
-      this.camera.position.set(this.stationViewPose.x, 2.6, this.stationViewPose.z)
+      // AI3D buildings use actual metres; legacy interiors use the larger avatar scale.
+      const eyeY = surface && this.hangar.ai3dGatewayActive ? -4.75 + 1.7 : 2.6
+      this.camera.position.set(this.stationViewPose.x, eyeY, this.stationViewPose.z)
       if (stationLayout(stationId) === "surface") {
         this.camera.position.y += terrainHeight(this.stationViewPose.x, this.stationViewPose.z)
       }

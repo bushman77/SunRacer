@@ -9,7 +9,9 @@ const check = (ok,message) => { if (!ok) throw Error(message) }
 
 export async function stageSettlementPreview({pack,client,destination}) {
   const root = await realpath(pack)
-  const manifest = JSON.parse(await readFile(path.join(root,"pack.json"),"utf8"))
+  const raw = await readFile(path.join(root,"pack.json"))
+  const digest = createHash("sha256").update(raw).digest("hex").slice(0,16)
+  const manifest = JSON.parse(raw.toString("utf8"))
   check(manifest.schema==="ai3d.settlement.game_pack.v1","Unsupported AI3D pack")
   check(Array.isArray(manifest.buildings) && manifest.buildings.length>0 && manifest.buildings.length<=100,
     "Invalid building instances")
@@ -53,7 +55,7 @@ export async function stageSettlementPreview({pack,client,destination}) {
   }
   check(manifest.infrastructure?.file==="infrastructure.glb","Invalid infrastructure path")
   await copyGLB("infrastructure.glb",manifest.infrastructure.stats,"infrastructure.glb")
-  await writeFile(path.join(target,"manifest.json"),JSON.stringify({buildings,assets,
+  await writeFile(path.join(target,"manifest.json"),JSON.stringify({digest,buildings,assets,
     infrastructure:"infrastructure.glb"},null,2))
   // Preview source is outside ui/ and never staged by normal builds.
   for(const name of ["settlement-preview.html","settlement-preview.mjs","settlement-preview.css"])
