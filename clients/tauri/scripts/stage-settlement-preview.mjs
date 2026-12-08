@@ -64,7 +64,7 @@ export async function stageSettlementPreview({pack,client,destination,collisionP
       const info=await stat(collisionPath)
       if(info.isFile()&&info.size<=1000000){
         const text=await readFile(collisionPath,"utf8")
-        if(text.split(/\r?\n/,1)[0]==="ai3d_gateway_v2\t"+digest){
+        if(["ai3d_gateway_v2\t"+digest,"ai3d_gateway_v3\t"+digest].includes(text.split(/\r?\n/,1)[0])){
           await writeFile(path.join(target,"camera-collision.tsv"),text)
           console.log("Local AI3D camera collision staged")
         }

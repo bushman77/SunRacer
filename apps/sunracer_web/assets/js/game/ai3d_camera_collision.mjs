@@ -2,10 +2,11 @@
 export function parseGatewayCameraCollision(text,contract) {
   if (!contract?.walkable || typeof text !== "string" || text.length > 1000000) return null
   const rows=text.trim().split(/\r?\n/)
-  if(rows.shift()!=="ai3d_gateway_v2\t"+contract.digest || rows.length>9006)return null
+  if(rows.shift()!==(contract.automatic?"ai3d_gateway_v3\t":"ai3d_gateway_v2\t")+contract.digest || rows.length>9012)return null
   const footprints=new Set(), counts=new Map(), rects=[]
   for(const row of rows){
     const fields=row.split("\t"), wall=fields[0]==="wall"
+    if(contract.automatic && fields[0]==="door")continue
     const [id,...values]=wall?fields.slice(1):fields
     const bounds=contract.bounds[id]
     if(!bounds || values.length!==4 || values.some(v=>!v.trim()))return null

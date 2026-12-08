@@ -1,5 +1,10 @@
 ## 2026-12-07 — SpaceNova public domain migration
 
+## 2026-12-07 — Automatic AI3D entrance groups
+
+- Opt-in v3 layout derives swept door envelopes and durations from existing interaction metadata. MapServer owns each group's fraction and holds it open for nearby pilots; conservative gate blocks until fully open. Native renderer samples existing door clips from replicated fraction, camera uses matching baked walls and active gates. Walking speed remains 3.6 m/s; legacy layouts unchanged.
+- Added pure door lifecycle and client animation tests. Actual bake, Elixir/JS tests, mix precommit and multiplayer/SBS manual verification pending. No per-leaf moving collision; one group per building and open-pose wall bake retained.
+
 ## 2026-12-07 — Smooth AI3D interior movement
 
 - Replaced the native camera's full-footprint snap guard with the matching locally baked v2 collision rectangles and 0.30 m clearance. Server movement, 3.6 m/s speed and door state are unchanged. Legacy and missing-data cases retain their conservative guard.

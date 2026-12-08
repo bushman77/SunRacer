@@ -228,7 +228,9 @@ export function buildEarthSurface(interior) {
     return geometry
   }
   const applyStructures = input => {
-    const boxes = surfaceStructureBoxes(input)
+    const publicBoxes = surfaceStructureBoxes(input)
+    gateway.updateDoors(publicBoxes.filter(b=>b.kind==="door"))
+    const boxes = publicBoxes.filter(b=>b.kind!=="door")
     const contract = gatewayContract(boxes)
     gateway.apply(contract)
     const key = JSON.stringify(boxes) + "|" + (panelModel.root ? "model" : "fallback")

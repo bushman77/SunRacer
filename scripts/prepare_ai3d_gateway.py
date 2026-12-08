@@ -13,7 +13,7 @@ KINDS = {"terminal": "shuttle_terminal", "freight": "freight_depot",
          "habitation": "habitation_module", "research": "research_facility"}
 
 
-def prepare(pack, output, *, interiors=False, blender="blender"):
+def prepare(pack, output, *, interiors=False, automatic_doors=False, blender="blender"):
     raw = (Path(pack) / "pack.json").read_bytes()
     doc = json.loads(raw)
     if doc.get("schema") != "ai3d.settlement.game_pack.v1":
@@ -37,7 +37,7 @@ def prepare(pack, output, *, interiors=False, blender="blender"):
     if seen != set(KINDS):
         raise ValueError("Expected all six Continental Gateway buildings")
     output = Path(output)
-    if interiors:
+    if interiors or automatic_doors:
         with tempfile.TemporaryDirectory() as work:
             result = Path(work)/"collision.json"
             script = Path(__file__).with_name("ai3d_walk_collision_blender.py").resolve()
@@ -53,6 +53,44 @@ def prepare(pack, output, *, interiors=False, blender="blender"):
                 if len(rect)!=4 or not all(math.isfinite(v) for v in rect):
                     raise ValueError("Invalid collision rectangle")
                 lines.append("\t".join(["wall",ident,*[f"{v:.6f}" for v in rect]]))
+    if automatic_doors:
+        lines[0] = f"ai3d_gateway_v3\t{digest}"
+        root = Path(pack).resolve()
+        for b in doc["buildings"]:
+            asset = doc["assets"][b["building"]]
+            path = (root / asset["interactions"]).resolve()
+            if not path.is_relative_to(root):
+                raise ValueError("Invalid interaction path")
+            metadata = json.loads(path.read_text())
+            doors = metadata["doors"]
+            groups = {d["group"] for d in doors}
+            if len(groups) != 1 or not doors:
+                raise ValueError("Expected one entrance group: "+b["id"])
+            candidates = {c["id"]: c for c in metadata["collision_candidates"]}
+            angle = math.radians(b["yaw_deg"])
+            c, s = math.cos(angle), math.sin(angle)
+            px, py, _ = b["position"]
+            corners = []
+            for d in doors:
+                leaf = candidates[d["id"]]
+                if leaf["shape"] != "box" or leaf["door_group"] != d["group"]:
+                    raise ValueError("Invalid door leaf")
+                x,y,_ = leaf["position_xyz"]
+                w,h,_ = leaf["size_xyz"]
+                tx,ty,_ = d["travel_xyz"]
+                yaw = math.radians(leaf["yaw_deg"])
+                for fraction in (0,1):
+                    for u in (-w/2,w/2):
+                        for v in (-h/2,h/2):
+                            xx=x+tx*fraction+math.cos(yaw)*u-math.sin(yaw)*v
+                            yy=y+ty*fraction+math.sin(yaw)*u+math.cos(yaw)*v
+                            corners.append((px+c*xx-s*yy,-(py+s*xx+c*yy)))
+            xs,zs=zip(*corners)
+            seconds=max(d["seconds"] for d in doors)
+            values=[min(xs),min(zs),max(xs),max(zs),seconds]
+            if not all(math.isfinite(v) for v in values):
+                raise ValueError("Invalid door bounds")
+            lines.append("\t".join(["door",b["id"],*[f"{v:.6f}" for v in values]]))
     output.parent.mkdir(parents=True, exist_ok=True)
     temp = output.with_suffix(".tmp")
     temp.write_text("\n".join(lines)+"\n")
@@ -65,6 +103,7 @@ if __name__ == "__main__":
     p.add_argument("pack", type=Path)
     p.add_argument("--output", type=Path, default=Path("tmp/ai3d_gateway.tsv"))
     p.add_argument("--interiors", action="store_true", help="Bake open-door walking collision from near GLBs")
+    p.add_argument("--automatic-doors", action="store_true", help="Bake interiors and enable server door groups")
     p.add_argument("--blender", default="blender")
     args = p.parse_args()
-    print("AI3D exterior layout:", prepare(args.pack, args.output, interiors=args.interiors, blender=args.blender), args.output)
+    print("AI3D exterior layout:", prepare(args.pack, args.output, interiors=args.interiors, automatic_doors=args.automatic_doors, blender=args.blender), args.output)

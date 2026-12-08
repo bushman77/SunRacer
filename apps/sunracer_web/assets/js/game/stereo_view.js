@@ -1198,6 +1198,8 @@ export class StereoSpaceView {
         // walking substeps correctly went around. Snap only on that case.
         const clearCameraPath = !surface || (this.hangar.ai3dCameraRects ?
           gatewayCameraSegmentClear(this.hangar.ai3dCameraRects,
+            this.stationViewPose.x, this.stationViewPose.z, targetX, targetZ) &&
+          gatewayCameraSegmentClear(this.hangar.ai3dDoorGates || [],
             this.stationViewPose.x, this.stationViewPose.z, targetX, targetZ) :
           surfaceCameraSegmentClear(client.surfaceStructureBoxes,
             this.stationViewPose.x, this.stationViewPose.z, targetX, targetZ))

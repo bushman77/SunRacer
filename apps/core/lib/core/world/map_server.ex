@@ -367,6 +367,7 @@ defmodule Core.World.MapServer do
       docking_holds: %{},
       station_avatars: %{},
       station_inputs: %{},
+      ai3d_doors: %{},
       # An Atlas session begins peacefully. Definitions remain dormant.
       npcs:
         if(Keyword.get(opts, :initial_npcs?, false),
@@ -1941,6 +1942,15 @@ defmodule Core.World.MapServer do
   end
 
   defp advance_station_avatars(state) do
+    buildings = Core.World.SurfaceStructureLayout.current().buildings
+    surface_poses =
+      for {id, pose} <- state.station_avatars,
+          Core.World.EarthArrival.surface?(berth_station_id(state, id), pose),
+          do: pose
+
+    doors = Core.World.Ai3dDoors.advance(buildings, state.ai3d_doors, surface_poses, state.tick_ms / 1_000)
+    gates = Core.World.Ai3dDoors.gates(buildings, doors)
+
     poses =
       Map.new(state.station_avatars, fn {id, pose} ->
         input = Map.get(state.station_inputs, id, StationInterior.idle())
@@ -1951,10 +1961,10 @@ defmodule Core.World.MapServer do
             do: Core.World.SurfaceStructureLayout.recover(pose),
             else: pose
 
-        {id, StationInterior.step(pose, input, state.tick_ms / 1_000, location)}
+        {id, StationInterior.step(pose, input, state.tick_ms / 1_000, location, gates)}
       end)
 
-    %{state | station_avatars: poses}
+    %{state | station_avatars: poses, ai3d_doors: doors}
   end
 
   defp park_station_ship(state, station_id, ship) do
@@ -3139,7 +3149,8 @@ defmodule Core.World.MapServer do
         end,
       surface_structure_boxes:
         if(candidate_station_id(state) == "sol:base:earth",
-          do: Core.World.SurfaceStructureLayout.public(),
+          do: Core.World.SurfaceStructureLayout.public() ++
+            Core.World.Ai3dDoors.public(Core.World.SurfaceStructureLayout.current().buildings, state.ai3d_doors),
           else: []
         ),
       # A late-joining desktop/HMD can display the remaining hold without

@@ -1,23 +1,24 @@
 import {parseGatewayCameraCollision} from "./ai3d_camera_collision.mjs"
 // Local gameplay art, enabled only by the matching authoritative server layout.
-const prefix = /^sol:surface:earth:(ai3d|ai3dwalk)_([0-9a-f]{16}):(terminal|freight|inspection|power|habitation|research)$/
+const prefix = /^sol:surface:earth:(ai3d|ai3dwalk|ai3dauto)_([0-9a-f]{16}):(terminal|freight|inspection|power|habitation|research)$/
 
 export function gatewayContract(boxes) {
   const walls=boxes.filter(b=>b.kind==="wall")
   if(walls.length!==6)return null
-  let digest=null, walkable=null
+  let digest=null, walkable=null, mode=null
   const bounds={}
   for(const wall of walls){
     const match=prefix.exec(wall.facility_id||"")
     if(!match || (digest && digest!==match[2]) ||
-      (walkable!==null && walkable!==(match[1]==="ai3dwalk")) ||
+      (mode!==null && mode!==match[1]) ||
       Object.hasOwn(bounds,match[3]))return null
     digest=match[2]
-    walkable=match[1]==="ai3dwalk"
+    mode=match[1]
+    walkable=mode!=="ai3d"
     bounds[match[3]]=[wall.x-wall.width_m/2,-wall.z-wall.depth_m/2,
       wall.x+wall.width_m/2,-wall.z+wall.depth_m/2]
   }
-  return {digest,bounds,walkable}
+  return {digest,bounds,walkable,automatic:mode==="ai3dauto"}
 }
 
 export function matchesGateway(manifest,contract){
@@ -35,6 +36,10 @@ export function matchesGateway(manifest,contract){
 // Match the baked open-pose collision. Sample each clip's final translation
 // directly; no continuously running mixer or proximity state is required.
 export function holdDoorsOpen(T,gltf){
+  sampleDoors(T,gltf,1)
+}
+
+export function sampleDoors(T,gltf,fraction){
   const clips=gltf.animations.filter(clip=>clip.name.endsWith("_open"))
   if(!clips.length)throw Error("Walkable building has no door clips")
   for(const clip of clips){
@@ -43,7 +48,7 @@ export function holdDoorsOpen(T,gltf){
       if(binding.propertyName!=="position")continue
       const node=T.PropertyBinding.findNode(gltf.scene,binding.nodeName)
       if(!node)throw Error("Missing animated door "+binding.nodeName)
-      const last=track.createInterpolant().evaluate(clip.duration)
+      const last=track.createInterpolant().evaluate(clip.duration*fraction)
       node.position.fromArray(last)
     }
   }
@@ -66,14 +71,16 @@ function disposeRoots(roots){
 export function createGatewayArt(interior, parent, ground, onReady){
   const T=interior.THREE
   let disposed=false, generation=0, active=null, key=null
+  let models=new Map(), doorRows=[]
   function clear(){
     if(active){parent.remove(active);disposeRoots([active]);active=null}
+    models.clear()
     interior.ai3dGatewayActive=false
     interior.ai3dCameraRects=null
     onReady(false)
   }
   async function apply(contract){
-    const next=contract ? contract.digest+":"+contract.walkable : null
+    const next=contract ? contract.digest+":"+contract.walkable+":"+contract.automatic : null
     if(next===key)return
     key=next
     const token=++generation
@@ -106,6 +113,7 @@ export function createGatewayArt(interior, parent, ground, onReady){
         if(!gltf?.scene)throw Error("Missing GLB scene")
         return gltf
       }
+      const loadedModels=new Map()
       root.add((await load(manifest.infrastructure)).scene)
       for(const b of manifest.buildings){
         if(disposed||token!==generation)throw Error("Cancelled")
@@ -115,12 +123,17 @@ export function createGatewayArt(interior, parent, ground, onReady){
         holder.rotation.y=T.MathUtils.degToRad(b.yaw_deg)
         const gltf=await load(manifest.assets[b.building].file)
         holder.add(gltf.scene)
-        if(contract.walkable) holdDoorsOpen(T,gltf)
+        if(contract.automatic) {
+          sampleDoors(T,gltf,0)
+          loadedModels.set(b.id,{gltf,fraction:0})
+        } else if(contract.walkable) holdDoorsOpen(T,gltf)
         root.add(holder)
       }
       if(disposed||token!==generation)throw Error("Cancelled")
       parent.add(root)
       active=root
+      models=loadedModels
+      updateDoors(doorRows)
       interior.ai3dCameraRects=cameraRects
       interior.ai3dGatewayActive=true
       onReady(true)
@@ -130,5 +143,18 @@ export function createGatewayArt(interior, parent, ground, onReady){
       if(!disposed&&token===generation)console.warn("SpaceNova AI3D gateway art unavailable:",error)
     }
   }
-  return {apply,dispose(){disposed=true;++generation;clear()}}
+  function updateDoors(rows){
+    doorRows=rows
+    for(const row of rows){
+      const id=row.facility_id.split(":").at(-1)
+      const model=models.get(id)
+      if(model && model.fraction!==row.door_fraction){
+        sampleDoors(T,model.gltf,row.door_fraction)
+        model.fraction=row.door_fraction
+      }
+    }
+    interior.ai3dDoorGates=rows.filter(row=>row.door_fraction<1).map(row=>[
+      row.x-row.width_m/2,row.z-row.depth_m/2,row.x+row.width_m/2,row.z+row.depth_m/2])
+  }
+  return {apply,updateDoors,dispose(){disposed=true;++generation;clear()}}
 }

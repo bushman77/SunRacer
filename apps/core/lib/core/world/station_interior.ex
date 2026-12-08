@@ -158,7 +158,7 @@ defmodule Core.World.StationInterior do
   Move with swept substeps and axis sliding so even a long tick cannot cross
   an interior wall or enter a locked service area through its side.
   """
-  def step(pose, input, elapsed, station_id \\ nil) when is_number(elapsed) and elapsed > 0 do
+  def step(pose, input, elapsed, station_id \\ nil, door_gates \\ []) when is_number(elapsed) and elapsed > 0 do
     dt = min(elapsed, 0.2)
     yaw = wrap(pose.yaw + input.turn * @turn_speed * dt)
 
@@ -186,14 +186,14 @@ defmodule Core.World.StationInterior do
         next_x = x + dx / count
 
         x =
-          if room_at(next_x, z, station_id) && terrain_step?(station_id, x, z, next_x, z),
+          if room_at(next_x, z, station_id) && terrain_step?(station_id, x, z, next_x, z, door_gates),
             do: next_x,
             else: x
 
         next_z = z + dz / count
 
         z =
-          if room_at(x, next_z, station_id) && terrain_step?(station_id, x, z, x, next_z),
+          if room_at(x, next_z, station_id) && terrain_step?(station_id, x, z, x, next_z, door_gates),
             do: next_z,
             else: z
 
@@ -211,12 +211,13 @@ defmodule Core.World.StationInterior do
 
   defp walk_speed(_), do: @walk_speed
 
-  defp terrain_step?("sol:surface:earth:arrival_site", x, z, next_x, next_z),
+  defp terrain_step?("sol:surface:earth:arrival_site", x, z, next_x, next_z, gates),
     do:
       Core.World.EarthTerrain.walkable_step?(x, z, next_x, next_z) and
-        Core.World.SurfaceStructureLayout.clear_step?({x, z}, {next_x, next_z})
+        Core.World.SurfaceStructureLayout.clear_step?({x, z}, {next_x, next_z}) and
+        Core.World.Ai3dDoors.clear_segment?(gates, {x, z}, {next_x, next_z})
 
-  defp terrain_step?(_, _, _, _, _), do: true
+  defp terrain_step?(_, _, _, _, _, _), do: true
 
   defp valid_look_delta?(n), do: is_number(n) and finite?(n) and abs(n) <= 0.35
   defp valid_pitch?(n), do: is_number(n) and finite?(n) and abs(n) <= @pitch_limit

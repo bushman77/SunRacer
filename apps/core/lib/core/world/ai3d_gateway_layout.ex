@@ -16,6 +16,22 @@ defmodule Core.World.Ai3dGatewayLayout do
 
   def parse(text) do
     case String.split(text, "\n", trim: true) do
+      ["ai3d_gateway_v3\t" <> digest | rows] ->
+        {door_rows, rest} = Enum.split_with(rows, &String.starts_with?(&1, "door\t"))
+
+        with true <- length(door_rows) == 6,
+             {:ok, buildings} <- parse(Enum.join(["ai3d_gateway_v2\t" <> digest | rest], "\n")),
+             {:ok, doors} <- parse_doors(door_rows, buildings) do
+          {:ok,
+           Enum.map(buildings, fn building ->
+             building
+             |> Map.put(:facility_id, "sol:surface:earth:ai3dauto_#{digest}:#{building.id}")
+             |> Map.put(:door, Map.fetch!(doors, building.id))
+           end)}
+        else
+          _ -> {:error, :invalid_ai3d_layout}
+        end
+
       ["ai3d_gateway_v2\t" <> digest | rows] ->
         if Regex.match?(~r/^[0-9a-f]{16}$/, digest) and length(rows) <= 9_006 do
           {footprints, walls} = Enum.split_with(rows, &(not String.starts_with?(&1, "wall\t")))
@@ -128,6 +144,30 @@ defmodule Core.World.Ai3dGatewayLayout do
     else
       _ -> {:error, :invalid_ai3d_layout}
     end
+  end
+
+  defp parse_doors(rows, buildings) do
+    bounds = Map.new(buildings, &{&1.id, &1.bounds})
+
+    Enum.reduce_while(rows, {:ok, %{}}, fn row, {:ok, acc} ->
+      with ["door", id, a, b, c, d, duration] <- String.split(row, "\t"),
+           {:ok, box} <- Map.fetch(bounds, id),
+           false <- Map.has_key?(acc, id),
+           {x0, ""} <- Float.parse(a),
+           {z0, ""} <- Float.parse(b),
+           {x1, ""} <- Float.parse(c),
+           {z1, ""} <- Float.parse(d),
+           {seconds, ""} <- Float.parse(duration),
+           true <- x0 < x1 and z0 < z1 and seconds >= 0.1 and seconds <= 10.0,
+           true <- x0 >= box.min_x - 0.2 and x1 <= box.max_x + 0.2,
+           true <- z0 >= box.min_z - 0.2 and z1 <= box.max_z + 0.2 do
+        door = %{id: id, seconds: seconds,
+                 bounds: %{min_x: x0, max_x: x1, min_z: z0, max_z: z1}}
+        {:cont, {:ok, Map.put(acc, id, door)}}
+      else
+        _ -> {:halt, {:error, :invalid_ai3d_layout}}
+      end
+    end)
   end
 
   defp disjoint?([]), do: true
