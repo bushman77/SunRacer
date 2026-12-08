@@ -1,3 +1,4 @@
+import {doorSample,doorFraction} from "./ai3d_door_interpolation.mjs"
 import {parseGatewayCameraCollision} from "./ai3d_camera_collision.mjs"
 // Local gameplay art, enabled only by the matching authoritative server layout.
 const prefix = /^sol:surface:earth:(ai3d|ai3dwalk|ai3dauto)_([0-9a-f]{16}):(terminal|freight|inspection|power|habitation|research)$/
@@ -125,7 +126,7 @@ export function createGatewayArt(interior, parent, ground, onReady){
         holder.add(gltf.scene)
         if(contract.automatic) {
           sampleDoors(T,gltf,0)
-          loadedModels.set(b.id,{gltf,fraction:0})
+          loadedModels.set(b.id,{gltf,fraction:0,sample:null})
         } else if(contract.walkable) holdDoorsOpen(T,gltf)
         root.add(holder)
       }
@@ -134,6 +135,7 @@ export function createGatewayArt(interior, parent, ground, onReady){
       active=root
       models=loadedModels
       updateDoors(doorRows)
+      animateDoors(performance.now())
       interior.ai3dCameraRects=cameraRects
       interior.ai3dGatewayActive=true
       onReady(true)
@@ -145,16 +147,25 @@ export function createGatewayArt(interior, parent, ground, onReady){
   }
   function updateDoors(rows){
     doorRows=rows
+    const now=performance.now()
     for(const row of rows){
       const id=row.facility_id.split(":").at(-1)
       const model=models.get(id)
-      if(model && model.fraction!==row.door_fraction){
-        sampleDoors(T,model.gltf,row.door_fraction)
-        model.fraction=row.door_fraction
-      }
+      if(model)model.sample=doorSample(model.sample,row.door_fraction,now)
     }
+    // Collision continues to use the latest authoritative fraction, not the
+    // delayed visual interpolation.
     interior.ai3dDoorGates=rows.filter(row=>row.door_fraction<1).map(row=>[
       row.x-row.width_m/2,row.z-row.depth_m/2,row.x+row.width_m/2,row.z+row.depth_m/2])
   }
-  return {apply,updateDoors,dispose(){disposed=true;++generation;clear()}}
+  function animateDoors(now){
+    for(const model of models.values()){
+      if(!model.sample)continue
+      const fraction=doorFraction(model.sample,now)
+      if(Math.abs(model.fraction-fraction)<1e-7)continue
+      sampleDoors(T,model.gltf,fraction)
+      model.fraction=fraction
+    }
+  }
+  return {apply,updateDoors,animateDoors,dispose(){disposed=true;++generation;clear()}}
 }

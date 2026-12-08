@@ -1,5 +1,10 @@
 ## 2026-12-07 — SpaceNova public domain migration
 
+## 2026-12-07 — Smooth automatic door animation
+
+- Interpolate replicated door samples every rendered surface frame, capped at 120 ms of visual lag. No client prediction or changes to authoritative door gates, walking speed or camera collision. Door reversals interpolate from the current displayed position.
+- Added pure Node regression coverage; local runtime verification and mix precommit pending. Visual doors may briefly lag the authoritative gate by one interpolation interval.
+
 ## 2026-12-07 — Automatic AI3D entrance groups
 
 - Opt-in v3 layout derives swept door envelopes and durations from existing interaction metadata. MapServer owns each group's fraction and holds it open for nearby pilots; conservative gate blocks until fully open. Native renderer samples existing door clips from replicated fraction, camera uses matching baked walls and active gates. Walking speed remains 3.6 m/s; legacy layouts unchanged.

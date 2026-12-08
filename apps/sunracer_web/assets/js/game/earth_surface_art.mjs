@@ -466,6 +466,7 @@ export function buildEarthSurface(interior) {
     ring = surfaceViewSpec(value, interior.lowPower).ring
   }
   interior.updateSurface = pose => {
+    gateway.animateDoors(performance.now())
     const x = pose?.x ?? 0, z = pose?.z ?? 0
     const tiles = surfaceTiles(x,z,ring)
     const key = ring+":"+tiles.map(t=>t.i+":"+t.j).join(",")

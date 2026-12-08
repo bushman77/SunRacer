@@ -246,3 +246,7 @@ remain in the static bake, entire swept door envelopes are blocked until fully
 open, and per-leaf moving collision is not implemented. No production or phone
 asset distribution changes. Tests added, not executed in editing environment;
 actual bake, mix format/precommit, multiplayer and native/SBS verification pending.
+
+### Door animation smoothing
+
+Sample the exported door clips every rendered surface frame, blending from the displayed fraction to the latest server sample over the observed snapshot interval (16–120 ms). Collision remains authoritative; visual doors can lag by at most one interpolation interval. No movement tuning or server restart required. Node regression added; runtime and mix precommit pending.
